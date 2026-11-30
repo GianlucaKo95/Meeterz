@@ -1794,7 +1794,12 @@ extension CarPlayController: CarPlayManagerDelegate {
                 pauseAlerts()
                 manager.mapTemplate(template, startedTrip: trip, using: choice)
             })
-        template.showPanel(panel) { ok, error in if !ok { Diag.log("CarPlay-Vorschaufenster fehlgeschlagen: \(error?.localizedDescription ?? "?")") } }
+        // Neu zeigen (andere Route gewählt, Details nachgeladen): erst das alte Fenster schließen. Vorher meldete CarPlay
+        // „A panel is already visible“, und das Fenster blieb auf dem alten Stand (Log 23. und 27.11.).
+        let show = {
+            template.showPanel(panel) { ok, error in if !ok { Diag.log("CarPlay-Vorschaufenster fehlgeschlagen: \(error?.localizedDescription ?? "?")") } }
+        }
+        if previewPanelShown { template.hidePanel { _, _ in show() } } else { show() }
         previewPanelShown = true
     }
 

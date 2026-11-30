@@ -63,6 +63,7 @@ object NavigationController : MapboxNavigationObserver {
     private var deferred: Pair<Int, Voice>? = null
     /** Abbiegespur: (Schritt der Spur, Ansage an der Kreuzung, –) */
     private var slipLane: Triple<Int, String, Int>? = null
+    private var lastRouteId: String? = null
     private var deferredLate = false
     private var navigation: MapboxNavigation? = null
 
@@ -290,6 +291,13 @@ object NavigationController : MapboxNavigationObserver {
         set(value) { voiceMode = if (value) Speaker.Mode.OFF else Speaker.Mode.ALL }
 
     private val routesObserver = RoutesObserver { result ->
+        // Neue Route (auch Neuberechnung): Schrittnummern zählen neu – verschobene Ansagen und „Jetzt … abbiegen“ der
+        // alten Route verwerfen, sonst kamen sie später an falscher Stelle (wie iOS, 27.11.)
+        if (result.navigationRoutes.firstOrNull()?.id != lastRouteId) {
+            lastRouteId = result.navigationRoutes.firstOrNull()?.id
+            deferred = null
+            slipLane = null
+        }
         if (result.navigationRoutes.isEmpty()) { _progress.value = null; _faster.value = null; return@RoutesObserver }
         checkFaster(result.navigationRoutes)
     }
@@ -382,8 +390,18 @@ object NavigationController : MapboxNavigationObserver {
         // Abbiegespur: „Jetzt rechts abbiegen“ kurz vor der Kreuzung
         slipLane?.let { (laneStep, text, _) ->
             val leg = MapboxRoute.legState(progress) ?: return@let
-            if (leg.stepIndex > laneStep) { slipLane = null; return@let }
-            if (leg.stepIndex == laneStep && leg.distanceRemaining <= minOf(30.0, leg.current.distance * 0.6)) {
+            // Weg bis zur Kreuzung (Ende des Spur-Abschnitts), auch vom Abschnitt davor aus – kurze Spuren überspringt
+            // Mapbox mitunter, dann kam an der Kreuzung nichts (wie iOS, 29.11.)
+            val toTurn = when (leg.stepIndex) {
+                laneStep -> leg.distanceRemaining
+                laneStep - 1 -> leg.distanceRemaining + (leg.steps.getOrNull(laneStep)?.distance ?: Double.MAX_VALUE)
+                else -> null
+            }
+            if (toTurn == null) {
+                if (leg.stepIndex > laneStep) { Diag.log("Abbiegespur: Kreuzung erreicht ohne „$text“"); slipLane = null }
+                return@let
+            }
+            if (toTurn <= 35.0) {
                 slipLane = null
                 speaker?.say(text)
             }

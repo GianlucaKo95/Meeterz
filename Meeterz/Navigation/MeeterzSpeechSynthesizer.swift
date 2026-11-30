@@ -127,12 +127,15 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
 
     /// Ansage zurückhalten, bis `ready` für den Abschnitt zutrifft
     private func deferUntil(_ instruction: SpokenInstruction, stepIndex: Int, ready: @escaping (RouteStepProgress) -> Bool) {
+        let routeId = navigationProvider.mapboxNavigation.navigation().currentRouteProgress?.routeProgress.routeId
         deferredSubscription = navigationProvider.mapboxNavigation.navigation().routeProgress
             .receive(on: DispatchQueue.main)
             .sink { [weak self] state in
                 MainActor.assumeIsolated {
-                    guard let self, let leg = state?.routeProgress.currentLegProgress else { return }
-                    guard leg.stepIndex == stepIndex else { self.deferredSubscription = nil; return }   // Schritt vorbei/neue Route
+                    guard let self, let progress = state?.routeProgress else { return }
+                    let leg = progress.currentLegProgress
+                    // Schritt vorbei oder neue Route (gleiche Schrittnummer reicht nicht)
+                    guard leg.stepIndex == stepIndex, progress.routeId == routeId else { self.deferredSubscription = nil; return }
                     guard ready(leg.currentStepProgress) else { return }
                     self.deferredSubscription = nil
                     self.speakingDeferred = true
@@ -144,14 +147,32 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
     /// „Jetzt rechts abbiegen“, sobald man auf der Abbiegespur kurz vor der Kreuzung ist
     private var slipLaneSubscription: AnyCancellable?
     private func turnAtIntersection(side: String, laneStepIndex: Int) {
+        let routeId = navigationProvider.mapboxNavigation.navigation().currentRouteProgress?.routeProgress.routeId
         slipLaneSubscription = navigationProvider.mapboxNavigation.navigation().routeProgress
             .receive(on: DispatchQueue.main)
             .sink { [weak self] state in
                 MainActor.assumeIsolated {
-                    guard let self, let leg = state?.routeProgress.currentLegProgress else { return }
-                    if leg.stepIndex > laneStepIndex { self.slipLaneSubscription = nil; return }   // schon abgebogen / neue Route
-                    guard leg.stepIndex == laneStepIndex,
-                          leg.currentStepProgress.distanceRemaining <= min(30, leg.currentStep.distance * 0.6) else { return }
+                    guard let self, let progress = state?.routeProgress else { return }
+                    let leg = progress.currentLegProgress
+                    // Neue Route: Schrittnummern zählen neu – sonst kam „Jetzt rechts abbiegen“ Minuten später an einer
+                    // ganz anderen Stelle (27.11. 13:44, direkt nach „Jetzt links abbiegen“)
+                    if progress.routeId != routeId { self.slipLaneSubscription = nil; return }
+                    // Weg bis zur Kreuzung = Ende des Spur-Abschnitts. Auch vom Abschnitt davor aus rechnen: kurze Spuren
+                    // überspringt Mapbox mitunter in einem Schritt – dann kam an der Kreuzung nichts (29.11. 12:19, A 40)
+                    let toTurn: Double?
+                    switch leg.stepIndex {
+                    case laneStepIndex: toTurn = leg.currentStepProgress.distanceRemaining
+                    case laneStepIndex - 1: toTurn = leg.currentStepProgress.distanceRemaining + leg.leg.steps[laneStepIndex].distance
+                    default: toTurn = nil
+                    }
+                    guard let toTurn else {
+                        if leg.stepIndex > laneStepIndex {
+                            Diag.log("Abbiegespur: Kreuzung erreicht, ohne „Jetzt \(side) abbiegen“ – Schritt übersprungen")
+                            self.slipLaneSubscription = nil
+                        }
+                        return
+                    }
+                    guard toTurn <= 35 else { return }
                     self.slipLaneSubscription = nil
                     self.announce("Jetzt \(side) abbiegen.")
                 }

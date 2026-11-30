@@ -240,7 +240,7 @@ object MotorwayPhrases {
 
 /** Letzte Ansage an der Abbiegung: nur „Jetzt rechts abbiegen“ */
 object FinalTurn {
-    fun ready(leg: LegState) = leg.distanceRemaining <= 40 || leg.durationRemaining <= 3
+    fun ready(leg: LegState) = leg.distanceRemaining <= 65 || leg.durationRemaining <= 5
     fun tooEarly(leg: LegState) = !leg.current.onMotorway && leg.upcoming?.let(::isTurn) == true && !ready(leg)
 
     fun apply(text: String, instruction: Voice, leg: LegState): String {

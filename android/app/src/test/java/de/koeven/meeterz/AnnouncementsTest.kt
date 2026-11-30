@@ -131,11 +131,11 @@ class AnnouncementsTest {
 
     @Test fun departIsNeverShortened() {
         val steps = listOf(
-            Step(ManeuverType.DEPART, distance = 60.0, voice = listOf(Voice(55.0, "Auf Waldstraße Richtung Südwesten fahren. Dann Links abbiegen, um auf Waldstraße zu bleiben."))),
+            Step(ManeuverType.DEPART, distance = 110.0, voice = listOf(Voice(105.0, "Auf Waldstraße Richtung Südwesten fahren. Dann Links abbiegen, um auf Waldstraße zu bleiben."))),
             Step(ManeuverType.CONTINUE, Direction.LEFT, distance = 200.0, names = listOf("Waldstraße")),
             Step(ManeuverType.ARRIVE),
         )
-        val r = Announcer().process(steps[0].voice[0], LegState(steps, 0, 55.0))
+        val r = Announcer().process(steps[0].voice[0], LegState(steps, 0, 105.0))
         // Text bleibt, an der Abbiegung kommt noch „Jetzt links abbiegen.“
         assertEquals(Announcer.Result.SlipLane("Auf Waldstraße Richtung Südwesten fahren. Dann Links abbiegen, um auf Waldstraße zu bleiben.",
             "Jetzt links abbiegen.", 0), r)

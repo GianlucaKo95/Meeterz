@@ -266,7 +266,7 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
         }
         // „Jetzt rechts abbiegen“ erst an der Abbiegung: Mapbox sagt die letzte Ansage je nach Tempo 89–190 m vorher –
         // innerorts ist man da gerade erst auf der Abbiegespur, an der Kreuzung kam dann nichts mehr (Lütticher Str.,
-        // 23./24.11.). Wie Apple: rund 3 s bzw. 40 m vor der Abbiegung.
+        // 23./24.11.). Rund 5 s bzw. 65 m vor der Abbiegung (40 m war zu spät, 30.11.).
         if position.last, !speakingDeferred, !(legProgress.currentStep.maneuverType == .depart && position.first),
            let ready = FinalTurn.lateEnough(legProgress) {
             subject.send(VoiceInstructionEvents.DidSpeak(instruction: instruction))

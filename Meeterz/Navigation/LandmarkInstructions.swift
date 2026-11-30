@@ -354,7 +354,7 @@ enum FinalTurn {
         return ready
     }
 
-    static func ready(_ step: RouteStepProgress) -> Bool { step.distanceRemaining <= 40 || step.durationRemaining <= 3 }
+    static func ready(_ step: RouteStepProgress) -> Bool { step.distanceRemaining <= 65 || step.durationRemaining <= 5 }
 
     /// Abbiegen, auch „Am Ende der Straße …“ und „Rechts abbiegen, um auf … zu bleiben“
     static func isTurn(_ step: RouteStep) -> Bool {

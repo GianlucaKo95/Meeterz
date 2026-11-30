@@ -299,6 +299,7 @@ struct FriendsView: View {
             }
             ForEach(friends.accepted) { row in
                 let hidden = friends.isHidden(row.friendId)
+                let offMap = Passengers.shared.isHiddenForMe(row.friendId)
                 let onMap = app.friendsOnMapIncludingPassengers.first { $0.friend.friendId == row.friendId }
                 HStack {
                     FriendLabel(row: row)
@@ -317,6 +318,15 @@ struct FriendsView: View {
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Auf Karte anzeigen")
                     }
+                    if offMap {
+                        // Auf meiner Karte ausgeblendet – mit einem Tipp wieder zeigen (ging beim Umbau aufs Profil verloren, 30.11.)
+                        Button { Passengers.shared.setHiddenForMe(row.friendId, false) } label: {
+                            Image(systemName: "map").overlay(Image(systemName: "line.diagonal").font(.caption.weight(.bold)))
+                                .foregroundStyle(Theme.muted)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Auf meiner Karte einblenden")
+                    }
                     if hidden {
                         Image(systemName: "eye.slash").foregroundStyle(Theme.muted)
                             .accessibilityLabel("Standort verborgen")
@@ -333,6 +343,10 @@ struct FriendsView: View {
                 }
                 .contextMenu {
                     Button("Zu einem Ort einladen", systemImage: "mappin.and.ellipse") { inviteFriend = row }
+                    Button(offMap ? String(localized: "Auf meiner Karte einblenden") : String(localized: "Auf meiner Karte ausblenden"),
+                           systemImage: offMap ? "map" : "map.fill") {
+                        Passengers.shared.setHiddenForMe(row.friendId, !offMap)
+                    }
                     Button(hidden ? String(localized: "Standort wieder zeigen") : String(localized: "Standort vor \(row.displayName) verbergen"),
                            systemImage: hidden ? "eye" : "eye.slash") {
                         Task { await friends.setHidden(row.friendId, !hidden) }
@@ -724,9 +738,6 @@ struct FriendsView: View {
             .buttonStyle(.borderless)
         }
         .listRowBackground(Theme.panel)
-        #if KINO
-        KinoSettingsSection().listRowBackground(Theme.panel)
-        #endif
         #if DEBUG
         Section {
             Toggle("Fahrten simulieren (Test)", isOn: $simulate)

@@ -1046,12 +1046,7 @@ final class CarPlayController: NSObject {
         return CPBarButton(image: image) { _ in MapPreferences.setNorthUp(!MapPreferences.northUp) }   // setzt die Knöpfe neu
     }
 
-    private func browsingLeadingButtons() -> [CPBarButton] {
-        #if KINO
-        if let kino = KinoTemplates.button() { return [orientationButton(), kino] }
-        #endif
-        return [orientationButton()]
-    }
+    private func browsingLeadingButtons() -> [CPBarButton] { [orientationButton()] }
 
     /// Knöpfe nach einem Wechsel (auch vom iPhone aus) neu setzen – CarPlay-Knöpfe lassen sich nicht ändern
     func refreshVoiceButton() {

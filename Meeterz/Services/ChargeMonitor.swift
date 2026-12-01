@@ -92,7 +92,8 @@ final class ChargeMonitor {
         if conditions == nil { RouteConditionsService.shared.prefetch(route) }
         let key = "\(routes.mainRoute.routeId)-\(conditions != nil)"
         let traveled = progress.distanceTraveled
-        if key != profileKey {
+        // Einmal mit Höhe/Wetter gerechnet: nie wieder ohne zurückfallen (sonst springt der Wert)
+        if key != profileKey, !(conditions == nil && profileKey == "\(routes.mainRoute.routeId)-true") {
             let settings = EVSettings.plannerSettings
             profile = ChargePlanner.profile(of: route, vehicle: vehicle, temperature: settings.temperature, factors: settings.factors,
                                             conditions: conditions)

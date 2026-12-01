@@ -111,7 +111,8 @@ object ChargeMonitor {
         val conditions = RouteConditions.load(route.id, points)
         // Höhe und Wetter, sobald geladen (dann einmal neu rechnen)
         val key = "${route.id}-${conditions != null}"
-        if (key != profileKey) {
+        // Einmal mit Höhe/Wetter gerechnet: nicht wieder ohne zurückfallen, sonst springt der Wert (wie iOS, 01.12.)
+        if (key != profileKey && !(conditions == null && profileKey == "${route.id}-true")) {
             val settings = EvSettings.plannerSettings().copy(conditions = conditions)
             profile = withContext(Dispatchers.Default) { ChargePlanner.profile(points, vehicle, settings) }
             // Neue Route (auch nach Neuberechnung): ab dem zuletzt geschätzten Stand weiterrechnen

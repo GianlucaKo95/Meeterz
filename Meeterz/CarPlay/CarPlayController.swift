@@ -1714,6 +1714,9 @@ extension CarPlayController: CarPlayManagerDelegate {
                 }
                 return [search, goals]
             case .navigating:
+                // iOS 27: Stopp, Freunde und Beenden stecken im „…“ der Ankunftskarte – Knöpfe oben wären doppelt (01.12.).
+                // Leeres Feld (nicht nil), sonst setzt Mapbox seinen eigenen „Beenden“-Knopf.
+                if #available(iOS 27, *) { return [] }
                 // „Beenden“ muss immer da sein (der Mapbox-Standardknopf entfällt, sobald wir die Leiste belegen).
                 // Kein dauerhaftes Fenster über der Karte – Einladen und Stopp öffnen sich nur auf Knopfdruck.
                 let end = CPBarButton(title: String(localized: "Beenden")) { [weak self] _ in self?.endNavigationIfNeeded() }
@@ -1816,8 +1819,8 @@ extension CarPlayController: CarPlayManagerDelegate {
             return CPMapPanelItem(listItem: item)
         }
         var items = [item(String(localized: "Stopp hinzufügen"), nil, "plus.circle.fill") { [weak self] in self?.showSearchHub() }]
-        if inviteDestination != nil, !AppModel.shared.friends.accepted.isEmpty {
-            items.append(item(String(localized: "Freunde & Konvoi"), String(localized: "Bescheid geben, einladen, Mitfahrer"),
+        if inviteDestination != nil, !AppModel.shared.friends.accepted.isEmpty || EVSettings.enabled {   // wie früher „Mehr“
+            items.append(item(String(localized: "Mehr"), String(localized: "Freunde, Konvoi, Laden"),
                               "person.2.fill") { [weak self] in self?.showInviteList() })
         }
         items.append(item(String(localized: "Gefahr melden"), String(localized: "Warnt andere Meeterz-Fahrer"),

@@ -57,7 +57,9 @@ final class RouteConditionsService: @unchecked Sendable {
     static func key(_ route: Route) -> String {
         let shape = route.shape?.coordinates
         let a = shape?.first, b = shape?.last
-        return "\(Int(route.distance))-\(Int(route.expectedTravelTime))-\(a?.latitude ?? 0),\(a?.longitude ?? 0)-\(b?.latitude ?? 0),\(b?.longitude ?? 0)"
+        // Ohne Fahrzeit: Mapbox frischt sie unterwegs jede Minute mit Verkehr auf – dann galt die Route als neu, Höhe und
+        // Wetter wurden jede Minute neu geladen und die Akku-Prognose sprang dazwischen ohne/mit (Ziel 50 ↔ 51 %, 01.12.)
+        return "\(Int(route.distance))-\(a?.latitude ?? 0),\(a?.longitude ?? 0)-\(b?.latitude ?? 0),\(b?.longitude ?? 0)"
     }
 
     /// Sofort aus dem Speicher (für Stellen, die nicht warten können – CarPlay-Vorschau, Akku-Prognose)

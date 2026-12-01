@@ -1769,7 +1769,7 @@ extension CarPlayController: CarPlayManagerDelegate {
             }
             if #available(iOS 27, *) { showPreviewPanel(selected: routeChoice) } else { splitRoutesIfNeeded(trip) }
             framePreview(routeChoice.navigationRoutes)
-            flyover?.showPreview(routeChoice.navigationRoutes)
+            flyover?.showPreview(routeChoice.navigationRoutes, padding: browseMap?.viewportPadding ?? .zero)
             refreshFriends()
         }
     }

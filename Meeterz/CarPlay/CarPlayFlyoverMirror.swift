@@ -292,7 +292,7 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
 
     /// Mapbox-Kamera übernehmen, wenn sie sich geändert hat
     private func syncCamera() {
-        guard let s = mapbox?.mapView.mapboxMap?.cameraState else { return }
+        guard !framingPreview, let s = mapbox?.mapView.mapboxMap?.cameraState else { return }
         let now = CameraKey(lat: s.center.latitude, lng: s.center.longitude, zoom: s.zoom, bearing: s.bearing,
                             pitch: s.pitch, top: Double(s.padding.top), bottom: Double(s.padding.bottom))
         guard now != lastCamera else { return }
@@ -560,10 +560,23 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
             .store(in: &subscriptions)
     }
 
-    func showPreview(_ routes: NavigationRoutes?) {
+    func showPreview(_ routes: NavigationRoutes?, padding: UIEdgeInsets = .zero) {
         previewRoutes = routes
+        if routes == nil { lastCamera = nil }   // danach wieder der Mapbox-Kamera folgen
         redrawRoutes()
+        // Vorschau selbst einrahmen statt der Mapbox-Kamera zu folgen: deren seitlichen Rand fürs Fenster links kennt die
+        // Umrechnung nicht – die Route lag rechts außerhalb des Bildes, gezeigt wurde Venlo statt Duisburg (01.12.)
+        guard activeRoutes == nil, let shape = routes?.mainRoute.route.shape?.coordinates, shape.count > 1 else { return }
+        let line = MKPolyline(coordinates: shape, count: shape.count)
+        mapView.setCamera(MKMapCamera(lookingAtCenter: mapView.camera.centerCoordinate,
+                                      fromDistance: mapView.camera.centerCoordinateDistance, pitch: 0,
+                                      heading: 0), animated: false)
+        mapView.setVisibleMapRect(line.boundingMapRect, edgePadding: padding, animated: true)
+        updateTopLayer()
     }
+
+    /// Während der Vorschau steht die eigene Rahmung – nicht von der Mapbox-Kamera überschreiben lassen
+    private var framingPreview: Bool { previewRoutes != nil && activeRoutes == nil }
 
     /// Was gerade gezeichnet ist – neu gezeichnet wird nur, wenn sich daran etwas ändert
     private var drawnRouteKey: String?

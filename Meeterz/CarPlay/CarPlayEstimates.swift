@@ -8,7 +8,7 @@ import ObjectiveC
 enum CarPlayEstimates {
     private static var installed = false
     /// Das „…“-Fenster der laufenden Fahrt – seine Ankunftsangabe läuft mit (sonst Stand vom Start, 01.12.)
-    @available(iOS 27, *) static weak var optionsPanel: CPMapPanel? {
+    @available(iOS 27, *) static var optionsPanel: CPMapPanel? {
         get { panelBox as? CPMapPanel }
         set { panelBox = newValue }
     }

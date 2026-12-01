@@ -7,6 +7,12 @@ import ObjectiveC
 @MainActor
 enum CarPlayEstimates {
     private static var installed = false
+    /// Das „…“-Fenster der laufenden Fahrt – seine Ankunftsangabe läuft mit (sonst Stand vom Start, 01.12.)
+    @available(iOS 27, *) static weak var optionsPanel: CPMapPanel? {
+        get { panelBox as? CPMapPanel }
+        set { panelBox = newValue }
+    }
+    private static weak var panelBox: AnyObject?
 
     static func install() {
         guard !installed else { return }
@@ -46,8 +52,11 @@ extension CPMapTemplate {
     // Nach dem Tausch zeigt dieser Name auf CarPlays Original
     @objc func meeterz_updateTravelEstimates(_ estimates: CPTravelEstimates, forTrip trip: CPTrip,
                                              withTimeRemainingColor color: CPTimeRemainingColor) {
-        meeterz_updateTravelEstimates(MainActor.assumeIsolated { CarPlayEstimates.normalize(estimates, battery: true) },
-                                      forTrip: trip, withTimeRemainingColor: color)
+        let normalized = MainActor.assumeIsolated { CarPlayEstimates.normalize(estimates, battery: true) }
+        meeterz_updateTravelEstimates(normalized, forTrip: trip, withTimeRemainingColor: color)
+        if #available(iOS 27, *) {
+            MainActor.assumeIsolated { CarPlayEstimates.optionsPanel?.buttonConfiguration?.travelEstimates = normalized }
+        }
     }
 }
 

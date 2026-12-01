@@ -1832,8 +1832,10 @@ extension CarPlayController: CarPlayManagerDelegate {
         let progress = navigationProvider.mapboxNavigation.navigation().currentRouteProgress?.routeProgress
         let estimates = CPTravelEstimates(distanceRemaining: ManeuverGuidance.rounded(Measurement(value: progress?.distanceRemaining ?? 0, unit: UnitLength.meters)),
                                           timeRemaining: progress?.durationRemaining ?? 0)
-        session.optionsPanel = CPMapPanel(title: nil, sections: [CPMapPanelSection(title: nil, items: items)],
-                                          buttonConfiguration: CPMapPanelButtonConfiguration(primaryAction: end, secondaryButton: nil, travelEstimates: estimates))
+        let panel = CPMapPanel(title: nil, sections: [CPMapPanelSection(title: nil, items: items)],
+                               buttonConfiguration: CPMapPanelButtonConfiguration(primaryAction: end, secondaryButton: nil, travelEstimates: estimates))
+        session.optionsPanel = panel
+        CarPlayEstimates.optionsPanel = panel   // Ankunftsangabe läuft mit
     }
 
     @available(iOS 27, *)

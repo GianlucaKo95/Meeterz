@@ -743,6 +743,22 @@ final class NavigationCoordinator: NSObject {
         announceDeparture()
         AppModel.shared.location.setNavigating(true)
         subscriptions.removeAll()
+        // Kein Mapbox-Neuberechnungston – auch bei Fahrten über CarPlay (dort war er noch an): Er stoppt die laufende
+        // Ansage und schaltet die Audiositzung ab, die erste Ansage der neuen Route fiel weg (30.11./01.12.)
+        navigationProvider.routeVoiceController.playsRerouteSound = false
+
+        // Warum wurde neu berechnet? Mapbox wechselt auch ohne Abweichung auf eine schnellere Route – das klang wie
+        // eine Neuberechnung, obwohl man auf der Route war (01.12.)
+        core.navigation().rerouting
+            .sink { status in
+                if status.event is ReroutingStatus.Events.FetchingRoute { Diag.log("Neuberechnung: von der Route abgekommen") }
+            }
+            .store(in: &subscriptions)
+        core.navigation().fasterRoutes
+            .sink { status in
+                if status.event is FasterRoutesStatus.Events.Applied { Diag.log("Neuberechnung: schnellere Route übernommen") }
+            }
+            .store(in: &subscriptions)
 
         // Fortschritt: höchstens jede Minute teilen (Verkehr ändert die Ankunftszeiten)
         core.navigation().routeProgress

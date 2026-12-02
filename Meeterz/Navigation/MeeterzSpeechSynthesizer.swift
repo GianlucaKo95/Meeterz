@@ -2,6 +2,7 @@ import AVFoundation
 import CallKit
 import AudioToolbox
 import Combine
+import CoreLocation
 import MapboxDirections
 import MapboxNavigationCore
 
@@ -146,37 +147,48 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
     }
     /// „Jetzt rechts abbiegen“, sobald man auf der Abbiegespur kurz vor der Kreuzung ist
     private var slipLaneSubscription: AnyCancellable?
+    /// Ansagen, die Mapbox schon auf der Spur bringt – kommen erst nach „Jetzt … abbiegen“
+    private var heldForTurn: (SpokenInstruction, RouteLegProgress, Locale?)?
+
+    /// Gemessen am echten Abstand zum Abbiegepunkt der Kreuzung, nicht an Mapbox' Abschnitten: Mapbox wertet schon das
+    /// Einfahren in die Spur als Abbiegen, springt weiter und sagte „In 800 Metern links halten“, bevor man überhaupt
+    /// abgebogen war; „Jetzt rechts abbiegen“ fiel dann ganz weg (Lütticher Str., 29.11./02.12.)
     private func turnAtIntersection(side: String, laneStepIndex: Int) {
-        let routeId = navigationProvider.mapboxNavigation.navigation().currentRouteProgress?.routeProgress.routeId
-        slipLaneSubscription = navigationProvider.mapboxNavigation.navigation().routeProgress
+        let navigation = navigationProvider.mapboxNavigation.navigation()
+        guard let progress = navigation.currentRouteProgress?.routeProgress,
+              laneStepIndex + 1 < progress.currentLegProgress.leg.steps.count else { return }
+        let corner = CLLocation(latitude: progress.currentLegProgress.leg.steps[laneStepIndex + 1].maneuverLocation.latitude,
+                                longitude: progress.currentLegProgress.leg.steps[laneStepIndex + 1].maneuverLocation.longitude)
+        let routeId = progress.routeId
+        let until = Date().addingTimeInterval(120)
+        var closest = Double.infinity
+        slipLaneSubscription = navigation.locationMatching
             .receive(on: DispatchQueue.main)
             .sink { [weak self] state in
                 MainActor.assumeIsolated {
-                    guard let self, let progress = state?.routeProgress else { return }
-                    let leg = progress.currentLegProgress
-                    // Neue Route: Schrittnummern zählen neu – sonst kam „Jetzt rechts abbiegen“ Minuten später an einer
-                    // ganz anderen Stelle (27.11. 13:44, direkt nach „Jetzt links abbiegen“)
-                    if progress.routeId != routeId { self.slipLaneSubscription = nil; return }
-                    // Weg bis zur Kreuzung = Ende des Spur-Abschnitts. Auch vom Abschnitt davor aus rechnen: kurze Spuren
-                    // überspringt Mapbox mitunter in einem Schritt – dann kam an der Kreuzung nichts (29.11. 12:19, A 40)
-                    let toTurn: Double?
-                    switch leg.stepIndex {
-                    case laneStepIndex: toTurn = leg.currentStepProgress.distanceRemaining
-                    case laneStepIndex - 1: toTurn = leg.currentStepProgress.distanceRemaining + leg.leg.steps[laneStepIndex].distance
-                    default: toTurn = nil
+                    guard let self else { return }
+                    let current = navigation.currentRouteProgress?.routeProgress.routeId
+                    let distance = state.location.distance(from: corner)
+                    closest = min(closest, distance)
+                    if distance <= 35 {
+                        self.finishTurn("Jetzt \(side) abbiegen.")
+                    } else if current != routeId || Date() > until || (closest < 60 && distance > closest + 25) {
+                        // Neue Route, zu lange, oder schon vorbei (Abstand wächst wieder)
+                        Diag.log("Abbiegespur: ohne „Jetzt \(side) abbiegen“ beendet (nächster Abstand \(Int(closest)) m)")
+                        self.finishTurn(nil)
                     }
-                    guard let toTurn else {
-                        if leg.stepIndex > laneStepIndex {
-                            Diag.log("Abbiegespur: Kreuzung erreicht, ohne „Jetzt \(side) abbiegen“ – Schritt übersprungen")
-                            self.slipLaneSubscription = nil
-                        }
-                        return
-                    }
-                    guard toTurn <= 35 else { return }
-                    self.slipLaneSubscription = nil
-                    self.announce("Jetzt \(side) abbiegen.")
                 }
             }
+    }
+
+    private func finishTurn(_ text: String?) {
+        slipLaneSubscription = nil
+        if let text { announce(text) }
+        // Was Mapbox inzwischen schon sagen wollte (z. B. die nächste Abbiegung) jetzt nachholen
+        if let (instruction, leg, locale) = heldForTurn {
+            heldForTurn = nil
+            speak(instruction, during: leg, locale: locale)
+        }
     }
     private var playing: Item?
     private var lastEndedAt = Date.distantPast
@@ -213,6 +225,13 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
     private var warmedAt = Date.distantPast
 
     func speak(_ instruction: SpokenInstruction, during legProgress: RouteLegProgress, locale: Locale?) {
+        // Abbiegespur: bis „Jetzt … abbiegen“ gesagt ist, wartet alles Weitere (nur die neueste Ansage zählt)
+        if slipLaneSubscription != nil {
+            heldForTurn = (instruction, legProgress, locale)
+            Diag.log("Ansage wartet bis nach dem Abbiegen: \(instruction.text)")
+            subject.send(VoiceInstructionEvents.DidSpeak(instruction: instruction))
+            return
+        }
         guard !muted, !inCall else {
             if inCall, !muted {
                 // Wie Apple Karten: statt der Ansage nur ein kurzer Ton, der das Gespräch kaum stört

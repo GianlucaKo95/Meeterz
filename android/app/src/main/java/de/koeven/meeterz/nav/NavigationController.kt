@@ -62,7 +62,22 @@ object NavigationController : MapboxNavigationObserver {
     /** Auf 2 km verschobene Autobahnansage (Abschnitt, Ansage) */
     private var deferred: Pair<Int, Voice>? = null
     /** Abbiegespur: (Schritt der Spur, Ansage an der Kreuzung, –) */
-    private var slipLane: Triple<Int, String, Int>? = null
+    private class SlipTurn(val lat: Double, val lng: Double, val text: String, val until: Long, var closest: Double = Double.MAX_VALUE)
+    private var slipTurn: SlipTurn? = null
+    /** Ansage, die Mapbox schon auf der Spur bringt – kommt erst nach „Jetzt … abbiegen“ */
+    private var heldForTurn: Voice? = null
+    /** Rohes GPS (jede Sekunde) – für den Abstand zur Kreuzung an der Abbiegespur */
+    @Volatile private var rawLocation: com.mapbox.common.location.Location? = null
+    private val locationObserver = object : com.mapbox.navigation.core.trip.session.LocationObserver {
+        override fun onNewRawLocation(rawLocation: com.mapbox.common.location.Location) { this@NavigationController.rawLocation = rawLocation }
+        override fun onNewLocationMatcherResult(locationMatcherResult: com.mapbox.navigation.core.trip.session.LocationMatcherResult) {}
+    }
+
+    private fun finishTurn(text: String?) {
+        slipTurn = null
+        text?.let { speaker?.say(it) }
+        heldForTurn?.let { v -> heldForTurn = null; _progress.value?.let(MapboxRoute::legState)?.let { speak(v, it, isDeferred = false) } }
+    }
     private var lastRouteId: String? = null
     private var deferredLate = false
     private var navigation: MapboxNavigation? = null
@@ -77,12 +92,14 @@ object NavigationController : MapboxNavigationObserver {
         navigation = mapboxNavigation
         mapboxNavigation.registerRouteProgressObserver(progressObserver)
         mapboxNavigation.registerVoiceInstructionsObserver(voiceObserver)
+        mapboxNavigation.registerLocationObserver(locationObserver)
         mapboxNavigation.registerRoutesObserver(routesObserver)
     }
 
     override fun onDetached(mapboxNavigation: MapboxNavigation) {
         mapboxNavigation.unregisterRouteProgressObserver(progressObserver)
         mapboxNavigation.unregisterVoiceInstructionsObserver(voiceObserver)
+        mapboxNavigation.unregisterLocationObserver(locationObserver)
         mapboxNavigation.unregisterRoutesObserver(routesObserver)
         navigation = null
     }
@@ -296,7 +313,8 @@ object NavigationController : MapboxNavigationObserver {
         if (result.navigationRoutes.firstOrNull()?.id != lastRouteId) {
             lastRouteId = result.navigationRoutes.firstOrNull()?.id
             deferred = null
-            slipLane = null
+            slipTurn = null
+            heldForTurn = null
         }
         if (result.navigationRoutes.isEmpty()) { _progress.value = null; _faster.value = null; return@RoutesObserver }
         checkFaster(result.navigationRoutes)
@@ -387,23 +405,18 @@ object NavigationController : MapboxNavigationObserver {
         de.koeven.meeterz.data.HazardStore.check(progress)   // von Fahrern gemeldete Gefahren
         RightOfWaySigns.update(progress)
         if (progress.currentState == RouteProgressState.COMPLETE) stop()
-        // Abbiegespur: „Jetzt rechts abbiegen“ kurz vor der Kreuzung
-        slipLane?.let { (laneStep, text, _) ->
-            val leg = MapboxRoute.legState(progress) ?: return@let
-            // Weg bis zur Kreuzung (Ende des Spur-Abschnitts), auch vom Abschnitt davor aus – kurze Spuren überspringt
-            // Mapbox mitunter, dann kam an der Kreuzung nichts (wie iOS, 29.11.)
-            val toTurn = when (leg.stepIndex) {
-                laneStep -> leg.distanceRemaining
-                laneStep - 1 -> leg.distanceRemaining + (leg.steps.getOrNull(laneStep)?.distance ?: Double.MAX_VALUE)
-                else -> null
-            }
-            if (toTurn == null) {
-                if (leg.stepIndex > laneStep) { Diag.log("Abbiegespur: Kreuzung erreicht ohne „$text“"); slipLane = null }
-                return@let
-            }
-            if (toTurn <= 35.0) {
-                slipLane = null
-                speaker?.say(text)
+        // Abbiegespur: „Jetzt rechts abbiegen“ kurz vor der Kreuzung – am echten Abstand zum Abbiegepunkt gemessen, nicht
+        // an Mapbox' Abschnitten: Mapbox wertet schon das Einfahren in die Spur als Abbiegen (wie iOS, 02.12.)
+        slipTurn?.let { t ->
+            val here = rawLocation ?: return@let
+            val d = FloatArray(1).also { android.location.Location.distanceBetween(here.latitude, here.longitude, t.lat, t.lng, it) }[0].toDouble()
+            t.closest = minOf(t.closest, d)
+            when {
+                d <= 35.0 -> finishTurn(t.text)
+                System.currentTimeMillis() > t.until || (t.closest < 60 && d > t.closest + 25) -> {
+                    Diag.log("Abbiegespur: ohne „${t.text}“ beendet (nächster Abstand ${t.closest.toInt()} m)")
+                    finishTurn(null)
+                }
             }
         }
         // Verschobene Autobahnansage bei 2 km sprechen
@@ -426,6 +439,11 @@ object NavigationController : MapboxNavigationObserver {
     }
 
     private fun speak(voice: Voice, leg: LegState, isDeferred: Boolean) {
+        if (slipTurn != null) {   // bis „Jetzt … abbiegen“ gesagt ist, wartet alles Weitere (nur die neueste zählt)
+            heldForTurn = voice
+            Diag.log("Ansage wartet bis nach dem Abbiegen: ${voice.text}")
+            return
+        }
         when (val r = announcer.process(voice, leg, isDeferred)) {
             is Announcer.Result.Skip -> Diag.log("Ansage ausgelassen (${r.reason}): ${voice.text}")
             is Announcer.Result.Defer -> { deferred = leg.stepIndex to r.instruction; deferredLate = false; Diag.log("Ansage auf 2 km verschoben: ${voice.text}") }
@@ -440,7 +458,9 @@ object NavigationController : MapboxNavigationObserver {
             is Announcer.Result.SlipLane -> {
                 Diag.log("Ansage jetzt: „${r.now}“, an der Abbiegung: „${r.atTurn}“")
                 speaker?.say(r.now)
-                slipLane = Triple(r.laneStep, r.atTurn, 0)
+                leg.steps.getOrNull(r.laneStep + 1)?.let {
+                    slipTurn = SlipTurn(it.maneuverLat, it.maneuverLng, r.atTurn, System.currentTimeMillis() + 120_000)
+                }
             }
         }
     }

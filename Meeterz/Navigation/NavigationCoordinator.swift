@@ -737,13 +737,13 @@ final class NavigationCoordinator: NSObject {
     // MARK: Ankunft
 
     /// Angekommen, auch wenn Mapbox es nicht merkt: Wer am Ziel vorbeifährt, um einen Parkplatz zu suchen, kam nie ans
-    /// Ende der Route – Mapbox berechnete neu und führte zurück, obwohl man längst da war (02.12.). Darum: Hat die Route
-    /// schon fast ihr Ende erreicht (unter 50 m) und entfernt man sich danach 40 m vom nächsten Abstand zum Ziel, ist
-    /// man vorbeigefahren = angekommen. Kein reiner Luftlinien-Abstand mehr: „unter 30 m“ beendete am 02.12. die Fahrt
-    /// vor dem letzten Abbiegen (Haus um die Ecke, 26 m Luftlinie). Nur auf der letzten Etappe, erst nach 300 m Fahrt.
+    /// Ende der Route – Mapbox berechnete neu und führte zurück, obwohl man längst da war (02.12.). Darum selbst am echten
+    /// Abstand zum Ziel messen: unter 30 m angekommen (am 02.12. bei 26 m vor dem letzten Abbiegen – so gewollt, man ist
+    /// zu Hause und parkt); oder bis auf 100 m heran und danach wieder 40 m weiter weg (vorbeigefahren). Nur auf der
+    /// letzten Etappe (Ladestopps zählen nicht) und erst nach 300 m Fahrt – sonst endete eine Fahrt, die nahe am Ziel
+    /// beginnt, sofort.
     private func watchArrival() {
         var driven = false
-        var nearEnd = false
         var closest = Double.infinity
         core.navigation().locationMatching
             .receive(on: DispatchQueue.main)
@@ -755,9 +755,10 @@ final class NavigationCoordinator: NSObject {
                     if progress.distanceTraveled > 300 { driven = true }   // bleibt nach einer Neuberechnung (zählt neu)
                     guard driven else { return }
                     let d = state.location.distance(from: CLLocation(latitude: dest.latitude, longitude: dest.longitude))
-                    if progress.distanceRemaining < 50 { nearEnd = true }
-                    if progress.distanceRemaining < 250 { closest = min(closest, d) }
-                    if nearEnd, closest <= 100, d >= closest + 40 {
+                    if progress.distanceRemaining < 250 || d < 100 { closest = min(closest, d) }
+                    if d <= 30 {
+                        self.arrived("am Ziel, \(Int(d)) m", speak: false)   // Mapbox hat die Ankunft schon angesagt
+                    } else if closest <= 100, d >= closest + 40 {
                         self.arrived("vorbeigefahren, nächster Abstand \(Int(closest)) m", speak: true)
                     }
                 }
@@ -765,7 +766,7 @@ final class NavigationCoordinator: NSObject {
             .store(in: &subscriptions)
     }
 
-    private func arrived(_ why: String, speak: Bool) {   // speak: false wäre Mapbox' eigene Ankunft
+    private func arrived(_ why: String, speak: Bool) {
         guard isNavigating else { return }
         Diag.log("Ziel erreicht (\(why)) – Navigation beendet")
         if speak { MeeterzSpeechSynthesizer.shared.announce(String(localized: "Du bist angekommen")) }

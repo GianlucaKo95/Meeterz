@@ -266,12 +266,11 @@ object NavigationController : MapboxNavigationObserver {
 
     /**
      * Angekommen, auch wenn Mapbox es nicht merkt: Wer am Ziel vorbeifährt, um einen Parkplatz zu suchen, kam nie ans
-     * Ende der Route – Mapbox berechnete neu und führte zurück (wie iOS, 02.12.). Route fast am Ende (unter 50 m), dann
-     * wieder 40 m weiter weg vom nächsten Abstand. Nur auf der letzten Etappe und erst nach 300 m Fahrt.
+     * Ende der Route – Mapbox berechnete neu und führte zurück (wie iOS, 02.12.). Unter 30 m angekommen; oder bis auf
+     * 100 m heran und danach wieder 40 m weiter weg. Nur auf der letzten Etappe und erst nach 300 m Fahrt.
      */
     private var arrivalDriven = false
     private var arrivalClosest = Double.MAX_VALUE
-    private var arrivalNearEnd = false
     private fun checkArrival(progress: com.mapbox.navigation.base.trip.model.RouteProgress, g: Guidance) {
         val legs = progress.navigationRoute.directionsRoute.legs()?.size ?: 1
         if ((progress.currentLegProgress?.legIndex ?: 0) != legs - 1) return
@@ -280,12 +279,10 @@ object NavigationController : MapboxNavigationObserver {
         val here = rawLocation ?: return
         val d = FloatArray(1).also { android.location.Location.distanceBetween(here.latitude, here.longitude,
             g.destination.lat, g.destination.lng, it) }[0].toDouble()
-        // Kein reiner Luftlinien-Abstand mehr: „unter 30 m“ beendete die Fahrt vor dem letzten Abbiegen (Haus um die
-        // Ecke, wie iOS 02.12.) – vorbeigefahren erst, wenn die Route schon fast ihr Ende erreicht hatte
-        if (progress.distanceRemaining < 50) arrivalNearEnd = true
-        if (progress.distanceRemaining < 250) arrivalClosest = minOf(arrivalClosest, d)
+        if (progress.distanceRemaining < 250 || d < 100) arrivalClosest = minOf(arrivalClosest, d)
         when {
-            arrivalNearEnd && arrivalClosest <= 100 && d >= arrivalClosest + 40 -> {
+            d <= 30 -> { Diag.log("Ziel erreicht (am Ziel, ${d.toInt()} m) – Navigation beendet"); stop() }
+            arrivalClosest <= 100 && d >= arrivalClosest + 40 -> {
                 Diag.log("Ziel erreicht (vorbeigefahren, nächster Abstand ${arrivalClosest.toInt()} m) – Navigation beendet")
                 stop()   // hält die Sprachausgabe an – darum erst danach ansagen
                 speaker?.say(de.koeven.meeterz.tr("Du bist angekommen"))
@@ -296,7 +293,6 @@ object NavigationController : MapboxNavigationObserver {
     fun stop() {
         arrivalDriven = false
         arrivalClosest = Double.MAX_VALUE
-        arrivalNearEnd = false
         if (_guidance.value != null) de.koeven.meeterz.data.ConvoyFeed.navigationEnded()
         fixedStops = emptyList()
         stopNames.clear()

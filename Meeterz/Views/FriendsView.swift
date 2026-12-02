@@ -353,7 +353,8 @@ struct FriendsView: View {
                 // Antippen öffnet das Profil des Freundes (vorher passierte nichts, 02.12.)
                 .contentShape(Rectangle())
                 .onTapGesture { profileFriend = row.friendId }
-                .accessibilityAddTraits(.isButton)
+                // Als Aktion statt Knopf-Eigenschaft: die Eigenschaft fasste die Zeile zu einem Element zusammen
+                .accessibilityAction(named: Text("Profil anzeigen")) { profileFriend = row.friendId }
                 .swipeActions {
                     Button("Entfernen", role: .destructive) { Task { await friends.remove(row) } }
                         .tint(Theme.danger)

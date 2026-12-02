@@ -141,6 +141,7 @@ class GuidanceScreen(carContext: CarContext, private val carMap: MapboxCarMap) :
     private val friendRoutes = CarFriendRoutes()
     private val friends = CarFriendMarkers()
     private val sign = CarSignMarker()
+    private val timeline = CarTimelineWidget()
     private val info = CarNavigationInfoProvider().invalidateOnChange(this)
     private val mapActions = MapboxMapActionStrip(this, camera)
 
@@ -164,7 +165,7 @@ class GuidanceScreen(carContext: CarContext, private val carMap: MapboxCarMap) :
     init {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
-                listOf(routeLine, location, camera, markers, friendRoutes, friends, sign, info).forEach(carMap::registerObserver)
+                listOf(routeLine, location, camera, markers, friendRoutes, friends, sign, timeline, info).forEach(carMap::registerObserver)
                 carMap.setGestureHandler(camera.gestureHandler)
                 MapboxNavigationApp.current()?.registerRouteProgressObserver(pitchObserver)
                 carViewport(camera)?.run { de.koeven.meeterz.ui.NavigationMapBinder.applyOrientation(this); evaluate() }
@@ -185,7 +186,7 @@ class GuidanceScreen(carContext: CarContext, private val carMap: MapboxCarMap) :
             }
             override fun onPause(owner: LifecycleOwner) {
                 MapboxNavigationApp.current()?.unregisterRouteProgressObserver(pitchObserver)
-                listOf(routeLine, location, camera, markers, friendRoutes, friends, sign, info).forEach(carMap::unregisterObserver)
+                listOf(routeLine, location, camera, markers, friendRoutes, friends, sign, timeline, info).forEach(carMap::unregisterObserver)
                 carMap.setGestureHandler(null)
             }
         })

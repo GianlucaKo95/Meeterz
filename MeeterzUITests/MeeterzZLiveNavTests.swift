@@ -15,9 +15,10 @@ final class MeeterzZLiveNavTests: MeeterzTestBase {
     }
 
     private func distanceLabel() -> String? {
-        let p = NSPredicate(format: "label MATCHES '^[0-9.,]+ (m|km)$'")
+        // Entfernung steht jetzt in der Unterzeile („live · 120 m“, 02.12.)
+        let p = NSPredicate(format: "label MATCHES '^(.* · )?[0-9.,]+ (m|km)$'")
         let el = app.staticTexts.matching(p).firstMatch
-        return el.exists ? el.label : nil
+        return el.exists ? el.label.components(separatedBy: " · ").last : nil
     }
 
     func testLiveUndNavigation() throws {

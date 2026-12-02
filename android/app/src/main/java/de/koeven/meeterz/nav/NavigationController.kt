@@ -62,7 +62,10 @@ object NavigationController : MapboxNavigationObserver {
     /** Auf 2 km verschobene Autobahnansage (Abschnitt, Ansage) */
     private var deferred: Pair<Int, Voice>? = null
     /** Abbiegespur: (Schritt der Spur, Ansage an der Kreuzung, –) */
-    private class SlipTurn(val lat: Double, val lng: Double, val text: String, val until: Long, var closest: Double = Double.MAX_VALUE)
+    private class SlipTurn(val lat: Double, val lng: Double, val text: String, val until: Long,
+                           /** Straße hinter der Kreuzung (Abschnitt nach der Spur) */
+                           val after: List<com.mapbox.geojson.Point>,
+                           var closest: Double = Double.MAX_VALUE, var spoken: Boolean = false)
     private var slipTurn: SlipTurn? = null
     /** Ansage, die Mapbox schon auf der Spur bringt – kommt erst nach „Jetzt … abbiegen“ */
     private var heldForTurn: Voice? = null
@@ -73,10 +76,12 @@ object NavigationController : MapboxNavigationObserver {
         override fun onNewLocationMatcherResult(locationMatcherResult: com.mapbox.navigation.core.trip.session.LocationMatcherResult) {}
     }
 
-    private fun finishTurn(text: String?) {
+    private fun finishTurn(release: Boolean) {
         slipTurn = null
-        text?.let { speaker?.say(it) }
-        heldForTurn?.let { v -> heldForTurn = null; _progress.value?.let(MapboxRoute::legState)?.let { speak(v, it, isDeferred = false) } }
+        val v = heldForTurn ?: return
+        heldForTurn = null
+        if (release) _progress.value?.let(MapboxRoute::legState)?.let { speak(v, it, isDeferred = false) }
+        else Diag.log("Wartende Ansage verworfen: ${v.text}")
     }
     private var lastRouteId: String? = null
     private var deferredLate = false
@@ -412,10 +417,19 @@ object NavigationController : MapboxNavigationObserver {
             val d = FloatArray(1).also { android.location.Location.distanceBetween(here.latitude, here.longitude, t.lat, t.lng, it) }[0].toDouble()
             t.closest = minOf(t.closest, d)
             when {
-                d <= 35.0 -> finishTurn(t.text)
-                System.currentTimeMillis() > t.until || (t.closest < 60 && d > t.closest + 25) -> {
-                    Diag.log("Abbiegespur: ohne „${t.text}“ beendet (nächster Abstand ${t.closest.toInt()} m)")
-                    finishTurn(null)
+                System.currentTimeMillis() > t.until -> {
+                    Diag.log("Abbiegespur: beendet (zu lange), wartende Ansage verworfen")
+                    finishTurn(release = false)
+                }
+                d <= 35.0 && !t.spoken -> { t.spoken = true; speaker?.say(t.text) }
+                t.closest < 60 && d > t.closest + 40 -> {
+                    // Hinter der Kreuzung: wartende Ansage nur, wenn man wirklich auf der Route abgebogen ist – wer anders
+                    // gefahren ist, bekommt kein „In 800 Metern links halten“ mehr (wie iOS, 02.12.)
+                    val off = if (t.after.size < 2) Double.MAX_VALUE else com.mapbox.turf.TurfMisc.nearestPointOnLine(
+                        com.mapbox.geojson.Point.fromLngLat(here.longitude, here.latitude), t.after,
+                        com.mapbox.turf.TurfConstants.UNIT_METERS).getNumberProperty("dist")?.toDouble() ?: Double.MAX_VALUE
+                    Diag.log("Abbiegespur: hinter der Kreuzung, ${off.toInt()} m neben der Route")
+                    finishTurn(release = off <= 20)
                 }
             }
         }
@@ -439,7 +453,7 @@ object NavigationController : MapboxNavigationObserver {
     }
 
     private fun speak(voice: Voice, leg: LegState, isDeferred: Boolean) {
-        if (slipTurn != null) {   // bis „Jetzt … abbiegen“ gesagt ist, wartet alles Weitere (nur die neueste zählt)
+        if (slipTurn != null) {   // bis man hinter der Kreuzung ist, wartet alles Weitere (nur die neueste zählt)
             heldForTurn = voice
             Diag.log("Ansage wartet bis nach dem Abbiegen: ${voice.text}")
             return
@@ -459,7 +473,9 @@ object NavigationController : MapboxNavigationObserver {
                 Diag.log("Ansage jetzt: „${r.now}“, an der Abbiegung: „${r.atTurn}“")
                 speaker?.say(r.now)
                 leg.steps.getOrNull(r.laneStep + 1)?.let {
-                    slipTurn = SlipTurn(it.maneuverLat, it.maneuverLng, r.atTurn, System.currentTimeMillis() + 120_000)
+                    val after = _progress.value?.currentLegProgress?.routeLeg?.steps()?.getOrNull(r.laneStep + 1)?.geometry()
+                        ?.let { g -> com.mapbox.geojson.LineString.fromPolyline(g, 6).coordinates() }.orEmpty()
+                    slipTurn = SlipTurn(it.maneuverLat, it.maneuverLng, r.atTurn, System.currentTimeMillis() + 120_000, after)
                 }
             }
         }

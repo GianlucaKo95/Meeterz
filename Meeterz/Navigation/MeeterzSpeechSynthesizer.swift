@@ -5,6 +5,7 @@ import Combine
 import CoreLocation
 import MapboxDirections
 import MapboxNavigationCore
+import Turf
 
 /// Sprachstimmen in der Sprache der App auf dem Gerät. Siri-Stimmen stellt Apple Apps nicht zur Verfügung;
 /// wir nutzen die besten installierten Systemstimmen (Premium > Erweitert > Standard).
@@ -157,37 +158,48 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
         let navigation = navigationProvider.mapboxNavigation.navigation()
         guard let progress = navigation.currentRouteProgress?.routeProgress,
               laneStepIndex + 1 < progress.currentLegProgress.leg.steps.count else { return }
-        let corner = CLLocation(latitude: progress.currentLegProgress.leg.steps[laneStepIndex + 1].maneuverLocation.latitude,
-                                longitude: progress.currentLegProgress.leg.steps[laneStepIndex + 1].maneuverLocation.longitude)
+        let next = progress.currentLegProgress.leg.steps[laneStepIndex + 1]
+        let corner = CLLocation(latitude: next.maneuverLocation.latitude, longitude: next.maneuverLocation.longitude)
         let routeId = progress.routeId
         let until = Date().addingTimeInterval(120)
         var closest = Double.infinity
+        var turnSpoken = false
         slipLaneSubscription = navigation.locationMatching
             .receive(on: DispatchQueue.main)
             .sink { [weak self] state in
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    let current = navigation.currentRouteProgress?.routeProgress.routeId
-                    let distance = state.location.distance(from: corner)
+                    let here = state.location
+                    let distance = here.distance(from: corner)
                     closest = min(closest, distance)
-                    if distance <= 35 {
-                        self.finishTurn("Jetzt \(side) abbiegen.")
-                    } else if current != routeId || Date() > until || (closest < 60 && distance > closest + 25) {
-                        // Neue Route, zu lange, oder schon vorbei (Abstand wächst wieder)
-                        Diag.log("Abbiegespur: ohne „Jetzt \(side) abbiegen“ beendet (nächster Abstand \(Int(closest)) m)")
-                        self.finishTurn(nil)
+                    if navigation.currentRouteProgress?.routeProgress.routeId != routeId || Date() > until {
+                        Diag.log("Abbiegespur: beendet (neue Route oder zu lange), wartende Ansage verworfen")
+                        self.finishTurn(release: false)
+                    } else if distance <= 35, !turnSpoken {
+                        turnSpoken = true
+                        self.announce("Jetzt \(side) abbiegen.")
+                    } else if closest < 60, distance > closest + 40 {
+                        // Hinter der Kreuzung: wartende Ansage nur, wenn man wirklich auf der Route abgebogen ist –
+                        // wer anders gefahren ist, bekommt kein „In 800 Metern links halten“ mehr (02.12.)
+                        let off = next.shape
+                            .flatMap { $0.closestCoordinate(to: here.coordinate) }
+                            .map { $0.coordinate.distance(to: here.coordinate) } ?? .infinity
+                        Diag.log("Abbiegespur: hinter der Kreuzung, \(Int(off)) m neben der Route")
+                        self.finishTurn(release: off <= 20)
                     }
                 }
             }
     }
 
-    private func finishTurn(_ text: String?) {
+    private func finishTurn(release: Bool) {
         slipLaneSubscription = nil
-        if let text { announce(text) }
-        // Was Mapbox inzwischen schon sagen wollte (z. B. die nächste Abbiegung) jetzt nachholen
-        if let (instruction, leg, locale) = heldForTurn {
-            heldForTurn = nil
+        guard let (instruction, leg, locale) = heldForTurn else { return }
+        heldForTurn = nil
+        if release {
+            // Was Mapbox inzwischen schon sagen wollte (z. B. die nächste Abbiegung) jetzt nachholen
             speak(instruction, during: leg, locale: locale)
+        } else {
+            Diag.log("Wartende Ansage verworfen: \(instruction.text)")
         }
     }
     private var playing: Item?
@@ -225,7 +237,7 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
     private var warmedAt = Date.distantPast
 
     func speak(_ instruction: SpokenInstruction, during legProgress: RouteLegProgress, locale: Locale?) {
-        // Abbiegespur: bis „Jetzt … abbiegen“ gesagt ist, wartet alles Weitere (nur die neueste Ansage zählt)
+        // Abbiegespur: bis man hinter der Kreuzung ist, wartet alles Weitere (nur die neueste Ansage zählt)
         if slipLaneSubscription != nil {
             heldForTurn = (instruction, legProgress, locale)
             Diag.log("Ansage wartet bis nach dem Abbiegen: \(instruction.text)")

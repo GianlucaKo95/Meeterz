@@ -129,7 +129,12 @@ class MeeterzCarSession : Session() {
                 NavigationController.carConnected = false
                 de.koeven.meeterz.social.Passengers.reset()   // Mitfahrer gelten bis zum Trennen (wie CarPlay)
                 de.koeven.meeterz.suggest.RouteSuggestions.newDrive()
-                de.koeven.meeterz.suggest.Parking.save(AppState.lastLocation, "Android Auto")
+                // Nur im Stand: Trennen während der Fahrt (Kabel, Funkloch) merkte sonst mitten auf der Straße einen
+                // Parkplatz (wie iOS, 02.12.)
+                val here = AppState.lastLocation
+                if (here != null && here.hasSpeed() && here.speed > 2f)
+                    de.koeven.meeterz.Diag.log("Android Auto während der Fahrt getrennt (${(here.speed * 3.6f).toInt()} km/h) – kein Parkplatz")
+                else de.koeven.meeterz.suggest.Parking.save(here, "Android Auto")
                 carMap.unregisterObserver(mapLoader)
                 carMap.unregisterObserver(trafficLayer)
                 MapboxNavigationApp.detach(owner)

@@ -540,7 +540,12 @@ final class CarPlayController: NSObject {
         // Freie Fahrt lief nur für die CarPlay-Karte (siehe NavigationCoordinator.stop) – ohne Route wieder anhalten
         AppModel.shared.navigation.idleIfUnused()
         // Ausgestiegen: Parkplatz merken (vor setCarPlay, das den Standort in den Sparmodus schaltet)
-        if let here = AppModel.shared.location.lastLocation { AppModel.shared.parking.save(here) }
+        // Nur im Stand: Trennt sich CarPlay während der Fahrt (Kabel, Funkloch), wurde mitten auf der Straße ein Parkplatz
+        // gemerkt (02.12., 17:01). Echtes Parken melden außerdem das Auto und die Bewegungserkennung.
+        if let here = AppModel.shared.location.lastLocation {
+            if here.speed > 2 { Diag.log("CarPlay während der Fahrt getrennt (\(Int(here.speed * 3.6)) km/h) – kein Parkplatz") }
+            else { AppModel.shared.parking.save(here) }
+        }
         AppModel.shared.location.setCarPlay(false)
         // Läuft die Fahrt weiter (z. B. zu Fuß das letzte Stück), übernimmt wieder die Live-Aktivität auf dem iPhone
         let nav = AppModel.shared.navigation

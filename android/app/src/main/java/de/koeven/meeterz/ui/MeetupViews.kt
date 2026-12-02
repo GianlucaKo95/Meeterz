@@ -67,6 +67,7 @@ import de.koeven.meeterz.ev.ChargePlanner
 import androidx.compose.runtime.SideEffect
 import de.koeven.meeterz.nav.NavigationController
 import de.koeven.meeterz.nav.PlaceSearch
+import androidx.compose.material.icons.filled.Search
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Calendar
@@ -234,11 +235,12 @@ fun CandidatePlanDialog(candidate: MeetupCandidate, onClose: () -> Unit) {
 
 /** Freunde zu einem Ort einladen, optional mit Uhrzeit (wie InviteFriendsView auf iOS) */
 @Composable
-fun InviteFriendsDialog(placeName: String, address: String?, lat: Double, lng: Double, onClose: () -> Unit) {
+fun InviteFriendsDialog(placeName: String, address: String?, lat: Double, lng: Double, onClose: () -> Unit,
+                        preselected: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val friends = AppState.friends.value.filter { it.isAccepted }
-    val selected = remember { mutableStateListOf<String>() }
+    val selected = remember { mutableStateListOf<String>().apply { preselected?.let { add(it) } } }
     var sending by remember { mutableStateOf(false) }
     // Uhrzeit: jetzt oder in festen Schritten (Material-Zeitwahl wäre im Dialog unhandlich)
     val choices = listOf<Pair<String, Long?>>(tr("Jetzt") to null, tr("In 30 Min.") to 30 * 60L, tr("In 1 Std.") to 3600L,
@@ -679,6 +681,41 @@ private fun ModeMenu(mode: de.koeven.meeterz.nav.TravelMode, onChange: (de.koeve
         androidx.compose.material3.DropdownMenu(open, { open = false }) {
             for (m in de.koeven.meeterz.nav.TravelMode.entries) {
                 androidx.compose.material3.DropdownMenuItem(text = { Text(m.title) }, onClick = { open = false; onChange(m) })
+            }
+        }
+    }
+}
+
+/**
+ * Ort wählen, um einen Freund dorthin einzuladen (iOS: SearchView beim Einladen aus dem Freundesprofil, 02.12.):
+ * Suchfeld, darunter gespeicherte Orte, sonst die Treffer.
+ */
+@Composable
+fun PlacePickerScreen(title: String, onBack: () -> Unit, onPick: (PlaceSearch.Place) -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onBack)
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<PlaceSearch.Place>>(emptyList()) }
+    val favorites by AppState.favorites.items.collectAsState()
+    LaunchedEffect(query) {
+        if (query.isBlank()) { results = emptyList(); return@LaunchedEffect }
+        kotlinx.coroutines.delay(300)   // erst suchen, wenn kurz nicht getippt wird
+        val me = AppState.lastLocation
+        results = PlaceSearch.search(query, me?.latitude, me?.longitude)
+    }
+    GroupedPage(title, onBack = onBack) {
+        androidx.compose.material3.OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            singleLine = true, placeholder = { Text(tr("Ort oder Adresse suchen")) },
+            leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Search, null) })
+        val rows: List<Triple<String, String?, () -> Unit>> = if (query.isBlank())
+            favorites.map { f -> Triple(f.label, f.address, { onPick(PlaceSearch.Place(f.label, f.address, f.lat, f.lng)) }) }
+        else results.map { p -> Triple(p.name, p.address, { onPick(p) }) }
+        if (rows.isNotEmpty()) Group(if (query.isBlank()) tr("Gespeicherte Orte") else null) {
+            rows.forEachIndexed { i, (name, address, pick) ->
+                if (i > 0) GroupDivider()
+                Column(Modifier.fillMaxWidth().clickable(onClick = pick).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text(name, style = MaterialTheme.typography.bodyLarge)
+                    address?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
             }
         }
     }

@@ -3,6 +3,7 @@ package de.koeven.meeterz.ui
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.combinedClickable
@@ -296,6 +297,14 @@ private fun FriendProfileScreen(friendId: String, onBack: () -> Unit, onFocus: (
     val distance = if (pos != null && me != null) distanceText(de.koeven.meeterz.ev.ChargePlanner.distance(me.latitude, me.longitude, pos.lat, pos.lng)) else null
     var replies by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
+    // Einladen: erst Ort wählen, dann die Einladung mit dem Freund vorausgewählt (wie iOS, 02.12.)
+    var pickingPlace by remember { mutableStateOf(false) }
+    var inviteTo by remember { mutableStateOf<de.koeven.meeterz.nav.PlaceSearch.Place?>(null) }
+    if (pickingPlace) {
+        PlacePickerScreen(tr("Zu einem Ort einladen"), onBack = { pickingPlace = false }) { p -> pickingPlace = false; inviteTo = p }
+        return
+    }
+    inviteTo?.let { p -> InviteFriendsDialog(p.name, p.address, p.lat, p.lng, onClose = { inviteTo = null }, preselected = friendId) }
     GroupedPage(row.firstName, onBack = onBack) {
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -322,6 +331,7 @@ private fun FriendProfileScreen(friendId: String, onBack: () -> Unit, onFocus: (
                 }
             }
             if (pos != null) ProfileTile(if (route == null) tr("Karte") else tr("Route"), Icons.Default.LocationOn, false, Modifier.weight(1f)) { onFocus(row) }
+            ProfileTile(tr("Einladen"), Icons.Default.Event, false, Modifier.weight(1f)) { pickingPlace = true }
         }
         route?.let { r ->
             Group {

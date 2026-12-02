@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import de.koeven.meeterz.R
 
 /** Farben wie Theme.swift: Mint als Akzent, Petrol als Grund, Bernstein für „unterwegs/da“ */
@@ -82,12 +83,20 @@ private val Rounded = FontFamily(
     Font(R.font.nunito, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
 )
 
+/**
+ * Vier Stufen wie iOS (Theme.display/title, .subheadline, .footnote): Display 22 · Titel 17 · Text 15 · Klein 13; nur
+ * Quellenangaben kleiner (labelSmall). sp wächst mit der Schriftgröße des Systems mit (02.12.).
+ */
 private val MeeterzType = Typography().run {
     fun TextStyle.rounded() = copy(fontFamily = Rounded, fontWeight = FontWeight.SemiBold)
+    fun TextStyle.size(sp: Int, line: Int) = copy(fontSize = sp.sp, lineHeight = line.sp)
     copy(
         displaySmall = displaySmall.rounded(),
-        headlineLarge = headlineLarge.rounded(), headlineMedium = headlineMedium.rounded(), headlineSmall = headlineSmall.rounded(),
-        titleLarge = titleLarge.rounded(), titleMedium = titleMedium.rounded(), titleSmall = titleSmall.rounded(),
-        labelLarge = labelLarge.rounded(),
+        headlineLarge = headlineLarge.rounded(), headlineMedium = headlineMedium.rounded(),
+        headlineSmall = titleLarge.rounded().size(22, 28),
+        titleLarge = titleLarge.rounded().size(22, 28), titleMedium = titleMedium.rounded().size(17, 22),
+        titleSmall = titleSmall.rounded().size(15, 20),
+        bodyLarge = bodyLarge.size(17, 22), bodyMedium = bodyMedium.size(15, 20), bodySmall = bodySmall.size(13, 18),
+        labelLarge = labelLarge.rounded().size(15, 20), labelMedium = labelMedium.size(13, 18),
     )
 }

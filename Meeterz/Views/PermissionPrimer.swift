@@ -149,25 +149,25 @@ struct PermissionPrimer: View {
                 .background(Circle().fill(Theme.panel))
                 .frame(maxWidth: .infinity)
             Text(kind.title)
-                .font(Theme.display(28))
+                .font(Theme.display)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(Array(kind.points.enumerated()), id: \.offset) { _, point in
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
-                        Text(point).font(Theme.title(16)).foregroundStyle(Theme.text)
+                        Text(point).font(Theme.title).foregroundStyle(Theme.text)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             .padding(16)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panel))
+            .background(RoundedRectangle(cornerRadius: 20).fill(Theme.panel))
             Spacer()
             Button("Weiter") { finish(true) }
                 .buttonStyle(PrimaryButtonStyle())
             Button("Nicht jetzt") { finish(false) }
-                .font(Theme.title(15))
+                .font(Theme.title)
                 .foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity)
         }

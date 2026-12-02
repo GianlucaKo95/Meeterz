@@ -70,7 +70,7 @@ struct MainView: View {
                 map
             }
 
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 topBar
                 HStack(alignment: .top) {
                     // Hinweis „Immer erlauben“ steckt jetzt in der Pille (vorher eigene Karte darunter, 26.11.)
@@ -81,15 +81,16 @@ struct MainView: View {
                 if let banner = app.banner {
                     BannerView(banner: banner) { app.dismissBanner() }
                 }
+                ArrivalMoment()
                 MeetingPointCard()
                 ConvoyPausePrompt()
             }
             .padding(.horizontal, 16)
             .chromeVisibility(hidden: chromeHidden)
 
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
                 Spacer()
-                VStack(spacing: 10) {
+                VStack(spacing: 12) {
                 if let pin = droppedPin, !poiResolving {
                     PinCard(pin: pin, details: poiInfo, isPoi: pinIsPoi) {
                         droppedPin = nil
@@ -117,7 +118,7 @@ struct MainView: View {
             if navigation.isCalculating {
                 ProgressView(String(localized: "Route wird berechnet …"))
                     .padding(20)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panel))
+                    .background(RoundedRectangle(cornerRadius: 20).fill(Theme.panel))
             }
         }
         .task { await app.startSession() }
@@ -466,19 +467,18 @@ struct MainView: View {
     // MARK: Bedienelemente
 
     private var topBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Button { showSearch = true } label: {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass")
                     Text("Wohin?")
                     Spacer()
                 }
-                .font(.system(size: 16, weight: .medium, design: .rounded))
+                .font(.system(.body, design: .rounded, weight: .medium))
                 .foregroundStyle(Theme.muted)
                 .padding(.horizontal, 16)
                 .frame(height: 52)
-                .background(Capsule().fill(Theme.panel))
-                .overlay(Capsule().stroke(Theme.stroke, lineWidth: 1))
+                .floating(Capsule())
             }
             .accessibilityLabel("Ziel suchen")
 
@@ -526,8 +526,7 @@ struct MainView: View {
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(Theme.text)
                     .frame(width: 48, height: 48)
-                    .background(Circle().fill(Theme.panel))
-                    .overlay(Circle().stroke(Theme.stroke, lineWidth: 1))
+                    .floating(Circle())
             }
             .accessibilityLabel("Kartenansicht")
             .accessibilityValue("\(mapStyleKey == "classic" ? "Klassisch" : (flyover ? "Flyover" : "Satellit")), \(threeD ? "3D" : "2D")")
@@ -625,7 +624,7 @@ struct SharingPill: View {
         } label: {
             HStack(spacing: 8) {
                 if incognito {
-                    Image(systemName: "eye.slash.fill").font(.caption.weight(.semibold))
+                    Image(systemName: "eye.slash.fill").font(.footnote.weight(.semibold))
                 } else {
                     Circle().fill(sharing ? Theme.accent : Theme.muted).frame(width: 8, height: 8)
                 }
@@ -637,8 +636,8 @@ struct SharingPill: View {
                 }
             }
             .foregroundStyle(incognito || sharing ? Theme.accent : Theme.muted)
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(Capsule().fill(Theme.panel.opacity(0.92)))
+            .padding(.horizontal, 12).frame(minHeight: 36)
+            .floating(Capsule())
         }
         .accessibilityIdentifier("status-pill")
         .accessibilityHint("Öffnet die Optionen zum Teilen und Inkognito")
@@ -660,16 +659,16 @@ struct BannerView: View {
     let dismiss: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: banner.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                 .foregroundStyle(banner.isError ? Theme.danger : Theme.accent)
             Text(banner.text).font(.footnote.weight(.medium))
             Spacer()
-            Button(action: dismiss) { Image(systemName: "xmark").font(.footnote.weight(.semibold)) }
+            Button(action: dismiss) { Image(systemName: "xmark").font(.footnote.weight(.semibold)).frame(width: 44, height: 44) }
                 .accessibilityLabel("Hinweis schließen")
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panelRaised))
+        .padding(.leading, 12)
+        .floating(RoundedRectangle(cornerRadius: 12))
         .transition(.move(edge: .top).combined(with: .opacity))
     }
 }
@@ -700,21 +699,37 @@ struct PinCard: View {
     var isPoi = false
     let onNavigate: () -> Void
     let onRemove: () -> Void
-    @State private var week = false
     @State private var fuel: FuelPrices.Price?
     @State private var saving = false
     @Environment(\.openURL) private var openURL
 
+    /// Zwei Höhen wie ein Fenster bei Apple Karten: klein (Name, Status, Hinfahren) und groß (alle Details, scrollbar).
+    /// Vorher wuchs die Karte mit Wochenzeiten, Spritpreis und Knöpfen über die halbe Karte (02.12.)
+    @State private var expanded = false
+    private var hasMore: Bool {
+        details?.hours != nil || details?.hoursText != nil || details?.phone != nil || details?.website != nil || details?.osm == true
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if hasMore {
+                // Griff: antippen oder ziehen wechselt die Höhe
+                Capsule().fill(Theme.stroke).frame(width: 36, height: 5)
+                    .frame(maxWidth: .infinity).frame(height: 12)
+                    .contentShape(Rectangle())
+                    .onTapGesture { withAnimation(.snappy) { expanded.toggle() } }
+                    .accessibilityLabel(expanded ? String(localized: "Weniger anzeigen") : String(localized: "Mehr anzeigen"))
+                    .accessibilityAddTraits(.isButton)
+                    .padding(.top, -8)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(pin.name).font(.headline)
+                HStack(alignment: .center, spacing: 8) {
+                    Text(pin.name).font(Theme.title)
                     Spacer(minLength: 0)
                     // In Liste speichern: als kleines Symbol neben dem Namen, keine eigene Zeile
                     Button { saving = true } label: {
-                        Image(systemName: "bookmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
-                            .frame(width: 32, height: 32)
+                        Image(systemName: "bookmark").font(.body.weight(.semibold)).foregroundStyle(Theme.text)
+                            .frame(width: 44, height: 44)
                             .background(Circle().fill(Theme.panelRaised))
                     }
                     .accessibilityLabel("In Liste speichern")
@@ -726,54 +741,63 @@ struct PinCard: View {
                 if let address = details?.address ?? pin.address { Text(address).font(.footnote).foregroundStyle(Theme.muted) }
                 if let d = details, let open = d.openNow(), let hours = d.hours {
                     let today = hours[SearchService.Details.weekday()]
-                    Button {
-                        week.toggle()
-                    } label: {
-                        Text((open ? String(localized: "Jetzt geöffnet") : String(localized: "Geschlossen"))
-                             + (today.isEmpty ? "" : " · " + Self.text(today)) + (week ? " ▴" : " ▾"))
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(open ? Theme.accent : Theme.danger)
-                    }
-                    .buttonStyle(.plain)
-                    if week {
-                        let names = Calendar.current.shortWeekdaySymbols // 0 = Sonntag
-                        ForEach(0..<7, id: \.self) { i in
-                            Text("\(names[(i + 1) % 7])  " + (hours[i].isEmpty ? String(localized: "Geschlossen") : Self.text(hours[i])))
-                                .font(.footnote).foregroundStyle(Theme.muted)
-                        }
-                    }
+                    Text((open ? String(localized: "Jetzt geöffnet") : String(localized: "Geschlossen"))
+                         + (today.isEmpty ? "" : " · " + Self.text(today)))
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(open ? Theme.accent : Theme.danger)
                 }
             }
-            if details?.hours == nil, let text = details?.hoursText {
-                Text(text).font(.footnote).foregroundStyle(Theme.muted)
-            }
-            if details?.osm == true {
-                Text("© OpenStreetMap").font(.caption2).foregroundStyle(Theme.muted)
-            }
             if let fuel, !fuel.text.isEmpty {
+                // Quelle muss neben dem Preis stehen (Lizenz) – darum auch in der kleinen Höhe
                 VStack(alignment: .leading, spacing: 2) {
                     Text(fuel.text).font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
                     Text(FuelPrices.attribution).font(.caption2).foregroundStyle(Theme.muted)
                 }
             }
-            if details?.phone != nil || details?.website != nil {
-                HStack(spacing: 10) {
-                    if let phone = details?.phone, let url = URL(string: "tel:" + phone.filter { !$0.isWhitespace }) {
-                        Button("Anrufen") { openURL(url) }.buttonStyle(SecondaryButtonStyle())
-                    }
-                    if let web = details?.website {
-                        Button("Website") { openURL(web) }.buttonStyle(SecondaryButtonStyle())
-                    }
-                }
-            }
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button(isPoi ? "Schließen" : "Entfernen", action: onRemove).buttonStyle(SecondaryButtonStyle())
                 Button("Hierhin navigieren", action: onNavigate).buttonStyle(PrimaryButtonStyle())
             }
+            if expanded {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let hours = details?.hours {
+                            VStack(alignment: .leading, spacing: 2) {
+                                let names = Calendar.current.shortWeekdaySymbols // 0 = Sonntag
+                                ForEach(0..<7, id: \.self) { i in
+                                    Text("\(names[(i + 1) % 7])  " + (hours[i].isEmpty ? String(localized: "Geschlossen") : Self.text(hours[i])))
+                                        .font(.footnote).foregroundStyle(Theme.muted)
+                                }
+                            }
+                        } else if let text = details?.hoursText {
+                            Text(text).font(.footnote).foregroundStyle(Theme.muted)
+                        }
+                        if details?.phone != nil || details?.website != nil {
+                            HStack(spacing: 12) {
+                                if let phone = details?.phone, let url = URL(string: "tel:" + phone.filter { !$0.isWhitespace }) {
+                                    Button("Anrufen") { openURL(url) }.buttonStyle(SecondaryButtonStyle())
+                                }
+                                if let web = details?.website {
+                                    Button("Website") { openURL(web) }.buttonStyle(SecondaryButtonStyle())
+                                }
+                            }
+                        }
+                        if details?.osm == true {
+                            Text("© OpenStreetMap").font(.caption2).foregroundStyle(Theme.muted)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: UIScreen.main.bounds.height * 0.4)
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 20).fill(Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.stroke, lineWidth: 1))
+        .floating(RoundedRectangle(cornerRadius: 20))
+        .gesture(DragGesture(minimumDistance: 20).onEnded { g in
+            guard hasMore else { return }
+            withAnimation(.snappy) { expanded = g.translation.height < 0 }
+        })
         .sheet(isPresented: $saving) { SaveToListSheet(place: pin).presentationDetents([.medium, .large]) }
         .task(id: "\(pin.id)|\(details?.category ?? "")") {
             fuel = nil
@@ -894,7 +918,7 @@ struct MeetingPointCard: View {
     /// Schon am Treffpunkt: Karte sitzt unten an Stelle der Treffen-Karte (statt oben über der Karte)
     var atBottom = false
 
-    private struct Arrival: Identifiable {
+    fileprivate struct Arrival: Identifiable {
         let id: String
         let name: String
         let color: Color
@@ -903,13 +927,23 @@ struct MeetingPointCard: View {
     }
 
     /// Ziel: laufende Navigation, sonst das nächste zugesagte Treffen
-    private var target: (name: String, coordinate: CLLocationCoordinate2D)? {
+    private var target: (name: String, coordinate: CLLocationCoordinate2D)? { Self.target(app) }
+    static func target(_ app: AppModel) -> (name: String, coordinate: CLLocationCoordinate2D)? {
         if app.navigation.isNavigating, let d = app.navigation.destination { return (d.name, d.coordinate) }
         if let m = app.meetups.accepted.first { return (m.placeName, m.coordinate) }
         return nil
     }
 
-    private func arrivals(at place: CLLocationCoordinate2D) -> [Arrival] {
+    /// Wer ist schon am Ziel (Freunde als UUID-Text, ich als „me“) – für den Ankunftsmoment
+    static func hereIds(_ app: AppModel) -> Set<String> {
+        guard let target = target(app) else { return [] }
+        var ids = Set(MeetingPointCard(atBottom: false).arrivals(at: target.coordinate, app: app).filter(\.here).map(\.id))
+        if app.location.lastLocation.map({ $0.coordinate.distance(to: target.coordinate) < 150 }) == true { ids.insert("me") }
+        return ids
+    }
+
+    private func arrivals(at place: CLLocationCoordinate2D) -> [Arrival] { arrivals(at: place, app: app) }
+    fileprivate func arrivals(at place: CLLocationCoordinate2D, app: AppModel) -> [Arrival] {
         var list: [Arrival] = []
         // Treffen dort: „schon da“ zählt nur für Eingeladene – sonst stand z. B. wer zu Hause ist mit drin (19.11.)
         let meetup = app.meetups.accepted.first { $0.coordinate.distance(to: place) < 150 }
@@ -939,7 +973,7 @@ struct MeetingPointCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Label(target.name, systemImage: "flag.checkered")
-                        .font(Theme.title(14)).lineLimit(1)
+                        .font(Theme.title).lineLimit(1)
                     Spacer()
                     // Unterwegs kurz Bescheid geben – an alle, die dort sind oder auch hinfahren
                     if app.navigation.isNavigating {
@@ -964,7 +998,7 @@ struct MeetingPointCard: View {
                             }
                         } label: {
                             Label("Bescheid geben", systemImage: "text.bubble.fill")
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                .font(.system(.footnote, design: .rounded, weight: .semibold))
                         }
                         .accessibilityIdentifier("meeting-point-message")
                     }
@@ -975,9 +1009,66 @@ struct MeetingPointCard: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panel.opacity(0.95)))
+            .floating(RoundedRectangle(cornerRadius: 20))
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Wer ist wann da")
+            }
+        }
+    }
+}
+
+/// Ankunftsmoment: Ich komme am Ziel an und Freunde sind schon da – oder ein Freund kommt dazu, während ich dort bin.
+/// Vorher passierte das stärkste Erlebnis der App still (02.12.). Kurz feiern: Haptik, Avatare, ein Satz; nach 6 s weg.
+struct ArrivalMoment: View {
+    @Environment(AppModel.self) private var app
+    private struct Moment: Equatable { let text: String; let ids: [UUID] }
+    @State private var moment: Moment?
+
+    var body: some View {
+        Group {
+            if let moment {
+                HStack(spacing: 12) {
+                    HStack(spacing: -12) {
+                        ForEach(moment.ids.prefix(3), id: \.self) { id in
+                            if let f = app.friend(id) {
+                                Avatar(initials: f.initials, color: FriendPalette.color(for: id), size: 40, userId: id)
+                            }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(moment.text).font(Theme.title).foregroundStyle(Theme.text)
+                        if let place = MeetingPointCard.target(app)?.name {
+                            Label(place, systemImage: "flag.checkered").font(.footnote).foregroundStyle(Theme.muted).lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(12)
+                .floating(RoundedRectangle(cornerRadius: 20))
+                .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.go, lineWidth: 2))
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .onTapGesture { withAnimation { self.moment = nil } }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isStaticText)
+            }
+        }
+        .onChange(of: MeetingPointCard.hereIds(app)) { old, new in
+            guard new.contains("me"), new.count > 1 else { return }
+            // Gerade selbst angekommen: alle, die schon da sind; sonst nur wer neu dazukam
+            let arrived = old.contains("me") ? new.subtracting(old) : new.subtracting(["me"])
+            let ids = arrived.compactMap(UUID.init(uuidString:)).sorted { $0.uuidString < $1.uuidString }
+            let names = ids.compactMap { app.friend($0)?.firstName }
+            guard !names.isEmpty else { return }
+            let list = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " " + String(localized: "und") + " " + names.last!
+            let text = old.contains("me")
+                ? (names.count == 1 ? String(localized: "\(list) ist da") : String(localized: "\(list) sind da"))
+                : (names.count == 1 ? String(localized: "\(list) ist schon da") : String(localized: "\(list) sind schon da"))
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            Diag.log("Ankunftsmoment: \(text)")
+            withAnimation(.snappy) { moment = Moment(text: text, ids: ids) }
+            Task {
+                try? await Task.sleep(for: .seconds(6))
+                withAnimation(.easeOut) { if moment?.ids == ids { moment = nil } }
             }
         }
     }

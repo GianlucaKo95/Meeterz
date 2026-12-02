@@ -10,107 +10,114 @@ struct FriendActionSheet: View {
 
     private var item: AppModel.FriendOnMap? { app.friendsOnMap.first { $0.friend.friendId == friendId } }
 
+    /// Höhe des Fensters nach Inhalt (vorher fest 460/520 pt – bei großer Schrift abgeschnitten, 02.12.)
+    @State private var contentHeight: CGFloat = 360
+
     var body: some View {
         NavigationStack {
             if let item {
                 let route = app.routes.friendRoutes[friendId]
                 VStack(alignment: .leading, spacing: 16) {
                     header(item, route: route)
+                    if let route {
+                        // Wohin und wann – wie die Statuszeile einer Ortskarte
+                        HStack(spacing: 8) {
+                            Image(systemName: "flag.checkered").foregroundStyle(FriendPalette.routeColor(for: friendId))
+                            Text(route.destinationName.map { String(localized: "Nach \($0)") } ?? String(localized: "Unterwegs"))
+                                .foregroundStyle(Theme.muted).lineLimit(1)
+                            Spacer(minLength: 8)
+                            Text("an \(ActivityFormat.time(route.eta))").font(.subheadline.weight(.semibold)).monospacedDigit()
+                        }
+                        .font(.subheadline)
+                        .padding(12)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+                    }
+                    actions(item, route: route)
                     if let last = lastMessage {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Image(systemName: "bubble.left.fill").font(.caption).foregroundStyle(Theme.accent)
+                            Image(systemName: "bubble.left.fill").font(.footnote).foregroundStyle(Theme.accent)
                             Text(last.incoming ? last.body : "Du: \(last.body)").font(.subheadline).foregroundStyle(Theme.text)
                             Spacer(minLength: 4)
-                            Text(ActivityFormat.time(last.createdAt)).font(.caption2).foregroundStyle(Theme.muted)
+                            Text(ActivityFormat.time(last.createdAt)).font(.footnote).foregroundStyle(Theme.muted)
                         }
                         .padding(12)
                         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
                     }
-
-                    VStack(spacing: 10) {
-                        if app.stories.hasStories(friendId) {
-                            Button {
-                                app.stories.open(friendId)   // erscheint über diesem Fenster
-                            } label: {
-                                Label("Story ansehen", systemImage: "play.circle.fill")
-                            }
-                            .buttonStyle(PrimaryButtonStyle())
-                        }
-
-                        Button { showProfile = true } label: {
-                            Label("Profil anzeigen", systemImage: "person.crop.circle")
+                    if let route {
+                        Button {
+                            go(Place(id: "dest-\(friendId)", name: route.destinationName ?? String(localized: "Ziel von \(item.friend.displayName)"),
+                                     address: nil, coordinate: route.destination))
+                        } label: {
+                            Label("Zum Ziel von \(item.friend.displayName) navigieren", systemImage: "flag.checkered")
                         }
                         .buttonStyle(SecondaryButtonStyle())
-
-                        Button {
-                            app.mapFocus = .init(friendId: friendId, showRoute: route != nil)
-                            dismiss()
-                        } label: {
-                            Label(route == nil ? String(localized: "Auf Karte anzeigen") : String(localized: "Route anzeigen"),
-                                  systemImage: route == nil ? "mappin.and.ellipse" : "point.topleft.down.to.point.bottomright.curvepath")
-                        }
-                        .buttonStyle(SecondaryButtonStyle())
-
-                        Button {
-                            go(Place(id: "friend-\(friendId)", name: item.friend.displayName, address: nil,
-                                     coordinate: item.position.coordinate))
-                        } label: {
-                            Label("Zu \(item.friend.displayName) navigieren", systemImage: "arrow.triangle.turn.up.right.diamond")
-                        }
-                        .buttonStyle(PrimaryButtonStyle())
-
-                        Menu {
-                            ForEach(MessagesStore.quickReplies(eta: myEta), id: \.self) { text in
-                                Button(text) { send(text) }
-                            }
-                        } label: {
-                            Label("Kurz Bescheid geben", systemImage: "bubble.left.and.text.bubble.right")
-                                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                .foregroundStyle(Theme.text)
-                                .frame(maxWidth: .infinity, minHeight: 46)
-                                .background(Capsule().stroke(Theme.stroke, lineWidth: 1))
-                        }
-                        .accessibilityIdentifier("friend-quick-reply")
-
-                        if let route {
-                            Button {
-                                go(Place(id: "dest-\(friendId)", name: route.destinationName ?? String(localized: "Ziel von \(item.friend.displayName)"),
-                                         address: nil, coordinate: route.destination))
-                            } label: {
-                                Label("Zum Ziel von \(item.friend.displayName) navigieren", systemImage: "flag.checkered")
-                            }
-                            .buttonStyle(SecondaryButtonStyle())
-                        }
                     }
-                    Spacer(minLength: 0)
                 }
                 .padding(20)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                .frame(maxHeight: .infinity, alignment: .top)
                 .background(Theme.ink.ignoresSafeArea())
                 .navigationDestination(isPresented: $showProfile) { profile(item, route: route) }
             } else {
                 ProgressView().onAppear { dismiss() }
             }
         }
-        .presentationDetents([.height((lastMessage == nil ? 460 : 520) + (app.stories.hasStories(friendId) ? 62 : 0)), .large])
+        .presentationDetents([.height(contentHeight + 24), .large])
         .presentationDragIndicator(.visible)
     }
 
+    /// Vier Aktionen nebeneinander wie bei Apple Karten – nur „Hinfahren“ ist hervorgehoben (vorher sieben Knöpfe untereinander)
+    private func actions(_ item: AppModel.FriendOnMap, route: FriendRoute?) -> some View {
+        HStack(spacing: 8) {
+            ActionTile(title: "Hinfahren", systemImage: "arrow.triangle.turn.up.right.diamond.fill", primary: true) {
+                go(Place(id: "friend-\(friendId)", name: item.friend.displayName, address: nil, coordinate: item.position.coordinate))
+            }
+            .accessibilityLabel("Zu \(item.friend.displayName) navigieren")
+            Menu {
+                ForEach(MessagesStore.quickReplies(eta: myEta), id: \.self) { text in
+                    Button(text) { send(text) }
+                }
+            } label: {
+                ActionTileLabel(title: "Bescheid", systemImage: "bubble.left.and.text.bubble.right.fill", primary: false)
+            }
+            .accessibilityLabel("Kurz Bescheid geben")
+            .accessibilityIdentifier("friend-quick-reply")
+            ActionTile(title: route == nil ? "Karte" : "Route",
+                       systemImage: route == nil ? "mappin.and.ellipse" : "point.topleft.down.to.point.bottomright.curvepath", primary: false) {
+                app.mapFocus = .init(friendId: friendId, showRoute: route != nil)
+                dismiss()
+            }
+            .accessibilityLabel(route == nil ? String(localized: "Auf Karte anzeigen") : String(localized: "Route anzeigen"))
+            ActionTile(title: "Profil", systemImage: "person.crop.circle.fill", primary: false) { showProfile = true }
+                .accessibilityLabel("Profil anzeigen")
+        }
+    }
+
     private func header(_ item: AppModel.FriendOnMap, route: FriendRoute?) -> some View {
-        HStack(spacing: 12) {
-            Avatar(initials: item.friend.initials, color: FriendPalette.color(for: friendId), size: 56, userId: friendId)
+        let story = app.stories.hasStories(friendId)
+        return HStack(spacing: 12) {
+            // Story: Ring ums Foto, Antippen spielt sie ab (wie auf der Karte) – kein eigener Hauptknopf mehr
+            Button { if story { app.stories.open(friendId) } } label: {
+                Avatar(initials: item.friend.initials, color: FriendPalette.color(for: friendId), size: 56, userId: friendId)
+                    .overlay {
+                        if story { Circle().stroke(Theme.accent, lineWidth: 3).padding(-5) }
+                    }
+                    .padding(5)
+            }
+            .buttonStyle(.plain)
+            .allowsHitTesting(story)
+            .accessibilityLabel(story ? String(localized: "Story ansehen") : "")
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.friend.displayName).font(Theme.display(24))
-                Text(status(item, route: route)).font(.footnote).foregroundStyle(Theme.muted)
+                Text(item.friend.displayName).font(Theme.display)
+                Text(status(item)).font(.subheadline).foregroundStyle(Theme.muted)
             }
         }
     }
 
-    private func status(_ item: AppModel.FriendOnMap, route: FriendRoute?) -> String {
-        if let route {
-            let dest = route.destinationName.map { String(localized: "Nach \($0)") } ?? String(localized: "Unterwegs")
-            return String(localized: "\(dest) · an \(ActivityFormat.time(route.eta))")
-        }
-        return String(localized: "Standort \(Format.age(item.position.age))")
+    /// „live · 12 km“
+    private func status(_ item: AppModel.FriendOnMap) -> String {
+        let distance = app.location.lastLocation.map { ActivityFormat.distance(item.position.coordinate.distance(to: $0.coordinate)) }
+        return ([Format.age(item.position.age)] + [distance].compactMap { $0 }).joined(separator: " · ")
     }
 
     private func profile(_ item: AppModel.FriendOnMap, route: FriendRoute?) -> some View {
@@ -118,7 +125,7 @@ struct FriendActionSheet: View {
         return ScrollView {
             VStack(spacing: 16) {
                 Avatar(initials: item.friend.initials, color: FriendPalette.color(for: friendId), size: 110, userId: friendId)
-                Text(item.friend.displayName).font(Theme.display(28))
+                Text(item.friend.displayName).font(Theme.display)
                 Text("@\(item.friend.handle)").foregroundStyle(Theme.muted)
 
                 VStack(spacing: 0) {
@@ -171,5 +178,35 @@ struct FriendActionSheet: View {
             try? await Task.sleep(for: .milliseconds(450))
             await app.navigation.planRoute(to: place)
         }
+    }
+}
+
+/// Kachel mit Symbol und kurzer Beschriftung (Aktionsreihe im Freund-Fenster)
+struct ActionTile: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let primary: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { ActionTileLabel(title: title, systemImage: systemImage, primary: primary) }
+            .buttonStyle(.plain)
+    }
+}
+
+struct ActionTileLabel: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let primary: Bool
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(systemName: systemImage).font(.title3.weight(.semibold))
+            Text(title).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(primary ? Theme.ink : Theme.text)
+        .frame(maxWidth: .infinity, minHeight: 64)
+        .background(RoundedRectangle(cornerRadius: 12).fill(primary ? Theme.accent : Theme.panel))
+        .contentShape(RoundedRectangle(cornerRadius: 12))
     }
 }

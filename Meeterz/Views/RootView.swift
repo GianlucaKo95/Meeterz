@@ -63,17 +63,22 @@ struct SignInView: View {
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
-            VStack(spacing: 12) {
-                Image(systemName: "point.topleft.down.to.point.bottomright.curvepath.fill")
-                    .font(.system(size: 54, weight: .semibold))
+            // Echtes Logo statt Systemsymbol, darunter drei kurze Nutzenzeilen (02.12.)
+            VStack(spacing: 16) {
+                Image("LogoMark")
+                    .resizable().scaledToFit()
+                    .frame(width: 132)
                     .foregroundStyle(Theme.accent)
                     .accessibilityHidden(true)
                 Text("Meeterz")
-                    .font(Theme.display(44))
-                Text("Sieh, wo deine Freunde unterwegs sind –\nund triff sie auf dem Weg.")
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(Theme.muted)
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
             }
+            VStack(alignment: .leading, spacing: 16) {
+                benefit("person.2.fill", "Freunde live auf der Karte sehen")
+                benefit("figure.2", "Unterwegs treffen – Meeterz findet den Punkt")
+                benefit("car.2.fill", "Im Konvoi fahren, auch mit CarPlay")
+            }
+            .padding(.top, 8)
             Spacer()
 
             #if DEV_LOGIN
@@ -119,6 +124,14 @@ struct SignInView: View {
         .padding(24)
     }
 
+    private func benefit(_ symbol: String, _ text: LocalizedStringKey) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(Theme.accent)
+                .frame(width: 40, height: 40).background(Circle().fill(Theme.panelRaised))
+            Text(text).font(.body).foregroundStyle(Theme.text)
+        }
+    }
+
     private static func randomNonce(length: Int = 32) -> String {
         let charset = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-._")
         var generator = SystemRandomNumberGenerator()
@@ -151,7 +164,7 @@ private struct DevLoginForm: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text("TEST-LOGIN").font(.caption.weight(.semibold)).foregroundStyle(.orange)
+            Text("TEST-LOGIN").font(.footnote.weight(.semibold)).foregroundStyle(.orange)
             TextField("E-Mail", text: $email)
                 .textContentType(.username)
                 .keyboardType(.emailAddress)
@@ -163,7 +176,7 @@ private struct DevLoginForm: View {
                 .textContentType(.password)
                 .padding(16)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button("Registrieren") { submit(register: true) }
                     .buttonStyle(SecondaryButtonStyle())
                 Button("Anmelden") { submit(register: false) }
@@ -196,7 +209,7 @@ struct OnboardingView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Wie sollen dich\ndeine Freunde sehen?")
-                .font(Theme.display(30))
+                .font(Theme.display)
                 .padding(.top, 40)
 
             VStack(alignment: .leading, spacing: 8) {
@@ -213,7 +226,7 @@ struct OnboardingView: View {
                     .padding(16)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
                 Text("Darüber finden dich Freunde. 3–20 Zeichen: a–z, 0–9, _")
-                    .font(.caption).foregroundStyle(Theme.muted)
+                    .font(.footnote).foregroundStyle(Theme.muted)
             }
 
             if let msg = auth.errorMessage {

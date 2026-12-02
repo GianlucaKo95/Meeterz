@@ -108,7 +108,7 @@ fun SocialCard(modifier: Modifier = Modifier, hideAccepted: Boolean = false, onP
     val candidate = candidates.let { AppState.meetups.visibleCandidates() }.firstOrNull { c -> friends.any { it.friendId == c.friendId } }
     if (incoming == null && accepted == null && waiting == null && candidate == null) return
 
-    Surface(modifier.fillMaxWidth().padding(12.dp), shape = RoundedCornerShape(20.dp), shadowElevation = 2.dp, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(modifier.fillMaxWidth().padding(12.dp), shape = RoundedCornerShape(20.dp), shadowElevation = 6.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 incoming != null -> {
@@ -427,7 +427,7 @@ fun MeetupsOverviewScreen(onClose: () -> Unit) {
                     val m = rows.first()
                     var members by remember(m.groupId) { mutableStateOf<List<GroupMember>>(emptyList()) }
                     LaunchedEffect(m.groupId, meetups) { m.groupId?.let { members = AppState.meetups.groupMembers(it) } }
-                    Column(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)).padding(16.dp),
+                    Column(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp)).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(m.placeName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         m.meetAtSeconds?.let { Text(meetupTime(it), fontWeight = FontWeight.SemiBold) }
@@ -512,7 +512,7 @@ fun MeetingPointCard(modifier: Modifier = Modifier) {
         ?: if (meHere) listOf(Arrival("me", tr("Du"), null, true)) else emptyList()
     val all = (me + others).sortedWith(compareBy({ if (it.here) 0 else 1 }, { it.eta ?: Long.MAX_VALUE }))
 
-    Surface(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = RoundedCornerShape(16.dp), shadowElevation = 2.dp, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = RoundedCornerShape(20.dp), shadowElevation = 6.dp) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Flag, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -542,6 +542,73 @@ fun MeetingPointCard(modifier: Modifier = Modifier) {
                 }
             }
             ArrivalTimeline(all.map { TimelineItem(it.id, it.name, if (it.id == "me") MeeterzColors.mint else FriendPalette.routeColor(it.id), it.eta, it.here) })
+        }
+    }
+}
+
+/** Wer ist schon am Ziel (Freunde als ID, ich als „me“) – Ziel wie MeetingPointCard; für den Ankunftsmoment (wie iOS) */
+private fun hereIds(): Set<String> {
+    val g = NavigationController.guidance.value
+    val meetups = AppState.meetups.meetups.value
+    val target = g?.destination?.let { it.lat to it.lng } ?: meetups.firstOrNull { it.isAccepted }?.let { it.lat to it.lng } ?: return emptySet()
+    val (lat, lng) = target
+    val invited = meetups.firstOrNull { it.isAccepted && ChargePlanner.distance(it.lat, it.lng, lat, lng) < 150 }
+        ?.let { AppState.meetups.partners(it).toSet() }
+    val riding = de.koeven.meeterz.social.Passengers.riding
+    val live = AppState.hub.positions.value
+    val ids = AppState.friends.value.filter { it.isAccepted && it.friendId !in riding && !AppState.routes.withdrew(it.friendId, lat, lng) }
+        .filter { f -> live[f.friendId]?.let { p -> ChargePlanner.distance(p.lat, p.lng, lat, lng) < 150 } == true && invited?.contains(f.friendId) != false }
+        .map { it.friendId }.toMutableSet()
+    if (AppState.lastLocation?.let { ChargePlanner.distance(it.latitude, it.longitude, lat, lng) < 150 } == true) ids += "me"
+    return ids
+}
+
+/**
+ * Ankunftsmoment (wie iOS ArrivalMoment): Ich komme am Ziel an und Freunde sind schon da – oder ein Freund kommt dazu,
+ * während ich dort bin. Kurz feiern: Vibration, Avatare, ein Satz; nach 6 s weg.
+ */
+@Composable
+fun ArrivalMoment(modifier: Modifier = Modifier) {
+    val live by AppState.hub.positions.collectAsState()
+    val guidance by NavigationController.guidance.collectAsState()
+    val friends by AppState.friends.collectAsState()
+    val context = LocalContext.current
+    var last by remember { mutableStateOf<Set<String>?>(null) }
+    var moment by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(5_000); tick++ } }   // eigener Standort ändert sich ohne Flow
+    LaunchedEffect(live, guidance, tick) {
+        val now = hereIds()
+        val old = last
+        last = now
+        if (old == null || "me" !in now || now.size < 2) return@LaunchedEffect
+        val arrived = if ("me" in old) now - old else now - "me"
+        val names = arrived.sorted().mapNotNull { id -> friends.firstOrNull { it.friendId == id }?.firstName }
+        if (names.isEmpty()) return@LaunchedEffect
+        val list = if (names.size == 1) names[0] else names.dropLast(1).joinToString(", ") + " " + tr("und") + " " + names.last()
+        val text = if ("me" in old) (if (names.size == 1) tr("%@ ist da", list) else tr("%@ sind da", list))
+            else (if (names.size == 1) tr("%@ ist schon da", list) else tr("%@ sind schon da", list))
+        (context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator)
+            ?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 40, 80, 60), -1))
+        de.koeven.meeterz.Diag.log("Ankunftsmoment: $text")
+        moment = text to arrived.sorted()
+    }
+    // Eigener Effekt: neue Positionen starten den oberen neu und hätten das Ausblenden abgebrochen
+    LaunchedEffect(moment) { if (moment != null) { kotlinx.coroutines.delay(6_000); moment = null } }
+    androidx.compose.animation.AnimatedVisibility(moment != null, modifier) {
+        val (text, ids) = moment ?: return@AnimatedVisibility
+        Surface(Modifier.padding(horizontal = 24.dp).clickable { moment = null }, shape = RoundedCornerShape(20.dp), shadowElevation = 6.dp,
+            border = androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary)) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy((-12).dp)) {
+                    ids.take(3).forEach { id -> friends.firstOrNull { it.friendId == id }?.let { Avatar(id, it.displayName, 40.dp) } }
+                }
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(text, style = MaterialTheme.typography.titleMedium)
+                    val place = guidance?.destination?.name ?: AppState.meetups.meetups.value.firstOrNull { it.isAccepted }?.placeName
+                    place?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+                }
+            }
         }
     }
 }

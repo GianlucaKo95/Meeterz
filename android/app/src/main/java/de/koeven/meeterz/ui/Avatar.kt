@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,9 +49,9 @@ fun Avatar(userId: String, name: String, size: Dp = 40.dp) {
     }
 }
 
-/** Eigenes Profilbild: antippen = aus der Galerie wählen, „Entfernen“ = Initialen */
+/** Eigenes Profilbild: antippen = aus der Galerie wählen, „Entfernen“ = Initialen; Kamera-Plakette wie iOS */
 @Composable
-fun AvatarEditor(p: Profile) {
+fun AvatarEditor(p: Profile, size: Dp = 64.dp) {
     val scope = rememberCoroutineScope()
     val busy by AvatarStore.busy.collectAsState()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -58,7 +60,15 @@ fun AvatarEditor(p: Profile) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.clickable(enabled = !busy) {
             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        }) { Avatar(p.id, p.displayName, 64.dp) }
-        if ((p.avatarVersion ?: 0) > 0) TextButton(enabled = !busy, onClick = { scope.launch { AvatarStore.removeMine() } }) { Text(tr("Entfernen")) }
+        }) {
+            Avatar(p.id, p.displayName, size)
+            Box(Modifier.align(Alignment.BottomEnd).size(30.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.PhotoCamera,
+                    if ((p.avatarVersion ?: 0) > 0) tr("Foto ändern") else tr("Foto hinzufügen"),
+                    tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+            }
+        }
+        if ((p.avatarVersion ?: 0) > 0) TextButton(enabled = !busy, onClick = { scope.launch { AvatarStore.removeMine() } }) { Text(tr("Foto entfernen")) }
     }
 }

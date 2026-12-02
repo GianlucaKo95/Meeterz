@@ -26,7 +26,7 @@ struct AvatarCropView: View {
             let side = min(geo.size.width, geo.size.height * 0.62) - 32
             VStack(spacing: 24) {
                 Text("Ausschnitt wählen")
-                    .font(Theme.title(18))
+                    .font(Theme.title)
                     .padding(.top, 24)
 
                 cropArea(side: side)

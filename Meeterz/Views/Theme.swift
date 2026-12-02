@@ -39,8 +39,12 @@ enum Theme {
         UIColor { $0.userInterfaceStyle == .light ? UIColor(hex: light, alpha: alpha) : UIColor(hex: dark, alpha: alpha) }
     }
 
-    static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .semibold, design: .rounded) }
-    static func title(_ size: CGFloat = 17) -> Font { .system(size: size, weight: .semibold, design: .rounded) }
+    // Schrift: vier Stufen, alle wachsen mit der Textgröße des iPhones mit (vorher 14 feste Größen, 02.12.)
+    // Display 22 · Titel 17 · Text 15/17 (.subheadline/.body) · Klein 13 (.footnote); nur Quellenangaben kleiner
+    static let display = Font.system(.title2, design: .rounded, weight: .semibold)
+    static let title = Font.system(.headline, design: .rounded, weight: .semibold)
+    /// Beschriftung auf Knöpfen und Auswahlen
+    static let label = Font.system(.subheadline, design: .rounded, weight: .semibold)
 }
 
 extension UIColor {
@@ -134,7 +138,7 @@ struct Avatar: View {
 struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold, design: .rounded))
+            .font(.system(.body, design: .rounded, weight: .semibold))
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(Capsule().fill(Theme.accent.opacity(configuration.isPressed ? 0.8 : 1)))
@@ -144,10 +148,20 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15, weight: .semibold, design: .rounded))
+            .font(Theme.label)
             .foregroundStyle(Theme.text)
             .frame(maxWidth: .infinity, minHeight: 46)
             .background(Capsule().stroke(Theme.stroke, lineWidth: 1).background(Capsule().fill(configuration.isPressed ? Theme.panelRaised : .clear)))
+    }
+}
+
+extension View {
+    /// Schwebt über der Karte: deckende Fläche und weicher, petrolgetönter Schatten statt 1-px-Kontur – die verschwand
+    /// auf dem Luftbild (02.12.). Ein Stil für Suche, Knöpfe, Pille und Karten unten.
+    func floating<S: Shape>(_ shape: S) -> some View {
+        background(shape.fill(Theme.panel))
+            .compositingGroup()
+            .shadow(color: Color(uiColor: Theme.petrolUI).opacity(0.45), radius: 10, y: 3)
     }
 }
 
@@ -167,8 +181,7 @@ struct CircleIconButton: View {
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 48, height: 48)
-                .background(Circle().fill(Theme.panel))
-                .overlay(Circle().stroke(Theme.stroke, lineWidth: 1))
+                .floating(Circle())
                 .overlay(alignment: badge ? .bottomTrailing : .topTrailing) {
                     if activeDot {
                         Circle().fill(Theme.go).frame(width: 11, height: 11)
@@ -196,8 +209,7 @@ struct Card<Content: View>: View {
         VStack(alignment: .leading, spacing: 12) { content }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 20).fill(Theme.panel))
-            .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.stroke, lineWidth: 1))
+            .floating(RoundedRectangle(cornerRadius: 20))
     }
 }
 
@@ -222,13 +234,13 @@ struct EmptyStateView<Action: View>: View {
     @ViewBuilder var action: () -> Action
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 34, weight: .semibold))
                 .foregroundStyle(Theme.accent)
                 .frame(width: 64, height: 64)
                 .background(Circle().fill(Theme.panelRaised))
-            Text(title).font(Theme.title()).foregroundStyle(Theme.text)
+            Text(title).font(Theme.title).foregroundStyle(Theme.text)
             Text(message).font(.footnote).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
             action().padding(.top, 4)
         }

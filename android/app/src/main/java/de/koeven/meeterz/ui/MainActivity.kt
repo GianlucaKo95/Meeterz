@@ -12,6 +12,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -127,12 +133,30 @@ private fun LoginScreen() {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Echtes Logo, darunter drei kurze Nutzenzeilen (wie iOS, 02.12.)
+        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(de.koeven.meeterz.R.drawable.logo_mark), null,
+            Modifier.width(132.dp), tint = MaterialTheme.colorScheme.primary)
         Text(tr("Meeterz"), style = MaterialTheme.typography.headlineLarge)
-        Text(tr("Sieh, wo deine Freunde gerade sind, und trefft euch auf dem Weg."), style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Benefit(androidx.compose.material.icons.Icons.Default.Groups, tr("Freunde live auf der Karte sehen"))
+            Benefit(androidx.compose.material.icons.Icons.Default.Place, tr("Unterwegs treffen – Meeterz findet den Punkt"))
+            Benefit(androidx.compose.material.icons.Icons.Default.DirectionsCar, tr("Im Konvoi fahren, auch mit Android Auto"))
+        }
         Button(onClick = { scope.launch { AppState.auth.signInWithGoogle(context) } }, Modifier.fillMaxWidth()) {
             Text(tr("Mit Google anmelden"))
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+@Composable
+private fun Benefit(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        }
+        Text(text, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
     }
 }
 

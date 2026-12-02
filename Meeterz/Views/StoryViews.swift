@@ -58,7 +58,7 @@ struct StoryComposer: View {
                     Color.clear
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .overlay { preview(media) }
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
                         .contentShape(Rectangle())
                         .onTapGesture { typing = false }
                     HStack(spacing: 6) {
@@ -207,18 +207,18 @@ struct StoryViewer: View {
     }
 
     private func overlay(_ story: StoriesStore.Story) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 4) {
                 ForEach(stories.indices, id: \.self) { i in
                     Capsule().fill(.white.opacity(i <= index ? 1 : 0.35)).frame(height: 3)
                 }
             }
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Avatar(initials: String(story.displayName.prefix(1)), color: FriendPalette.color(for: story.userId), size: 36, userId: story.userId)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(story.userId == app.profile?.id ? String(localized: "Du") : story.displayName).font(.subheadline.weight(.semibold))
                     Text([story.placeName, ActivityFormat.time(story.createdAt)].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption)
+                        .font(.footnote)
                         .opacity(0.8)
                 }
                 Spacer()
@@ -315,7 +315,7 @@ struct TripsView: View {
                             ConvoyFeedView(key: trip.convoyKey, title: trip.destName ?? String(localized: "Fahrt"))
                         } label: {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(trip.destName ?? String(localized: "Fahrt")).font(Theme.title(15))
+                                Text(trip.destName ?? String(localized: "Fahrt")).font(Theme.title)
                                 Text("\(trip.startedAt.formatted(date: .abbreviated, time: .shortened)) · \(names(trip.members))")
                                     .font(.footnote).foregroundStyle(Theme.muted).lineLimit(1)
                             }
@@ -351,14 +351,14 @@ struct ConvoyFeedView: View {
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(feed.describe(e)).font(.subheadline)
-                    Text(ActivityFormat.time(e.createdAt)).font(.caption).foregroundStyle(Theme.muted)
+                    Text(ActivityFormat.time(e.createdAt)).font(.footnote).foregroundStyle(Theme.muted)
                 }
                 Spacer()
                 if e.kind == .story, let id = e.storyId {
                     if let story = app.stories.stories.first(where: { $0.id == id }) {
                         Button("Ansehen") { app.stories.show([story]) }.font(.footnote.weight(.semibold))
                     } else {
-                        Text("abgelaufen").font(.caption).foregroundStyle(Theme.muted)
+                        Text("abgelaufen").font(.footnote).foregroundStyle(Theme.muted)
                     }
                 }
             }

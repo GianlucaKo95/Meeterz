@@ -45,7 +45,7 @@ struct VehiclePickerView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(vehicle.name + (vehicle.year.map { " (\($0))" } ?? ""))
                                         .foregroundStyle(Theme.text)
-                                    Text(vehicle.specs).font(.caption).foregroundStyle(Theme.muted)
+                                    Text(vehicle.specs).font(.footnote).foregroundStyle(Theme.muted)
                                 }
                                 Spacer()
                                 if selection?.id == vehicle.id {

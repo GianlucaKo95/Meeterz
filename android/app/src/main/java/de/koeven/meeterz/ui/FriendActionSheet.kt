@@ -1,6 +1,11 @@
 package de.koeven.meeterz.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,9 +24,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Route
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -90,7 +93,7 @@ fun FriendActionSheet(
                 }
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Avatar(friendId, friend.displayName, 110.dp)
-                    Text(friend.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text(friend.displayName, style = MaterialTheme.typography.titleLarge)
                     Text("@${friend.handle}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Group {
@@ -107,41 +110,35 @@ fun FriendActionSheet(
                 }
                 return@Column
             }
+            // Kopf: Foto (mit Ring, wenn es eine Story gibt – Antippen spielt sie ab), Name, „live · 12 km“ (wie iOS, 02.12.)
+            val story = de.koeven.meeterz.data.StoriesStore.hasStories(friendId)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Avatar(friendId, friend.displayName, 56.dp)
+                Box(Modifier.size(66.dp).then(if (story) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                    .clickable { onDismiss(); de.koeven.meeterz.data.StoriesStore.open(friendId) } else Modifier),
+                    contentAlignment = Alignment.Center) { Avatar(friendId, friend.displayName, 56.dp) }
                 Column(Modifier.padding(start = 12.dp)) {
-                    Text(friend.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                    val status = route?.let { r ->
-                        tr("%@ · an %@", r.destinationName?.let { tr("Nach %@", it) } ?: tr("Unterwegs"), clockAt(r.eta))
-                    } ?: pos?.let { tr("Standort %@", ago(it.ageSeconds)) } ?: ""
-                    Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(friend.displayName, style = MaterialTheme.typography.titleLarge)
+                    val distance = AppState.lastLocation?.let { me -> distanceText(de.koeven.meeterz.ev.ChargePlanner.distance(me.latitude, me.longitude, lat, lng)) }
+                    Text(listOfNotNull(pos?.let { ago(it.ageSeconds) }, distance).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            last?.let { m ->
+            // Wohin und wann
+            route?.let { r ->
                 Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.AutoMirrored.Filled.Chat, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Flag, null, tint = FriendPalette.routeColor(friendId), modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (m.incoming) m.body else tr("Du: %@", m.body), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text(runCatching { clockAt(java.time.Instant.parse(m.createdAt)) }.getOrDefault(""),
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(r.destinationName?.let { tr("Nach %@", it) } ?: tr("Unterwegs"), Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text(tr("an %@", clockAt(r.eta)), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (de.koeven.meeterz.data.StoriesStore.hasStories(friendId)) {
-                    Button(onClick = { onDismiss(); de.koeven.meeterz.data.StoriesStore.open(friendId) }, Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.PlayCircle, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Story ansehen"))
-                    }
-                }
-                SheetButton(tr("Profil anzeigen"), Icons.Default.AccountCircle) { showProfile = true }
-                SheetButton(if (route == null) tr("Auf Karte anzeigen") else tr("Route anzeigen"),
-                    if (route == null) Icons.Default.Place else Icons.Default.Route) { onShow(lat, lng, route) }
-                Button(onClick = { onNavigate(friend.displayName, lat, lng) }, Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Directions, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                    Text(tr("Zu %@ navigieren", friend.displayName))
-                }
-                Box {
-                    SheetButton(tr("Kurz Bescheid geben"), Icons.AutoMirrored.Filled.Chat) { replies = true }
+            // Vier Aktionen nebeneinander, nur „Hinfahren“ hervorgehoben (vorher sieben Knöpfe untereinander)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionTile(tr("Hinfahren"), Icons.Default.Directions, primary = true, Modifier.weight(1f)) { onNavigate(friend.displayName, lat, lng) }
+                Box(Modifier.weight(1f)) {
+                    ActionTile(tr("Bescheid"), Icons.AutoMirrored.Filled.Chat, primary = false, Modifier.fillMaxWidth()) { replies = true }
                     DropdownMenu(replies, { replies = false }) {
                         val eta = guidance?.let { NavigationController.progress.value?.durationRemaining }?.let { System.currentTimeMillis() + (it * 1000).toLong() }
                         for (text in MessagesStore.quickReplies(eta)) {
@@ -156,13 +153,40 @@ fun FriendActionSheet(
                         }
                     }
                 }
-                route?.let { r ->
-                    SheetButton(tr("Zum Ziel von %@ navigieren", friend.displayName), Icons.Default.Flag) {
-                        onNavigate(r.destinationName ?: tr("Ziel von %@", friend.displayName), r.destLat, r.destLng)
-                    }
+                ActionTile(if (route == null) tr("Karte") else tr("Route"), if (route == null) Icons.Default.Place else Icons.Default.Route,
+                    primary = false, Modifier.weight(1f)) { onShow(lat, lng, route) }
+                ActionTile(tr("Profil"), Icons.Default.AccountCircle, primary = false, Modifier.weight(1f)) { showProfile = true }
+            }
+            last?.let { m ->
+                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.AutoMirrored.Filled.Chat, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (m.incoming) m.body else tr("Du: %@", m.body), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(runCatching { clockAt(java.time.Instant.parse(m.createdAt)) }.getOrDefault(""),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            route?.let { r ->
+                SheetButton(tr("Zum Ziel von %@ navigieren", friend.displayName), Icons.Default.Flag) {
+                    onNavigate(r.destinationName ?: tr("Ziel von %@", friend.displayName), r.destLat, r.destLng)
                 }
             }
         }
+    }
+}
+
+/** Kachel mit Symbol und kurzer Beschriftung (wie iOS ActionTile) */
+@Composable
+private fun ActionTile(label: String, icon: ImageVector, primary: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val bg = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+    val fg = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    Column(modifier.heightIn(min = 64.dp).background(bg, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
+        .clickable(onClick = onClick).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(icon, null, tint = fg, modifier = Modifier.size(22.dp))
+        Text(label, color = fg, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            modifier = Modifier.padding(top = 4.dp))
     }
 }
 

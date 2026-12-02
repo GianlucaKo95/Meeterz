@@ -76,11 +76,11 @@ struct DriveStepsView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(steps.arrival.map { String(localized: "Ankunft \($0.formatted(date: .omitted, time: .shortened))") } ?? "–")
-                            .font(Theme.display(28)).monospacedDigit()
+                            .font(Theme.display).monospacedDigit()
                         Text("\(Format.minutes(seconds: steps.remainingTime)) · \(ActivityFormat.distance(steps.remainingDistance)) · \(destinationName)")
                             .font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
                         Label("Führung läuft in CarPlay", systemImage: "car.fill")
-                            .font(.caption.weight(.semibold)).foregroundStyle(Theme.accent).padding(.top, 2)
+                            .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent).padding(.top, 2)
                     }
                     .padding(.vertical, 8)
                 }
@@ -100,7 +100,7 @@ struct DriveStepsView: View {
                                 Text(row.text).font(row.id == 0 ? .body.weight(.semibold) : .subheadline)
                                     .fixedSize(horizontal: false, vertical: true)
                                 if let detail = row.detail {
-                                    Text(detail).font(.caption).foregroundStyle(Theme.muted)
+                                    Text(detail).font(.footnote).foregroundStyle(Theme.muted)
                                 }
                             }
                         }
@@ -116,7 +116,7 @@ struct DriveStepsView: View {
             .toolbar {
                 ToolbarItem(placement: .bottomBar) {
                     Button(role: .destructive, action: onEnd) {
-                        Text("Route beenden").font(Theme.title(16)).frame(maxWidth: .infinity)
+                        Text("Route beenden").font(Theme.title).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(Theme.danger)

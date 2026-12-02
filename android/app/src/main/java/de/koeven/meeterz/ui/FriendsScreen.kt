@@ -1,6 +1,8 @@
 package de.koeven.meeterz.ui
 
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Event
 import de.koeven.meeterz.tr
 import androidx.compose.foundation.clickable
@@ -80,33 +82,49 @@ fun FriendsScreen(onClose: () -> Unit, onSettings: () -> Unit = {}, onMeetups: (
     val hiddenForMe by de.koeven.meeterz.social.Passengers.hiddenForMe.collectAsState()
     val first = profile?.displayName?.split(" ")?.firstOrNull().orEmpty()
 
+    var adding by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     GroupedPage(if (first.isEmpty()) tr("Hallo") else tr("Hallo %@", first), onBack = onClose, trailing = {
-        IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, tr("Einstellungen"), tint = MaterialTheme.colorScheme.primary) }
-    }) {
-        profile?.let { p ->
-            Group(tr("Profilbild"), tr("Dein Foto sehen nur Freunde, deren Anfrage du angenommen hast. Ohne Foto erscheinen deine Initialen.")) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AvatarEditor(p)
-                    Column(Modifier.padding(start = 16.dp)) {
-                        Text(p.displayName, fontWeight = FontWeight.SemiBold)
-                        Text("@${p.handle}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
+        Row {
+            // Freund hinzufügen als ＋ oben (vorher eigener Abschnitt über der Freundesliste – wie iOS, 02.12.)
+            IconButton(onClick = { adding = true }) { Icon(Icons.Default.PersonAdd, tr("Freund hinzufügen"), tint = MaterialTheme.colorScheme.primary) }
+            IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, tr("Einstellungen"), tint = MaterialTheme.colorScheme.primary) }
         }
-        Group(tr("Freund hinzufügen"), profile?.let { tr("Dein Benutzername: @%@", it.handle) }) {
-            Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.foundation.text.BasicTextField(handle, { handle = it }, singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.weight(1f).padding(vertical = 12.dp),
-                    decorationBox = { inner ->
-                        if (handle.isEmpty()) Text("@benutzername", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        inner()
-                    })
+    }) {
+        if (adding) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { adding = false; handle = "" },
+            title = { Text(tr("Freund hinzufügen")) },
+            text = {
+                Column {
+                    OutlinedTextField(handle, { handle = it }, singleLine = true, placeholder = { Text("@benutzername") })
+                    profile?.let { Text(tr("Dein Benutzername: @%@", it.handle), Modifier.padding(top = 8.dp),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            },
+            confirmButton = {
                 val clean = handle.replace("@", "")
-                TextButton(enabled = clean.length >= 3, onClick = { scope.launch { if (AppState.sendFriendRequest(clean)) handle = "" } }) {
-                    Text(tr("Hinzufügen"))
+                TextButton(enabled = clean.length >= 3, onClick = {
+                    adding = false
+                    scope.launch { if (AppState.sendFriendRequest(clean)) handle = "" }
+                }) { Text(tr("Hinzufügen")) }
+            },
+            dismissButton = { TextButton(onClick = { adding = false; handle = "" }) { Text(tr("Abbrechen")) } },
+        )
+        // Kopfkarte: großes Foto (Antippen ändert es), Name, Benutzername, Einladen – vorher Abschnitt „Profilbild“ (wie iOS)
+        profile?.let { p ->
+            Group(footer = tr("Dein Foto sehen nur Freunde, deren Anfrage du angenommen hast. Ohne Foto erscheinen deine Initialen.")) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AvatarEditor(p, 88.dp)
+                    Text(p.displayName, style = MaterialTheme.typography.titleLarge)
+                    Text("@${p.handle}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.material3.FilledTonalButton(onClick = {
+                        val text = tr("Lass uns bei Meeterz sehen, wo wir gerade sind – füge mich hinzu: @%@", p.handle) + "\nhttps://gianlucako95.github.io/Meeterz/"
+                        context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
+                            .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), null))
+                    }) {
+                        Icon(Icons.Default.Share, null, Modifier.size(18.dp)); Text(tr("Freunde einladen"), Modifier.padding(start = 8.dp))
+                    }
                 }
             }
         }
@@ -127,7 +145,7 @@ fun FriendsScreen(onClose: () -> Unit, onSettings: () -> Unit = {}, onMeetups: (
         val accepted = friends.filter { it.isAccepted }
         Group(tr("Deine Freunde")) {
             if (accepted.isEmpty()) {
-                Text(tr("Füge jemanden oben über den Benutzernamen hinzu – oder schick eine Einladung."), Modifier.padding(16.dp),
+                Text(tr("Füge jemanden oben mit ＋ über den Benutzernamen hinzu – oder schick eine Einladung."), Modifier.padding(16.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             accepted.forEachIndexed { i, row ->
@@ -144,15 +162,16 @@ fun FriendsScreen(onClose: () -> Unit, onSettings: () -> Unit = {}, onMeetups: (
                 Box {
                     Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        FriendLabel(row, Modifier.weight(1f))
-                        if (hidden) Icon(Icons.Default.VisibilityOff, tr("Standort verborgen"), tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(end = 8.dp).size(18.dp))
-                        // Entfernung wie früher im „Unterwegs“-Fenster (wie iOS)
+                        // Schlank: eine Unterzeile („unterwegs · 12 km“) und rechts ein Symbol; Weiteres im Menü (wie iOS, 02.12.)
                         val pos = live[row.friendId]
                         val me = AppState.lastLocation
-                        if (pos != null && me != null) Text(distanceText(de.koeven.meeterz.ev.ChargePlanner.distance(me.latitude, me.longitude, pos.lat, pos.lng)) + " · ",
-                            style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                        Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val distance = if (pos != null && me != null) distanceText(de.koeven.meeterz.ev.ChargePlanner.distance(me.latitude, me.longitude, pos.lat, pos.lng)) else null
+                        FriendLabel(row, Modifier.weight(1f), listOfNotNull(status, distance).joinToString(" · "), hidden)
+                        if (offMap) IconButton(onClick = { de.koeven.meeterz.social.Passengers.setHiddenForMe(row.friendId, false) }) {
+                            Icon(Icons.Default.LocationOff, tr("Auf meiner Karte einblenden"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else if (pos != null) IconButton(onClick = { onFocus(row) }) {
+                            Icon(Icons.Default.LocationOn, tr("Auf Karte anzeigen"), tint = MaterialTheme.colorScheme.primary)
+                        }
                     }
                     DropdownMenu(menu, { menu = false }) {
                         // Auf der Karte zeigen (vorher im „Unterwegs“-Fenster – wie iOS, 24.11.)
@@ -209,14 +228,18 @@ fun FriendsScreen(onClose: () -> Unit, onSettings: () -> Unit = {}, onMeetups: (
     }
 }
 
-/** Avatar mit Name und @Benutzername (iOS: FriendLabel) */
+/** Avatar mit Name und Unterzeile – sonst @Benutzername (iOS: FriendLabel) */
 @Composable
-private fun FriendLabel(row: de.koeven.meeterz.data.FriendRow, modifier: Modifier = Modifier) {
+private fun FriendLabel(row: de.koeven.meeterz.data.FriendRow, modifier: Modifier = Modifier, subtitle: String? = null, hidden: Boolean = false) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Avatar(row.friendId, row.displayName, 36.dp)
+        Avatar(row.friendId, row.displayName, 40.dp)
         Column(Modifier.padding(start = 12.dp)) {
-            Text(row.displayName, fontWeight = FontWeight.SemiBold)
-            Text("@${row.handle}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(row.displayName, style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (hidden) Icon(Icons.Default.VisibilityOff, tr("Standort verborgen"), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 4.dp).size(14.dp))
+                Text(subtitle ?: "@${row.handle}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

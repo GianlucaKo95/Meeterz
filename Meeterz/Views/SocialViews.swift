@@ -8,7 +8,7 @@ struct SocialCards: View {
     @Binding var plannedMeetup: MeetupCandidate?
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             if let incoming = app.meetups.incomingPending.first {
                 IncomingMeetupCard(meetup: incoming)
             } else if let accepted = app.meetups.accepted.first {
@@ -35,13 +35,14 @@ private struct CandidateCard: View {
             HStack(alignment: .top, spacing: 12) {
                 Avatar(initials: friend.initials, color: FriendPalette.color(for: friend.friendId), userId: friend.friendId)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(friend.displayName) kreuzt deinen Weg").font(Theme.title(16))
+                    Text("\(friend.displayName) kreuzt deinen Weg").font(Theme.title)
                     Text("In \(Format.minutes(seconds: max(candidate.myEta, candidate.friendEta).timeIntervalSinceNow)) seid ihr nah beieinander")
                         .font(.footnote).foregroundStyle(Theme.muted)
                 }
                 Spacer()
-                Button { app.meetups.dismiss(candidate) } label: { Image(systemName: "xmark") }
+                Button { app.meetups.dismiss(candidate) } label: { Image(systemName: "xmark").frame(width: 44, height: 44) }
                     .foregroundStyle(Theme.muted)
+                    .padding(-12)
                     .accessibilityLabel("Ausblenden")
             }
             Button("Treffen planen", action: plan).buttonStyle(PrimaryButtonStyle())
@@ -58,12 +59,12 @@ private struct IncomingMeetupCard: View {
             Text(meetup.isGroup
                  ? String(localized: "\(meetup.otherName) lädt \(max(2, (meetup.groupSize ?? 3) - 1)) Freunde ein")
                  : String(localized: "\(meetup.otherName) möchte sich treffen"))
-                .font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
-            Text(meetup.placeName).font(Theme.display(22))
+                .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+            Text(meetup.placeName).font(Theme.display)
             if let at = meetup.meetAt {
                 Label(Meetup.timeText(at), systemImage: "clock").font(.headline).foregroundStyle(Theme.text)
             }
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button("Ablehnen") { Task { await app.meetups.respond(meetup, accept: false) } }
                     .buttonStyle(SecondaryButtonStyle())
                 Button("Annehmen") {
@@ -94,8 +95,8 @@ private struct AcceptedMeetupCard: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Treffen mit \(meetup.incoming ? meetup.withText : meetup.otherName)")
-                        .font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
-                    Text(meetup.placeName).font(Theme.title(18))
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                    Text(meetup.placeName).font(Theme.title)
                     if let at = meetup.meetAt {
                         Text(Meetup.timeText(at)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
                     }
@@ -128,7 +129,7 @@ private struct WaitingCard: View {
             HStack(spacing: 12) {
                 ProgressView().tint(Theme.accent)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Warte auf \(meetup.otherName)").font(Theme.title(15))
+                    Text("Warte auf \(meetup.otherName)").font(Theme.title)
                     Text(meetup.placeName).font(.footnote).foregroundStyle(Theme.muted)
                 }
                 Spacer()
@@ -173,25 +174,25 @@ struct MeetupPlannerView: View {
                         Avatar(initials: friend.initials, color: FriendPalette.color(for: friend.friendId), size: 48, userId: friend.friendId)
                     }
                     VStack(alignment: .leading) {
-                        Text("Treffen mit \(friend?.displayName ?? String(localized: "Freund"))").font(Theme.display(24))
+                        Text("Treffen mit \(friend?.displayName ?? String(localized: "Freund"))").font(Theme.display)
                         Text(onRouteAllowed ? String(localized: "Eure Wege kreuzen sich")
                              : String(localized: "Eure Wege kreuzen sich – du \(myMode.activity), \(friend?.displayName ?? String(localized: "Freund")) \(candidate.friendMode.activity)"))
                             .foregroundStyle(Theme.muted)
                     }
                 }
 
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     TimeTile(title: String(localized: "Du"), value: ActivityFormat.time(candidate.myEta), highlight: true)
                     TimeTile(title: friend?.displayName ?? String(localized: "Freund"), value: ActivityFormat.time(candidate.friendEta))
                     TimeTile(title: String(localized: "Abstand"), value: ActivityFormat.distance(candidate.distanceM))
                 }
 
-                Text("Wo wollt ihr euch treffen?").font(Theme.title())
+                Text("Wo wollt ihr euch treffen?").font(Theme.title)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(categories) { c in
                             Button(c.title) { category = c }
-                                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                .font(Theme.label)
                                 .padding(.horizontal, 16).frame(height: 36)
                                 .background(Capsule().fill(category == c ? Theme.text : .clear))
                                 .overlay(Capsule().stroke(Theme.stroke))
@@ -268,12 +269,12 @@ private struct TimeTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
-            Text(value).font(Theme.display(20)).foregroundStyle(highlight ? Theme.accent : Theme.text)
+            Text(title).font(.footnote).foregroundStyle(Theme.muted).lineLimit(1)
+            Text(value).font(Theme.display).foregroundStyle(highlight ? Theme.accent : Theme.text)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panelRaised))
+        .background(RoundedRectangle(cornerRadius: 20).fill(Theme.panelRaised))
     }
 }
 
@@ -288,7 +289,7 @@ struct PlaceRow: View {
     let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Button(action: action) {
                 HStack(spacing: 12) {
                     Image(systemName: selected ? "checkmark.circle.fill" : (icon ?? place.symbol ?? "mappin.circle"))
@@ -298,7 +299,7 @@ struct PlaceRow: View {
                         .background(Circle().fill(selected ? Theme.accent : Theme.panelRaised))
                     // Linksbündig, auch wenn der Name umbricht
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(place.name).font(Theme.title(15)).foregroundStyle(Theme.text)
+                        Text(place.name).font(Theme.title).foregroundStyle(Theme.text)
                             .multilineTextAlignment(.leading)
                             .lineLimit(2)
                         if let address = place.address {
@@ -325,8 +326,8 @@ struct PlaceRow: View {
             }
         }
         .padding(.vertical, 12).padding(.leading, 12).padding(.trailing, onInfo == nil ? 12 : 4)
-        .background(RoundedRectangle(cornerRadius: 16).fill(selected ? Theme.panelRaised : Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected ? Theme.accent : Theme.stroke))
+        .background(RoundedRectangle(cornerRadius: 20).fill(selected ? Theme.panelRaised : Theme.panel))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(selected ? Theme.accent : Theme.stroke))
     }
 }
 
@@ -350,8 +351,8 @@ struct InviteFriendsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Einladen nach").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
-                Text(place.name).font(Theme.display(24))
+                Text("Einladen nach").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                Text(place.name).font(Theme.display)
                 if let address = place.address { Text(address).foregroundStyle(Theme.muted) }
             }
 
@@ -364,15 +365,15 @@ struct InviteFriendsView: View {
                         } label: {
                             HStack(spacing: 12) {
                                 Avatar(initials: row.initials, color: FriendPalette.color(for: row.friendId), userId: row.friendId)
-                                Text(row.displayName).font(Theme.title(16)).foregroundStyle(Theme.text)
+                                Text(row.displayName).font(Theme.title).foregroundStyle(Theme.text)
                                 Spacer()
                                 Image(systemName: on ? "checkmark.circle.fill" : "circle")
                                     .font(.title3)
                                     .foregroundStyle(on ? Theme.accent : Theme.muted)
                             }
                             .padding(12)
-                            .background(RoundedRectangle(cornerRadius: 16).fill(on ? Theme.panelRaised : Theme.panel))
-                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(on ? Theme.accent : Theme.stroke))
+                            .background(RoundedRectangle(cornerRadius: 20).fill(on ? Theme.panelRaised : Theme.panel))
+                            .overlay(RoundedRectangle(cornerRadius: 20).stroke(on ? Theme.accent : Theme.stroke))
                         }
                     }
                 }
@@ -380,7 +381,7 @@ struct InviteFriendsView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Toggle("Uhrzeit festlegen", isOn: $withTime.animation()).tint(Theme.accent)
-                    .font(Theme.title(15)).foregroundStyle(Theme.text)
+                    .font(Theme.title).foregroundStyle(Theme.text)
                 if withTime {
                     DatePicker(String(localized: "Treffen um"), selection: $meetAt,
                                in: Date().addingTimeInterval(10 * 60)...Date().addingTimeInterval(14 * 86_400),
@@ -391,7 +392,7 @@ struct InviteFriendsView: View {
                 }
             }
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panel))
+            .background(RoundedRectangle(cornerRadius: 20).fill(Theme.panel))
 
             Text("Die Eingeladenen können zusagen oder ablehnen. Bei einer Zusage wird der Ort bei ihnen als Ziel vorgeschlagen.")
                 .font(.footnote).foregroundStyle(Theme.muted)

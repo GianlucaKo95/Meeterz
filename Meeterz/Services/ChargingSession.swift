@@ -286,8 +286,7 @@ struct ChargingCard: View {
             .accessibilityLabel("Ladeanzeige schließen")
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.stroke))
+        .floating(RoundedRectangle(cornerRadius: 20))
         .onReceive(timer) { tick = $0 }
         .id(tick)
     }

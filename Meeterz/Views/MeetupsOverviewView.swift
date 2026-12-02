@@ -131,12 +131,12 @@ private struct MeetupCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(meetup.placeName).font(Theme.title(17)).foregroundStyle(Theme.text)
+                    Text(meetup.placeName).font(Theme.title).foregroundStyle(Theme.text)
                     if let at = meetup.meetAt {
                         Label(Meetup.timeText(at), systemImage: "clock").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                     }
                     Text(entry.accepted ? String(localized: "Zugesagt") : (meetup.incoming ? String(localized: "Einladung an dich") : String(localized: "Wartet auf Zusage")))
-                        .font(.caption.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(entry.accepted ? Theme.accent : Theme.muted)
                 }
                 Spacer()
@@ -155,16 +155,16 @@ private struct MeetupCard: View {
 
             VStack(spacing: 8) {
                 ForEach(participants) { p in
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         Avatar(initials: initials(p.name), color: FriendPalette.color(for: p.id), size: 32,
                                faded: !p.accepted, userId: p.id)
                         Text(p.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                         Spacer()
                         if p.arrived {
                             Label("ist da", systemImage: "checkmark.circle.fill")
-                                .font(.caption.weight(.semibold)).foregroundStyle(Theme.go)
+                                .font(.footnote.weight(.semibold)).foregroundStyle(Theme.go)
                         } else {
-                            Text(p.status).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                            Text(p.status).font(.footnote).foregroundStyle(Theme.muted).lineLimit(1)
                         }
                     }
                 }
@@ -175,11 +175,11 @@ private struct MeetupCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(recentMessages) { m in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(m.incoming ? m.firstName : "Du").font(.caption.weight(.semibold))
+                            Text(m.incoming ? m.firstName : "Du").font(.footnote.weight(.semibold))
                                 .foregroundStyle(m.incoming ? Theme.text : Theme.accent)
-                            Text(m.body).font(.caption).foregroundStyle(Theme.text)
+                            Text(m.body).font(.footnote).foregroundStyle(Theme.text)
                             Spacer(minLength: 4)
-                            Text(ActivityFormat.time(m.createdAt)).font(.caption2).foregroundStyle(Theme.muted)
+                            Text(ActivityFormat.time(m.createdAt)).font(.footnote).foregroundStyle(Theme.muted)
                         }
                     }
                 }
@@ -190,7 +190,7 @@ private struct MeetupCard: View {
                     HStack(spacing: 8) {
                         ForEach(MessagesStore.quickReplies(eta: myEta), id: \.self) { text in
                             Button(text) { send(text) }
-                                .font(.caption.weight(.semibold))
+                                .font(.footnote.weight(.semibold))
                                 .padding(.horizontal, 12).padding(.vertical, 8)
                                 .background(Capsule().fill(Theme.panelRaised))
                                 .foregroundStyle(Theme.text)
@@ -208,8 +208,8 @@ private struct MeetupCard: View {
             }
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.stroke))
+        .background(RoundedRectangle(cornerRadius: 20).fill(Theme.panel))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.stroke))
         .task(id: meetup.groupId) {
             if let gid = meetup.groupId { members = await app.meetups.groupMembers(gid) }
         }

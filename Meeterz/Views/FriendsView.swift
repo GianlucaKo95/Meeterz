@@ -16,6 +16,7 @@ struct FriendsView: View {
     @State private var inviteFriend: FriendRow?
     @State private var invite: InviteTarget?
     @State private var showSettings = false
+    @State private var showAdd = false
     @State private var showMeetups = false
     @State private var showGroupMeetup = false
     @State private var showTrips = false
@@ -57,7 +58,6 @@ struct FriendsView: View {
         NavigationStack {
             List {
                 profileSection
-                addSection
                 if !friends.incoming.isEmpty { incomingSection }
                 friendsSection
                 if !friends.outgoing.isEmpty { outgoingSection }
@@ -72,6 +72,11 @@ struct FriendsView: View {
             .background(Theme.ink)
             .navigationTitle(greeting)
             .toolbar {
+                // Freund hinzufügen als ＋ oben (vorher eigener Abschnitt über der Freundesliste, 02.12.)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showAdd = true } label: { Image(systemName: "person.badge.plus") }
+                        .accessibilityLabel("Freund hinzufügen")
+                }
                 // Schließen per Wischen nach unten; hier oben die Einstellungen
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape.fill") }
@@ -79,6 +84,20 @@ struct FriendsView: View {
                 }
             }
             .navigationDestination(isPresented: $showSettings) { settingsList }
+            .alert("Freund hinzufügen", isPresented: $showAdd) {
+                TextField("@benutzername", text: $newHandle)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Hinzufügen") {
+                    Task {
+                        let handle = newHandle.replacingOccurrences(of: "@", with: "")
+                        if await friends.sendRequest(handle: handle) { newHandle = "" }
+                    }
+                }
+                Button("Abbrechen", role: .cancel) { newHandle = "" }
+            } message: {
+                if let profile = app.profile { Text("Dein Benutzername: @\(profile.handle)") }
+            }
             .refreshable { await app.refreshSocial() }
             .sheet(item: $inviteFriend) { friend in
                 SearchView { place in
@@ -172,25 +191,42 @@ struct FriendsView: View {
 
     // MARK: Abschnitte
 
+    /// Kopfkarte: großes Foto (Antippen ändert es), Name, Benutzername, Einladen – vorher Abschnitt „Profilbild“ (02.12.)
     private var profileSection: some View {
         let hasPhoto = (app.profile?.avatarVersion ?? 0) > 0
         return Section {
-            HStack(spacing: 16) {
-                Avatar(initials: myInitials, color: Theme.accent, size: 64, userId: app.profile?.id)
-                VStack(alignment: .leading, spacing: 10) {
-                    Menu(hasPhoto ? String(localized: "Foto ändern") : String(localized: "Foto hinzufügen")) {
-                        if CameraPicker.isAvailable {
-                            Button("Foto aufnehmen", systemImage: "camera") { Task { if await Permissions.ask(.camera) { showCamera = true } } }
-                        }
-                        Button("Aus Mediathek wählen", systemImage: "photo.on.rectangle") { showLibrary = true }
+            VStack(spacing: 12) {
+                Menu {
+                    if CameraPicker.isAvailable {
+                        Button("Foto aufnehmen", systemImage: "camera") { Task { if await Permissions.ask(.camera) { showCamera = true } } }
                     }
+                    Button("Aus Mediathek wählen", systemImage: "photo.on.rectangle") { showLibrary = true }
                     if hasPhoto {
-                        Button("Foto entfernen", role: .destructive) { Task { await removePhoto() } }
+                        Button("Foto entfernen", systemImage: "trash", role: .destructive) { Task { await removePhoto() } }
                     }
+                } label: {
+                    Avatar(initials: myInitials, color: Theme.accent, size: 88, userId: app.profile?.id)
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: app.avatars.isBusy ? "hourglass" : "camera.fill")
+                                .font(.footnote.weight(.semibold)).foregroundStyle(Theme.ink)
+                                .frame(width: 30, height: 30).background(Circle().fill(Theme.accent))
+                                .overlay(Circle().stroke(Theme.panel, lineWidth: 3))
+                        }
                 }
-                Spacer()
-                if app.avatars.isBusy { ProgressView() }
+                .accessibilityLabel(hasPhoto ? String(localized: "Foto ändern") : String(localized: "Foto hinzufügen"))
+                VStack(spacing: 2) {
+                    Text(app.profile?.displayName ?? "").font(Theme.display)
+                    if let handle = app.profile?.handle { Text("@\(handle)").font(.subheadline).foregroundStyle(Theme.muted) }
+                }
+                ShareLink(item: InviteText.current) {
+                    Label("Freunde einladen", systemImage: "square.and.arrow.up").font(Theme.label)
+                        .padding(.horizontal, 16).frame(minHeight: 44)
+                        .background(Capsule().fill(Theme.panelRaised))
+                }
+                .foregroundStyle(Theme.accent)
             }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
             .photosPicker(isPresented: $showLibrary, selection: $pickedPhoto, matching: .images)
             .onChange(of: pickedPhoto) { _, item in
                 guard let item else { return }
@@ -209,10 +245,10 @@ struct FriendsView: View {
             .fullScreenCover(item: $cropItem) { item in
                 AvatarCropView(image: item.image) { cropped in Task { await save(cropped) } }
             }
-        } header: {
-            Text("Profilbild")
         } footer: {
             Text("Dein Foto sehen nur Freunde, deren Anfrage du angenommen hast. Ohne Foto erscheinen deine Initialen.")
+                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
         }
         .listRowBackground(Theme.panel)
     }
@@ -246,28 +282,6 @@ struct FriendsView: View {
         }
     }
 
-    private var addSection: some View {
-        Section {
-            HStack {
-                TextField("@benutzername", text: $newHandle)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                Button("Hinzufügen") {
-                    Task {
-                        let handle = newHandle.replacingOccurrences(of: "@", with: "")
-                        if await friends.sendRequest(handle: handle) { newHandle = "" }
-                    }
-                }
-                .disabled(newHandle.replacingOccurrences(of: "@", with: "").count < 3)
-            }
-        } header: {
-            Text("Freund hinzufügen")
-        } footer: {
-            if let profile = app.profile { Text("Dein Benutzername: @\(profile.handle)") }
-        }
-        .listRowBackground(Theme.panel)
-    }
-
     private var incomingSection: some View {
         Section("Anfragen") {
             ForEach(friends.incoming) { row in
@@ -275,13 +289,17 @@ struct FriendsView: View {
                     FriendLabel(row: row)
                     Spacer()
                     Button { Task { await friends.respond(to: row, accept: false) } } label: {
-                        Image(systemName: "xmark")
+                        Image(systemName: "xmark").font(.body.weight(.semibold)).foregroundStyle(Theme.text)
+                            .frame(width: 44, height: 44).background(Circle().fill(Theme.panelRaised))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.borderless)
                     .accessibilityLabel("Ablehnen")
-                    Button("Annehmen") { Task { await friends.respond(to: row, accept: true) } }
-                        .buttonStyle(.borderedProminent)
-                        .foregroundStyle(Theme.ink)
+                    // Eigener Hauptknopf statt des System-Stils (02.12.)
+                    Button { Task { await friends.respond(to: row, accept: true) } } label: {
+                        Text("Annehmen").font(Theme.label).foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 16).frame(minHeight: 44).background(Capsule().fill(Theme.accent))
+                    }
+                    .buttonStyle(.borderless)
                 }
             }
         }
@@ -292,7 +310,7 @@ struct FriendsView: View {
         Section("Deine Freunde") {
             if friends.accepted.isEmpty {
                 EmptyStateView(symbol: "person.2.fill", title: "Noch keine Freunde",
-                               message: "Füge jemanden oben über den Benutzernamen hinzu – oder schick eine Einladung.") {
+                               message: "Füge jemanden oben mit ＋ über den Benutzernamen hinzu – oder schick eine Einladung.") {
                     ShareLink(item: InviteText.current) { Label("Einladung senden", systemImage: "square.and.arrow.up") }
                         .buttonStyle(SecondaryButtonStyle())
                 }
@@ -301,37 +319,29 @@ struct FriendsView: View {
                 let hidden = friends.isHidden(row.friendId)
                 let offMap = Passengers.shared.isHiddenForMe(row.friendId)
                 let onMap = app.friendsOnMapIncludingPassengers.first { $0.friend.friendId == row.friendId }
-                HStack {
-                    FriendLabel(row: row)
+                // Schlank: eine Unterzeile („unterwegs · 12 km“) und rechts ein Symbol; Weiteres per Wischen/langem Druck (02.12.)
+                HStack(spacing: 12) {
+                    FriendLabel(row: row, subtitle: subtitle(for: row, distance: onMap.flatMap { item in
+                        app.location.lastLocation.map { item.position.coordinate.distance(to: $0.coordinate) } }), hidden: hidden)
                     Spacer()
-                    // Entfernung wie früher im „Unterwegs“-Fenster
-                    if let onMap, let here = app.location.lastLocation {
-                        Text(ActivityFormat.distance(onMap.position.coordinate.distance(to: here.coordinate)))
-                            .font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
-                    }
-                    if onMap != nil {
-                        // Auf der Karte zeigen (vorher über das „Unterwegs“-Fenster)
-                        Button {
-                            app.mapFocus = .init(friendId: row.friendId, showRoute: app.routes.friendRoutes[row.friendId] != nil)
-                            dismiss()
-                        } label: { Image(systemName: "mappin.and.ellipse").foregroundStyle(Theme.accent) }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Auf Karte anzeigen")
-                    }
                     if offMap {
-                        // Auf meiner Karte ausgeblendet – mit einem Tipp wieder zeigen (ging beim Umbau aufs Profil verloren, 30.11.)
+                        // Auf meiner Karte ausgeblendet – mit einem Tipp wieder zeigen
                         Button { Passengers.shared.setHiddenForMe(row.friendId, false) } label: {
-                            Image(systemName: "map").overlay(Image(systemName: "line.diagonal").font(.caption.weight(.bold)))
-                                .foregroundStyle(Theme.muted)
+                            Image(systemName: "map").overlay(Image(systemName: "line.diagonal").font(.footnote.weight(.bold)))
+                                .foregroundStyle(Theme.muted).frame(width: 44, height: 44)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Auf meiner Karte einblenden")
+                    } else if onMap != nil {
+                        Button {
+                            app.mapFocus = .init(friendId: row.friendId, showRoute: app.routes.friendRoutes[row.friendId] != nil)
+                            dismiss()
+                        } label: {
+                            Image(systemName: "mappin.and.ellipse").foregroundStyle(Theme.accent).frame(width: 44, height: 44)
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Auf Karte anzeigen")
                     }
-                    if hidden {
-                        Image(systemName: "eye.slash").foregroundStyle(Theme.muted)
-                            .accessibilityLabel("Standort verborgen")
-                    }
-                    Text(status(for: row)).font(.footnote).foregroundStyle(Theme.muted)
                 }
                 .swipeActions {
                     Button("Entfernen", role: .destructive) { Task { await friends.remove(row) } }
@@ -676,11 +686,11 @@ struct FriendsView: View {
                         calendarChoice[calendar.calendarIdentifier] = on
                         RouteSuggestions.shared.setUsed(calendar, on)
                     })) {
-                        HStack(spacing: 10) {
+                        HStack(spacing: 12) {
                             Circle().fill(Color(cgColor: calendar.cgColor)).frame(width: 10, height: 10)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(calendar.title)
-                                Text(calendar.source.title).font(.caption).foregroundStyle(Theme.muted)
+                                Text(calendar.source.title).font(.footnote).foregroundStyle(Theme.muted)
                             }
                         }
                     }
@@ -781,6 +791,10 @@ struct FriendsView: View {
         sharingMode.explanation
     }
 
+    private func subtitle(for row: FriendRow, distance: Double?) -> String {
+        ([status(for: row)] + [distance.map { ActivityFormat.distance($0) }].compactMap { $0 }).joined(separator: " · ")
+    }
+
     private func status(for row: FriendRow) -> String {
         if app.routes.friendRoutes[row.friendId] != nil { return "unterwegs" }
         if let pos = app.hub.positions[row.friendId] { return Format.age(pos.age) }
@@ -790,13 +804,23 @@ struct FriendsView: View {
 
 private struct FriendLabel: View {
     let row: FriendRow
+    /// Statt @Benutzername, z. B. „unterwegs · 12 km“
+    var subtitle: String? = nil
+    /// Mein Standort ist vor diesem Freund verborgen
+    var hidden = false
 
     var body: some View {
         HStack(spacing: 12) {
-            Avatar(initials: row.initials, color: FriendPalette.color(for: row.friendId), size: 36, userId: row.friendId)
-            VStack(alignment: .leading) {
-                Text(row.displayName).font(Theme.title(15))
-                Text("@\(row.handle)").font(.caption).foregroundStyle(Theme.muted)
+            Avatar(initials: row.initials, color: FriendPalette.color(for: row.friendId), size: 40, userId: row.friendId)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.displayName).font(Theme.title)
+                HStack(spacing: 4) {
+                    if hidden {
+                        Image(systemName: "eye.slash").accessibilityLabel("Standort verborgen")
+                    }
+                    Text(subtitle ?? "@\(row.handle)")
+                }
+                .font(.footnote).foregroundStyle(Theme.muted)
             }
         }
     }
@@ -880,7 +904,7 @@ struct ChargeNetworksView: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(n.name)
-                            Text("\(n.sites) Standorte").font(.caption).foregroundStyle(.secondary)
+                            Text("\(n.sites) Standorte").font(.footnote).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Picker("", selection: Binding(get: { pref?.rawValue ?? "" }, set: { v in

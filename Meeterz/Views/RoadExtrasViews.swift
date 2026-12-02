@@ -13,7 +13,7 @@ struct StopSearchSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(app.navigation.isNavigating ? "Entlang der Route" : "In der Nähe").font(Theme.display(22))
+            Text(app.navigation.isNavigating ? "Entlang der Route" : "In der Nähe").font(Theme.display)
             // Chips laufen bis an den Fensterrand (statt am Innenabstand hart abgeschnitten zu werden)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -46,7 +46,7 @@ struct StopSearchSheet: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(12)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
                         }
                     }
                     if found?.contains(where: { $0.price != nil }) == true {
@@ -91,7 +91,7 @@ struct HazardReportSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Gefahr melden").font(Theme.display(22))
+            Text("Gefahr melden").font(Theme.display)
             Text("Andere Meeterz-Fahrer hinter dir werden eine Stunde lang gewarnt.")
                 .font(.footnote).foregroundStyle(Theme.muted)
           ScrollView {
@@ -109,7 +109,7 @@ struct HazardReportSheet: View {
                         .padding(8)
                         .frame(maxWidth: .infinity)
                         .frame(height: 96)   // alle Kacheln gleich hoch, auch bei zweizeiligem Text
-                        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panel))
+                        .background(RoundedRectangle(cornerRadius: 20).fill(Theme.panel))
                         .foregroundStyle(Theme.text)
                     }
                 }
@@ -137,7 +137,7 @@ struct ArriveBySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(place.name).font(Theme.display(22)).lineLimit(1)
+            Text(place.name).font(Theme.display).lineLimit(1)
             Picker("", selection: $leave) {
                 Text("Ankunft um …").tag(false)
                 Text("Abfahrt ab …").tag(true)
@@ -193,7 +193,7 @@ struct SaveToListSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("In Liste speichern").font(Theme.display(22))
+            Text("In Liste speichern").font(Theme.display)
             Text(place.name).foregroundStyle(Theme.muted)
             ScrollView {
                 VStack(spacing: 8) {
@@ -208,13 +208,13 @@ struct SaveToListSheet: View {
                                 Text("\(list.items.count)").foregroundStyle(Theme.muted)
                             }
                             .padding(12)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
                             .foregroundStyle(Theme.text)
                         }
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         TextField("Neue Liste, z. B. Lieblingscafés", text: $newName)
-                            .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))
+                            .padding(12).background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
                         Toggle("Mit Freunden teilen", isOn: $shared).tint(Theme.accent)
                         Button("Anlegen und speichern") {
                             let name = newName.trimmingCharacters(in: .whitespaces)
@@ -248,7 +248,7 @@ struct PlaceListView: View {
         let mine = list?.owner == app.lists.me
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(list?.name ?? "").font(Theme.display(22))
+                Text(list?.name ?? "").font(Theme.display)
                 Spacer()
                 if mine, let list {
                     Menu {

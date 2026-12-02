@@ -24,6 +24,10 @@ import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.horizontalScroll
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -516,6 +520,8 @@ fun MapScreen() {
         }
 
         val g = guidance
+        // Außerhalb der Zweige: das Ende der Führung (= Ankunft) darf den Zustand nicht neu anlegen
+        ArrivalMoment(Modifier.align(Alignment.Center))
         planCandidate?.let { CandidatePlanDialog(it, onClose = { planCandidate = null }) }
         inviteTo?.let { d -> InviteFriendsDialog(d.name, d.address, d.lat, d.lng, onClose = { inviteTo = null }) }
         if (g != null) {
@@ -615,7 +621,7 @@ fun MapScreen() {
                     }
                 }
                 if (results.isNotEmpty() && preview == null) {
-                    Surface(shape = RoundedCornerShape(16.dp), shadowElevation = 2.dp, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.padding(top = 8.dp)) {
+                    Surface(shape = RoundedCornerShape(20.dp), shadowElevation = 6.dp, modifier = Modifier.padding(top = 8.dp)) {
                         LazyColumn(Modifier.heightIn(max = 360.dp)) {
                             items(results) { place ->
                                 Column(Modifier.fillMaxWidth().combinedClickable(
@@ -705,17 +711,17 @@ private fun PreviewCard(dest: NavigationController.Destination, routes: List<Nav
     if (arriveBy) ArriveByDialog(dest.name, dest.address, dest.lat, dest.lng, onDismiss = { arriveBy = false })
     if (saveToList) SaveToListDialog(dest.name, dest.address, dest.lat, dest.lng, onDismiss = { saveToList = false })
     val r = routes.getOrElse(selected) { routes.first() }.directionsRoute
-    Surface(modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), shape = RoundedCornerShape(20.dp), shadowElevation = 2.dp, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), shape = RoundedCornerShape(20.dp), shadowElevation = 6.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Auto / Fahrrad / Zu Fuß (wie iOS; in Android Auto immer Auto)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (m in de.koeven.meeterz.nav.TravelMode.entries) {
                     val on = m == mode
-                    Surface(onClick = { onMode(m) }, enabled = !switching, shape = RoundedCornerShape(50),
-                        color = if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                        contentColor = if (on) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.weight(1f).height(38.dp)) {
+                    // Gleicher Auswahlstil wie die Routenwahl (wie iOS, 02.12.)
+                    Surface(onClick = { onMode(m) }, enabled = !switching, shape = RoundedCornerShape(12.dp),
+                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f).height(44.dp)) {
                         Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             Icon(when (m) {
                                 de.koeven.meeterz.nav.TravelMode.CAR -> Icons.Default.DirectionsCar
@@ -788,7 +794,7 @@ private fun GuidanceBanner(g: NavigationController.Guidance) {
     val sign by de.koeven.meeterz.nav.RightOfWaySigns.sign.collectAsState()
     Column(Modifier.statusBarsPadding().padding(12.dp)) {
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-            color = MeeterzColors.petrol, contentColor = Color.White, shadowElevation = 2.dp, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+            color = MeeterzColors.petrol, contentColor = Color.White, shadowElevation = 6.dp) {
             Column(Modifier.padding(16.dp)) {
                 Text(km(g.distanceToTurn), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = MeeterzColors.mint)
                 Text(g.instruction.ifEmpty { g.destination.name }, style = MaterialTheme.typography.titleMedium)
@@ -824,13 +830,13 @@ private fun GuidanceBar(g: NavigationController.Guidance, modifier: Modifier) {
                 tr(if (northUp) "Norden oben" else "Fahrtrichtung oben")) { UiPreferences.setNorthUp(!northUp) },
         )) {
             Surface(onClick = action, shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 2.dp, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shadowElevation = 6.dp,
                 modifier = Modifier.size(48.dp)) {
                 Box(contentAlignment = Alignment.Center) { Icon(icon, label) }
             }
         }
     }
-    Surface(modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), shape = RoundedCornerShape(20.dp), shadowElevation = 2.dp, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), shape = RoundedCornerShape(20.dp), shadowElevation = 6.dp) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Ankunft %@", clock(g.remainingSeconds)), fontWeight = FontWeight.SemiBold)
@@ -863,7 +869,7 @@ private fun GuidanceBar(g: NavigationController.Guidance, modifier: Modifier) {
 /** Laden verfolgen (iOS: Ladekarte/CarPlay-Ring): Fortschritt, Leistung, Restzeit, Ziel wählbar */
 @Composable
 private fun ChargingCard(v: ChargingSession.View, modifier: Modifier) {
-    Surface(modifier.padding(24.dp), shape = RoundedCornerShape(20.dp), shadowElevation = 2.dp, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(modifier.padding(24.dp), shape = RoundedCornerShape(20.dp), shadowElevation = 6.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (v.done) tr("Genug geladen") else tr("Lädt"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text("${Math.round(v.percent)} % → ${Math.round(v.target)} %", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
@@ -941,7 +947,7 @@ private fun clock(secondsFromNow: Double): String =
 @Composable
 private fun SearchCapsule(query: String, onChange: (String) -> Unit, onClear: () -> Unit, modifier: Modifier, placeholder: String) {
     Surface(modifier.height(52.dp), shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        shadowElevation = 6.dp) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(10.dp))
@@ -964,7 +970,7 @@ internal fun MapCircleButton(icon: androidx.compose.ui.graphics.vector.ImageVect
                              onClick: () -> Unit) {
     Box {
         Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.size(48.dp)) {
+            shadowElevation = 6.dp, modifier = Modifier.size(48.dp)) {
             Box(contentAlignment = Alignment.Center) { Icon(icon, label, tint = tint, modifier = Modifier.size(22.dp)) }
         }
         val ring = MaterialTheme.colorScheme.surface
@@ -1024,7 +1030,7 @@ private fun StatusPill() {
     val active = p.isIncognito || p.isSharingNow
     Box {
         val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), modifier = Modifier.clickable { open = true }) {
+        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp, modifier = Modifier.clickable { open = true }) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (p.isIncognito) Icon(Icons.Default.VisibilityOff, null, tint = tint, modifier = Modifier.size(13.dp))
                 else Box(Modifier.size(8.dp).background(tint, CircleShape))
@@ -1301,15 +1307,24 @@ private fun PinCard(pin: DroppedPin, onNavigate: () -> Unit, onRemove: () -> Uni
         if (de.koeven.meeterz.data.FuelPrices.isGasStation(d?.category, pin.name))
             fuel = de.koeven.meeterz.data.FuelPrices.prices(listOf(pin.lat to pin.lng)).firstOrNull()
     }
-    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    // Zwei Höhen wie ein Fenster: klein (Name, Status, Hinfahren) und groß (alle Details, scrollbar) – wie iOS (02.12.)
+    val hasMore = d?.hours != null || d?.hoursText != null || d?.phone != null || d?.website != null || d?.osm == true
+    Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+        .pointerInput(hasMore) {
+            var dy = 0f
+            detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = { if (hasMore && kotlin.math.abs(dy) > 40) week = dy < 0 }) { _, d -> dy += d }
+        },
+        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (hasMore) Box(Modifier.fillMaxWidth().height(12.dp).clickable { week = !week }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp, 5.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50)))
+            }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(pin.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(pin.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     // In Liste speichern: kleines Symbol neben dem Namen (wie iOS), keine eigene Zeile
-                    IconButton(onClick = { saving = true }, Modifier.size(32.dp)) {
-                        Icon(Icons.Default.BookmarkBorder, tr("In Liste speichern"), Modifier.size(20.dp))
+                    IconButton(onClick = { saving = true }, Modifier.size(44.dp)) {
+                        Icon(Icons.Default.BookmarkBorder, tr("In Liste speichern"), Modifier.size(22.dp))
                     }
                 }
                 val sub = listOfNotNull(d?.category, d?.rating?.let { r -> "★ " + String.format(java.util.Locale.getDefault(), "%.1f", r) + (d.reviews?.let { " ($it)" } ?: "") })
@@ -1317,42 +1332,44 @@ private fun PinCard(pin: DroppedPin, onNavigate: () -> Unit, onRemove: () -> Uni
                 pin.address?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 d?.openNow()?.let { open ->
                     val today = d.hours!![(java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7]
-                    Text((if (open) tr("Jetzt geöffnet") else tr("Geschlossen")) + (if (today.isEmpty()) "" else " · " + hoursText(today)) + if (week) " ▴" else " ▾",
+                    Text((if (open) tr("Jetzt geöffnet") else tr("Geschlossen")) + (if (today.isEmpty()) "" else " · " + hoursText(today)),
                         style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
-                        color = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                        modifier = Modifier.clickable { week = !week })
-                    if (week) {
-                        val names = java.text.DateFormatSymbols.getInstance().shortWeekdays // 1 = Sonntag
-                        d.hours.forEachIndexed { i, spans ->
-                            Text("${names[(i + 1) % 7 + 1]}  " + if (spans.isEmpty()) tr("Geschlossen") else hoursText(spans),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+                        color = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                 }
             }
-            if (d?.hours == null) d?.hoursText?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (d?.osm == true) Text("© OpenStreetMap", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Quelle muss neben dem Preis stehen (Lizenz) – darum auch in der kleinen Höhe
             fuel?.text?.takeIf { it.isNotEmpty() }?.let {
                 Column {
                     Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                     Text(de.koeven.meeterz.data.FuelPrices.ATTRIBUTION, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (d?.phone != null || d?.website != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                d.phone?.let { phone ->
-                    OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phone"))) } },
-                        Modifier.weight(1f)) { Text(tr("Anrufen")) }
-                }
-                d.website?.let { web ->
-                    OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse(if (web.startsWith("http")) web else "https://$web"))) } }, Modifier.weight(1f)) { Text(tr("Website")) }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = onRemove, Modifier.weight(1f)) { Text(tr(if (pin.isPoi) "Schließen" else "Entfernen")) }
                 Button(onClick = onNavigate, Modifier.weight(1f)) { Text(tr("Hierhin navigieren")) }
+            }
+            if (week) Column(Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.4f).dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                d?.hours?.let { hours ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val names = java.text.DateFormatSymbols.getInstance().shortWeekdays // 1 = Sonntag
+                        hours.forEachIndexed { i, spans ->
+                            Text("${names[(i + 1) % 7 + 1]}  " + if (spans.isEmpty()) tr("Geschlossen") else hoursText(spans),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                } ?: d?.hoursText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (d?.phone != null || d?.website != null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    d.phone?.let { phone ->
+                        OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phone"))) } },
+                            Modifier.weight(1f)) { Text(tr("Anrufen")) }
+                    }
+                    d.website?.let { web ->
+                        OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(if (web.startsWith("http")) web else "https://$web"))) } }, Modifier.weight(1f)) { Text(tr("Website")) }
+                    }
+                }
+                if (d?.osm == true) Text("© OpenStreetMap", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -1425,8 +1442,8 @@ private fun SearchStart(
         }
     }
 
-    Surface(Modifier.padding(top = 8.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+    Surface(Modifier.padding(top = 8.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 6.dp) {
         LazyColumn(Modifier.heightIn(max = 560.dp).padding(vertical = 8.dp)) {
             // Vorschläge
             val accepted = meetups.filter { it.isAccepted }.distinctBy { it.groupId ?: it.id }
@@ -1434,14 +1451,14 @@ private fun SearchStart(
                 item { SearchHeader(tr("Vorschläge")) }
                 suggestion?.let { sg -> item("sg") {
                     SuggestionRow(if (sg.calendarTitle != null) Icons.Default.Event else Icons.Default.History,
-                        androidx.compose.ui.graphics.Color(0xFFE0457B), sg.title, sg.subtitle) { onChoose(sg.name, sg.address, sg.lat, sg.lng) }
+                        sg.title, sg.subtitle) { onChoose(sg.name, sg.address, sg.lat, sg.lng) }
                 } }
                 items(accepted, key = { "m" + it.id }) { m ->
-                    SuggestionRow(Icons.Default.Groups, MaterialTheme.colorScheme.primary, m.placeName,
+                    SuggestionRow(Icons.Default.Groups, m.placeName,
                         tr("Treffen mit %@", if (m.incoming) m.withText else m.otherName)) { onChoose(m.placeName, null, m.lat, m.lng) }
                 }
                 parked?.let { p -> item("park") {
-                    SuggestionRow(Icons.Default.DirectionsCar, androidx.compose.ui.graphics.Color(0xFF3478F6), tr("Geparktes Auto"),
+                    SuggestionRow(Icons.Default.DirectionsCar, tr("Geparktes Auto"),
                         near(p.lat, p.lng)) { onChoose(tr("Dein Auto"), null, p.lat, p.lng) }
                 } }
             }
@@ -1454,13 +1471,12 @@ private fun SearchStart(
                         val fav = favorites.firstOrNull { it.kind == kind }
                         item(kind) {
                             if (fav != null) FavoriteTile(fav, near(fav.lat, fav.lng), onChoose, onAssign, onRename)
-                            else Tile(if (kind == "home") Icons.Default.Home else Icons.Default.Work, null, tileColor(kind),
+                            else Tile(if (kind == "home") Icons.Default.Home else Icons.Default.Work,
                                 if (kind == "home") tr("Zuhause") else tr("Arbeit"), tr("Festlegen")) { onAssign(kind) }
                         }
                     }
                     items(favorites.filter { it.kind == "other" }, key = { it.id }) { FavoriteTile(it, near(it.lat, it.lng), onChoose, onAssign, onRename) }
-                    item("add") { Tile(Icons.Default.Add, null, MaterialTheme.colorScheme.surfaceVariant, tr("Hinzufügen"), null,
-                        tint = MaterialTheme.colorScheme.primary) { onAssign("other") } }
+                    item("add") { Tile(Icons.Default.Add, tr("Hinzufügen"), null) { onAssign("other") } }
                 }
             }
             // Freunde: Ziel ist ihr aktueller Standort
@@ -1474,7 +1490,7 @@ private fun SearchStart(
                     androidx.compose.foundation.lazy.LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(friendPlaces, key = { it.first.friendId }) { (f, lat, lng) ->
-                            Tile(null, f.displayName.take(1).uppercase(), FriendPalette.routeColor(f.friendId), f.firstName, near(lat, lng)) {
+                            Tile(null, f.firstName, near(lat, lng), friend = f) {
                                 onChoose(f.displayName, null, lat, lng)
                             }
                         }
@@ -1504,12 +1520,6 @@ private fun SearchStart(
     }
 }
 
-private fun tileColor(kind: String) = when (kind) {
-    "home" -> androidx.compose.ui.graphics.Color(0xFF4FC3F7)
-    "work" -> androidx.compose.ui.graphics.Color(0xFF8D6E63)
-    else -> androidx.compose.ui.graphics.Color(0xFFE0457B)
-}
-
 private fun categoryIcon(c: PlaceSearch.Category) = when (c) {
     PlaceSearch.Category.GAS -> Icons.Default.LocalGasStation
     PlaceSearch.Category.CHARGING -> Icons.Default.EvStation
@@ -1520,12 +1530,13 @@ private fun categoryIcon(c: PlaceSearch.Category) = when (c) {
 }
 
 @Composable
-private fun SuggestionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, color: androidx.compose.ui.graphics.Color,
+private fun SuggestionRow(icon: androidx.compose.ui.graphics.vector.ImageVector,
                           title: String, subtitle: String?, onClick: () -> Unit) {
+    // Symbol in Mint auf ruhiger Fläche – kräftige Farbe gehört Freunden und Routen (wie iOS, 02.12.)
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).background(color, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(20.dp))
+        Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.padding(start = 12.dp)) {
             Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -1534,17 +1545,22 @@ private fun SuggestionRow(icon: androidx.compose.ui.graphics.vector.ImageVector,
     }
 }
 
-/** Runde Kachel (Ort oder Freund) mit Name und Entfernung darunter */
+/** Runde Kachel: Orte als Mint-Symbol auf ruhiger Fläche, Freunde mit Foto (sonst Initialen) und Ring in ihrer Farbe (wie iOS) */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun Tile(icon: androidx.compose.ui.graphics.vector.ImageVector?, initials: String?, color: androidx.compose.ui.graphics.Color,
-                 title: String, subtitle: String?, tint: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.White,
-                 onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+private fun Tile(icon: androidx.compose.ui.graphics.vector.ImageVector?, title: String, subtitle: String?,
+                 friend: de.koeven.meeterz.data.FriendRow? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     Column(Modifier.width(84.dp).combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(60.dp).background(color, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-            icon?.let { Icon(it, null, tint = tint, modifier = Modifier.size(28.dp)) }
-            initials?.let { Text(it, color = tint, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge) }
+        Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+            if (friend != null) {
+                Box(Modifier.size(64.dp).border(3.dp, FriendPalette.routeColor(friend.friendId), androidx.compose.foundation.shape.CircleShape))
+                Avatar(friend.friendId, friend.displayName, 54.dp)
+            } else icon?.let {
+                Box(Modifier.size(64.dp).background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(it, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                }
+            }
         }
         Text(title, Modifier.padding(top = 6.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         Text(subtitle ?: " ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -1556,8 +1572,8 @@ private fun FavoriteTile(fav: de.koeven.meeterz.data.Favorite, distance: String?
                          onAssign: (String) -> Unit, onRename: (de.koeven.meeterz.data.Favorite) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box {
-        Tile(when (fav.kind) { "home" -> Icons.Default.Home; "work" -> Icons.Default.Work; else -> Icons.Default.Star }, null,
-            tileColor(fav.kind), fav.label, distance, onLongClick = { menu = true }) { onChoose(fav.label, fav.address, fav.lat, fav.lng) }
+        Tile(when (fav.kind) { "home" -> Icons.Default.Home; "work" -> Icons.Default.Work; else -> Icons.Default.Star },
+            fav.label, distance, onLongClick = { menu = true }) { onChoose(fav.label, fav.address, fav.lat, fav.lng) }
         androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
             if (fav.kind == "other") androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Umbenennen")) }, onClick = { menu = false; onRename(fav) })
             else androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Adresse ändern")) }, onClick = { menu = false; onAssign(fav.kind) })

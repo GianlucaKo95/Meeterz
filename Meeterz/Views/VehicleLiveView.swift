@@ -94,7 +94,7 @@ struct VehicleLiveView: View {
                     Spacer()
                     Image(systemName: "doc.on.doc").foregroundStyle(Theme.accent)
                 }
-                Text(value).font(.caption.monospaced()).foregroundStyle(Theme.muted).lineLimit(2).textSelection(.enabled)
+                Text(value).font(.footnote.monospaced()).foregroundStyle(Theme.muted).lineLimit(2).textSelection(.enabled)
             }
         }
         .accessibilityIdentifier(id)

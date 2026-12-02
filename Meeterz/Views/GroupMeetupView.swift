@@ -101,7 +101,7 @@ struct GroupMeetupView: View {
                         Text(item.friend.displayName).foregroundStyle(Theme.text)
                         if let me = app.location.lastLocation?.coordinate {
                             Text(ActivityFormat.distance(item.position.coordinate.distance(to: me)))
-                                .font(.caption).foregroundStyle(Theme.muted)
+                                .font(.footnote).foregroundStyle(Theme.muted)
                         }
                     }
                 }
@@ -140,14 +140,14 @@ struct GroupMeetupView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(option.place.name).font(Theme.title()).foregroundStyle(Theme.text)
+                    Text(option.place.name).font(Theme.title).foregroundStyle(Theme.text)
                     if let address = option.place.address {
-                        Text(address).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                        Text(address).font(.footnote).foregroundStyle(Theme.muted).lineLimit(1)
                     }
                 }
                 Spacer()
                 Text("max. \(Format.minutes(seconds: option.longest))")
-                    .font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
             }
             // Anfahrt je Person
             ScrollView(.horizontal, showsIndicators: false) {
@@ -155,7 +155,7 @@ struct GroupMeetupView: View {
                     ForEach(people) { person in
                         if let d = option.durations[person.id] {
                             Label("\(person.name) \(Format.minutes(seconds: d))", systemImage: person.mode.icon)
-                                .font(.caption2.weight(.semibold))
+                                .font(.footnote.weight(.semibold))
                                 .padding(.horizontal, 8).padding(.vertical, 4)
                                 .background(Capsule().fill(Theme.panelRaised))
                                 .foregroundStyle(Theme.text)

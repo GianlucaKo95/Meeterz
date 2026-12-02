@@ -32,7 +32,7 @@ struct SearchView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted)
                 TextField(assigningPrompt, text: $query)
                     .focused($focused)
@@ -161,7 +161,7 @@ struct SearchView: View {
     }
 
     private func header(_ text: LocalizedStringKey) -> some View {
-        Text(text).font(Theme.title(20)).foregroundStyle(Theme.text)
+        Text(text).font(Theme.title).foregroundStyle(Theme.text)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -169,7 +169,7 @@ struct SearchView: View {
     private func group<C: View>(@ViewBuilder _ content: () -> C) -> some View {
         VStack(spacing: 0) { content() }
             .padding(.horizontal, 12).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 18).fill(Theme.panel))
+            .background(RoundedRectangle(cornerRadius: 20).fill(Theme.panel))
     }
 
     /// Vorschläge: Termin bzw. übliches Ziel, vereinbarte Treffen, geparktes Auto
@@ -177,19 +177,19 @@ struct SearchView: View {
         let meetups = app.meetups.accepted
         let parked = app.parking.spot
         if suggestion != nil || !meetups.isEmpty || parked != nil {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 header("Vorschläge")
                 group {
                     if let suggestion {
                         suggestionRow(symbol: suggestion.isCalendar ? "calendar" : "clock.arrow.circlepath",
-                                      color: .pink, title: suggestion.title, subtitle: suggestion.subtitle) { choose(suggestion.place) }
+                                      title: suggestion.title, subtitle: suggestion.subtitle) { choose(suggestion.place) }
                     }
                     ForEach(meetups) { m in
-                        suggestionRow(symbol: "person.2.fill", color: Theme.accent, title: m.placeName,
+                        suggestionRow(symbol: "person.2.fill", title: m.placeName,
                                       subtitle: String(localized: "Treffen mit \(m.incoming ? m.withText : m.otherName)")) { choose(m.place) }
                     }
                     if let parked {
-                        suggestionRow(symbol: "car.fill", color: .blue, title: String(localized: "Geparktes Auto"),
+                        suggestionRow(symbol: "car.fill", title: String(localized: "Geparktes Auto"),
                                       subtitle: distance(to: parked.place).map { ActivityFormat.distance($0) } ?? "") { choose(parked.place) }
                     }
                 }
@@ -197,13 +197,14 @@ struct SearchView: View {
         }
     }
 
-    private func suggestionRow(symbol: String, color: Color, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
+    /// Symbol in Mint auf ruhiger Fläche – kräftige Farbe gehört Freunden und Routen (vorher Pink/Blau/Cyan …, 02.12.)
+    private func suggestionRow(symbol: String, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 40, height: 40).background(Circle().fill(color))
+                Image(systemName: symbol).font(.body.weight(.semibold)).foregroundStyle(Theme.accent)
+                    .frame(width: 40, height: 40).background(Circle().fill(Theme.panelRaised))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(Theme.title(16)).foregroundStyle(Theme.text).lineLimit(1)
+                    Text(title).font(Theme.title).foregroundStyle(Theme.text).lineLimit(1)
                     if !subtitle.isEmpty { Text(subtitle).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -215,7 +216,7 @@ struct SearchView: View {
 
     /// Orte: Zuhause, Arbeit, eigene Favoriten als runde Kacheln nebeneinander, zuletzt „Hinzufügen“
     private var placesSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             header("Orte")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
@@ -223,28 +224,19 @@ struct SearchView: View {
                         if let fav = (kind == .home ? app.favorites.home : app.favorites.work) {
                             favoriteTile(fav)
                         } else {
-                            tile(symbol: kind == .home ? "house.fill" : "briefcase.fill", color: tileColor(kind),
+                            tile(symbol: kind == .home ? "house.fill" : "briefcase.fill",
                                  title: kind == .home ? String(localized: "Zuhause") : String(localized: "Arbeit"),
                                  subtitle: String(localized: "Festlegen")) { assigning = kind; focused = true }
                         }
                     }
                     ForEach(app.favorites.others) { favoriteTile($0) }
-                    tile(symbol: "plus", color: Theme.panelRaised, foreground: Theme.accent,
+                    tile(symbol: "plus",
                          title: String(localized: "Hinzufügen"), subtitle: nil) { assigning = .other; focused = true }
                 }
             }
         }
     }
 
-    private func tileColor(_ kind: Favorite.Kind) -> Color {
-        switch kind {
-        case .home: .cyan
-        case .work: .brown
-        case .other: .pink
-        }
-    }
-
-    /// Unter der Kachel: „In der Nähe“ bis 200 m, sonst Fahrzeit (wie Apple), ohne sie die Entfernung
     private func shortDistance(_ place: Place) -> String? {
         guard let d = distance(to: place) else { return nil }
         if d < 200 { return String(localized: "In der Nähe") }
@@ -253,7 +245,7 @@ struct SearchView: View {
     }
 
     private func favoriteTile(_ fav: Favorite) -> some View {
-        tile(symbol: fav.symbol, color: tileColor(fav.kind), title: fav.label, subtitle: shortDistance(fav.place)) { choose(fav.place) }
+        tile(symbol: fav.symbol, title: fav.label, subtitle: shortDistance(fav.place)) { choose(fav.place) }
             .contextMenu {
                 if fav.kind == .other {
                     Button("Umbenennen", systemImage: "pencil") { favoriteName = fav.label; renaming = fav }
@@ -264,19 +256,24 @@ struct SearchView: View {
             }
     }
 
-    private func tile(symbol: String? = nil, initials: String? = nil, color: Color, foreground: Color = .white,
+    /// Kachel: Orte als Mint-Symbol auf ruhiger Fläche, Freunde mit Foto (sonst Initialen) und Ring in ihrer Farbe
+    private func tile(symbol: String? = nil, friend: FriendRow? = nil,
                       title: String, subtitle: String?, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                ZStack {
-                    Circle().fill(color)
-                    if let symbol { Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(foreground) }
-                    if let initials { Text(initials).font(Theme.title(20)).foregroundStyle(foreground) }
+                Group {
+                    if let friend {
+                        Avatar(initials: friend.initials, color: FriendPalette.color(for: friend.friendId), size: 56, userId: friend.friendId)
+                            .overlay(Circle().stroke(FriendPalette.routeColor(for: friend.friendId), lineWidth: 3).padding(-4))
+                    } else if let symbol {
+                        Image(systemName: symbol).font(.title2.weight(.semibold)).foregroundStyle(Theme.accent)
+                            .frame(width: 64, height: 64).background(Circle().fill(Theme.panelRaised))
+                    }
                 }
                 .frame(width: 64, height: 64)
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text).lineLimit(1)
                     .minimumScaleFactor(0.8)   // „Hinzufügen“ passte sonst nicht ganz
-                Text(subtitle ?? " ").font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                Text(subtitle ?? " ").font(.footnote).foregroundStyle(Theme.muted).lineLimit(1)
             }
             .frame(width: 84)
         }
@@ -287,15 +284,14 @@ struct SearchView: View {
     @ViewBuilder private var friendsSection: some View {
         let friends = app.friendsOnMap
         if !friends.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 header("Freunde")
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(friends, id: \.friend.friendId) { item in
                             let place = Place(id: "friend-\(item.friend.friendId)", name: item.friend.displayName,
                                               address: String(localized: "Aktueller Standort"), coordinate: item.position.coordinate)
-                            tile(initials: String(item.friend.displayName.prefix(1)).uppercased(),
-                                 color: FriendPalette.routeColor(for: item.friend.friendId), title: item.friend.firstName,
+                            tile(friend: item.friend, title: item.friend.firstName,
                                  subtitle: shortDistance(place)) { choose(place) }
                         }
                     }
@@ -308,7 +304,7 @@ struct SearchView: View {
     @ViewBuilder private var recentsSection: some View {
         let recents = Array(app.recents.items.prefix(5))
         if !recents.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 header("Zuletzt")
                 group {
                     ForEach(recents) { r in
@@ -328,7 +324,7 @@ struct SearchView: View {
     /// Eigene und von Freunden geteilte Ortslisten
     @ViewBuilder private var lists: some View {
         if !app.lists.lists.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 header("Listen")
                 group {
                     ForEach(app.lists.lists) { list in
@@ -346,32 +342,22 @@ struct SearchView: View {
 
     /// In der Nähe finden: Kategorien, Antippen zeigt die Treffer darunter
     private var nearbySection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             header("In der Nähe finden")
             group {
                 ForEach(SearchService.Stopover.allCases) { kind in
                     Button { category = kind } label: {
                         HStack(spacing: 14) {
-                            Image(systemName: kind.symbol).font(.system(size: 20, weight: .semibold))
-                                .foregroundStyle(nearbyColor(kind)).frame(width: 32)
-                            Text(kind.title).font(Theme.title(16)).foregroundStyle(Theme.text)
+                            Image(systemName: kind.symbol).font(.title3.weight(.semibold))
+                                .foregroundStyle(Theme.accent).frame(width: 32)
+                            Text(kind.title).font(Theme.title).foregroundStyle(Theme.text)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .padding(.vertical, 13).contentShape(Rectangle())
+                        .padding(.vertical, 12).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
-        }
-    }
-
-    private func nearbyColor(_ kind: SearchService.Stopover) -> Color {
-        switch kind {
-        case .gas: .blue
-        case .charging: .green
-        case .parking: .indigo
-        case .food: .orange
-        case .coffee: .brown
         }
     }
 
@@ -471,9 +457,9 @@ struct RoutePreviewView: View {
                 Button { select(index) } label: {
                     VStack(spacing: 2) {
                         Text(RouteVariety.label(for: index, in: current.options))
-                            .font(.caption.weight(.semibold))
+                            .font(.footnote.weight(.semibold))
                         Text("\(Format.minutes(seconds: route.expectedTravelTime)) · \(ActivityFormat.distance(route.distance))")
-                            .font(.caption)
+                            .font(.footnote)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 8)
                     .background(RoundedRectangle(cornerRadius: 12).fill(index == selected ? Theme.accent : Theme.panel))
@@ -497,10 +483,10 @@ struct RoutePreviewView: View {
             ForEach(TravelMode.allCases) { m in
                 Button { switchMode(m) } label: {
                     Label(m.title, systemImage: m.icon)
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
-                        .frame(maxWidth: .infinity).frame(height: 38)
-                        .background(Capsule().fill(m == current.mode ? Theme.text : .clear))
-                        .overlay(Capsule().stroke(Theme.stroke))
+                        .font(Theme.label)
+                        .frame(maxWidth: .infinity).frame(minHeight: 44)
+                        // Gleicher Auswahlstil wie die Routenwahl darunter (vorher weiße Kapsel, 02.12.)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(m == current.mode ? Theme.accent : Theme.panel))
                         .foregroundStyle(m == current.mode ? Theme.ink : Theme.text)
                 }
                 .accessibilityLabel("Fortbewegungsart \(m.title)")
@@ -530,7 +516,7 @@ struct RoutePreviewView: View {
                             onSelect: { index in if index != selected { select(index) } })
                 .id(current.mode)
                 .frame(height: 260)
-                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
                 .overlay(alignment: .topTrailing) {
                   // Merken als Favorit und in einer Liste: übereinander oben rechts auf der Karte
                   VStack(spacing: 8) {
@@ -568,14 +554,14 @@ struct RoutePreviewView: View {
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("Ziel").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
-                Text(current.destination.name).font(Theme.display(26))
+                Text("Ziel").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                Text(current.destination.name).font(Theme.display)
                 if let address = current.destination.address {
                     Text(address).foregroundStyle(Theme.muted)
                 }
                 // Öffnungszeiten und Anrufen direkt hier (wie die Ortskarte, 22.11.) – mit Blick auf die Ankunft
                 if placeInfo.status != nil || placeInfo.phone != nil {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         if let status = placeInfo.status {
                             Label(status, systemImage: "clock")
                                 .font(.subheadline.weight(.semibold))
@@ -587,7 +573,7 @@ struct RoutePreviewView: View {
                             Link(destination: url) {
                                 Label("Anrufen", systemImage: "phone.fill")
                                     .font(.subheadline.weight(.semibold))
-                                    .padding(.horizontal, 12).padding(.vertical, 7)
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
                                     .background(Capsule().fill(Theme.panelRaised))
                             }
                         }
@@ -601,7 +587,7 @@ struct RoutePreviewView: View {
             }
             .task(id: current.destination.coordinate.latitude) { await loadPlaceInfo() }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 // Ankunft antippen = „Ankunft um …“ planen (Uhr-Symbol zeigt es an; eine eigene Zeile lag unter dem sichtbaren Bereich)
                 if current.mode == .car {
                     Button { showArriveBy = true } label: {
@@ -638,7 +624,7 @@ struct RoutePreviewView: View {
 
           // Aktionen bleiben unten sichtbar, der Rest darüber scrollt.
           // E-Auto: nur „Losfahren“ – die übrigen Knöpfe per Hochwischen am Greifer, damit der Ladeplan Platz hat.
-          VStack(spacing: 10) {
+          VStack(spacing: 12) {
             if compactActions {
                 Capsule().fill(Theme.muted.opacity(0.6))
                     .frame(width: 40, height: 5)
@@ -729,15 +715,15 @@ struct RoutePreviewView: View {
     private func stat(_ title: String, _ value: String, highlight: Bool = false, symbol: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
-                Text(title).font(.caption).foregroundStyle(Theme.muted)
+                Text(title).font(.footnote).foregroundStyle(Theme.muted)
                 if let symbol { Image(systemName: symbol).font(.caption2.weight(.semibold)).foregroundStyle(Theme.muted) }
             }
-            Text(value).font(Theme.display(20)).foregroundStyle(highlight ? Theme.accent : Theme.text)
+            Text(value).font(Theme.display).foregroundStyle(highlight ? Theme.accent : Theme.text)
                 .minimumScaleFactor(0.7).lineLimit(1)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panelRaised))
+        .background(RoundedRectangle(cornerRadius: 20).fill(Theme.panelRaised))
     }
 }
 

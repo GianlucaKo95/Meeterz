@@ -22,19 +22,19 @@ struct ChargePlanCard: View {
     private var needsBattery: Bool { adopted == nil && app.vehicle.liveSoc == nil && !batteryConfirmed }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "bolt.car.fill").foregroundStyle(Theme.accent)
-                Text("Ladeplan").font(Theme.title(16))
+                Text("Ladeplan").font(Theme.title)
                 Spacer()
-                Text(startLabel).font(.caption).foregroundStyle(Theme.muted)
+                Text(startLabel).font(.footnote).foregroundStyle(Theme.muted)
             }
             if needsBattery {
                 Text("Akkustand jetzt?").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
                 Stepper(value: $battery, in: 5...100, step: 5) {
                     LabeledContent(String(localized: "Akku"), value: "\(Int(battery)) %")
                 }
-                Text("Ohne Live-Daten vom Auto rechnet der Ladeplan mit diesem Wert.").font(.caption).foregroundStyle(Theme.muted)
+                Text("Ohne Live-Daten vom Auto rechnet der Ladeplan mit diesem Wert.").font(.footnote).foregroundStyle(Theme.muted)
                 Button("Weiter") {
                     EVSettings.chargePercent = battery
                     batteryConfirmed = true
@@ -76,7 +76,7 @@ struct ChargePlanCard: View {
             Text(ChargeSites.attribution + " · " + String(localized: "Höhen und Wetter: Open-Meteo.com (CC BY 4.0)")).font(.caption2).foregroundStyle(Theme.muted)
         }
         .padding(16)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Theme.panelRaised))
+        .background(RoundedRectangle(cornerRadius: 20).fill(Theme.panelRaised))
         .task(id: "\(route.distance)-\(batteryConfirmed)") {
             guard adopted == nil else { onPlan(adopted); return }
             guard !needsBattery else { onPlan(nil); return }
@@ -107,7 +107,7 @@ struct ChargePlanCard: View {
         VStack(alignment: .leading, spacing: 6) {
             if let alternatives {
                 if alternatives.isEmpty {
-                    Text("Keine anderen Schnelllader in der Nähe dieses Stopps.").font(.caption).foregroundStyle(Theme.muted)
+                    Text("Keine anderen Schnelllader in der Nähe dieses Stopps.").font(.footnote).foregroundStyle(Theme.muted)
                 }
                 ForEach(alternatives) { alt in
                     Button {
@@ -118,12 +118,12 @@ struct ChargePlanCard: View {
                                 Text(alt.site.title).font(.subheadline).foregroundStyle(Theme.text).lineLimit(1)
                                 Text(verbatim: [alt.site.powerKnown ? "\(Int(alt.site.maxKW)) kW" : nil, alt.site.operatorName.isEmpty ? nil : alt.site.operatorName]
                                     .compactMap { $0 }.joined(separator: " · "))
-                                    .font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                                    .font(.footnote).foregroundStyle(Theme.muted).lineLimit(1)
                             }
                             Spacer(minLength: 4)
                             let minutes = Int((alt.delta / 60).rounded())
                             Text(minutes == 0 ? String(localized: "gleich schnell") : (minutes > 0 ? "+\(minutes) Min." : "\(minutes) Min."))
-                                .font(.caption.weight(.semibold).monospacedDigit())
+                                .font(.footnote.weight(.semibold).monospacedDigit())
                                 .foregroundStyle(minutes > 0 ? Theme.muted : Theme.go)
                         }
                         .padding(12)
@@ -132,7 +132,7 @@ struct ChargePlanCard: View {
                     .buttonStyle(.plain)
                 }
             } else {
-                HStack(spacing: 8) { ProgressView(); Text("Suche Alternativen …").font(.caption).foregroundStyle(Theme.muted) }
+                HStack(spacing: 8) { ProgressView(); Text("Suche Alternativen …").font(.footnote).foregroundStyle(Theme.muted) }
             }
         }
         .padding(.leading, 62)
@@ -159,9 +159,9 @@ struct ChargePlanCard: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(plan.stops) { stop in
               VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .top, spacing: 12) {
                     Text("\(Int(stop.distanceFromStart / 1000)) km")
-                        .font(.caption.monospacedDigit()).foregroundStyle(Theme.muted)
+                        .font(.footnote.monospacedDigit()).foregroundStyle(Theme.muted)
                         .frame(width: 52, alignment: .leading)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(stop.site.title).font(.subheadline).foregroundStyle(Theme.text).lineLimit(1)
@@ -171,7 +171,7 @@ struct ChargePlanCard: View {
                                 .foregroundStyle(a.free > 0 ? Theme.go : Theme.danger)
                         }
                         Text(verbatim: (stop.site.powerKnown ? "\(Int(stop.site.maxKW)) kW" : String(localized: "kW unbekannt")) + " · \(Int(stop.arrivalPercent)) → \(Int(stop.departurePercent.rounded())) % · " + String(localized: "\(Int((stop.chargeTime / 60).rounded())) Min."))
-                            .font(.caption).foregroundStyle(Theme.muted)
+                            .font(.footnote).foregroundStyle(Theme.muted)
                     }
                     Spacer(minLength: 4)
                     Button {
@@ -228,9 +228,9 @@ struct ChargeTimeline: View {
                                 Image(systemName: "bolt.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.ink)
                             }
                         }
-                        Text(node.value).font(.caption.weight(.semibold))
+                        Text(node.value).font(.footnote.weight(.semibold))
                             .foregroundStyle(node.low ? Theme.danger : Theme.text)
-                        Text(node.title).font(.caption2).foregroundStyle(Theme.muted)
+                        Text(node.title).font(.footnote).foregroundStyle(Theme.muted)
                     }
                     .frame(minWidth: 64)
                     if index < nodes.count - 1 {

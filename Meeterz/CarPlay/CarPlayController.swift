@@ -562,6 +562,14 @@ final class CarPlayController: NSObject {
         manager.beginNavigationWithCarPlay(using: location.coordinate)
     }
 
+    /// Am Ziel angekommen, ohne dass Mapbox es gemerkt hat (z. B. am Haus vorbei zur Parkplatzsuche): wie Mapbox' Ankunft
+    /// beenden – nicht als Abbruch
+    func endNavigationAtDestination() {
+        guard isConnected, let navigation = manager.carPlayNavigationViewController else { return }
+        pauseAlerts()
+        navigation.exitNavigation(byCanceling: false)
+    }
+
     func endNavigationIfNeeded() {
         // Nicht nur bei „navigating“: liegt eine Vorschau über der Fahrt, meldet Mapbox „previewing“ – die Navigation
         // in CarPlay lief dann ohne Führung weiter, während das iPhone schon beendet hatte (03.11.)

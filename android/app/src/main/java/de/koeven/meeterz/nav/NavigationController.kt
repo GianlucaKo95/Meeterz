@@ -264,7 +264,35 @@ object NavigationController : MapboxNavigationObserver {
         return true
     }
 
+    /**
+     * Angekommen, auch wenn Mapbox es nicht merkt: Wer am Ziel vorbeifährt, um einen Parkplatz zu suchen, kam nie ans
+     * Ende der Route – Mapbox berechnete neu und führte zurück (wie iOS, 02.12.). Unter 30 m angekommen; oder bis auf
+     * 100 m heran und danach wieder 40 m weiter weg. Nur auf der letzten Etappe und erst nach 300 m Fahrt.
+     */
+    private var arrivalDriven = false
+    private var arrivalClosest = Double.MAX_VALUE
+    private fun checkArrival(progress: com.mapbox.navigation.base.trip.model.RouteProgress, g: Guidance) {
+        val legs = progress.navigationRoute.directionsRoute.legs()?.size ?: 1
+        if ((progress.currentLegProgress?.legIndex ?: 0) != legs - 1) return
+        if (progress.distanceTraveled > 300) arrivalDriven = true   // bleibt nach einer Neuberechnung (zählt neu)
+        if (!arrivalDriven) return
+        val here = rawLocation ?: return
+        val d = FloatArray(1).also { android.location.Location.distanceBetween(here.latitude, here.longitude,
+            g.destination.lat, g.destination.lng, it) }[0].toDouble()
+        if (progress.distanceRemaining < 250 || d < 100) arrivalClosest = minOf(arrivalClosest, d)
+        when {
+            d <= 30 -> { Diag.log("Ziel erreicht (am Ziel, ${d.toInt()} m) – Navigation beendet"); stop() }
+            arrivalClosest <= 100 && d >= arrivalClosest + 40 -> {
+                Diag.log("Ziel erreicht (vorbeigefahren, nächster Abstand ${arrivalClosest.toInt()} m) – Navigation beendet")
+                stop()   // hält die Sprachausgabe an – darum erst danach ansagen
+                speaker?.say(de.koeven.meeterz.tr("Du bist angekommen"))
+            }
+        }
+    }
+
     fun stop() {
+        arrivalDriven = false
+        arrivalClosest = Double.MAX_VALUE
         if (_guidance.value != null) de.koeven.meeterz.data.ConvoyFeed.navigationEnded()
         fixedStops = emptyList()
         stopNames.clear()
@@ -410,6 +438,7 @@ object NavigationController : MapboxNavigationObserver {
         de.koeven.meeterz.data.HazardStore.check(progress)   // von Fahrern gemeldete Gefahren
         RightOfWaySigns.update(progress)
         if (progress.currentState == RouteProgressState.COMPLETE) stop()
+        else checkArrival(progress, g)
         // Abbiegespur: „Jetzt rechts abbiegen“ kurz vor der Kreuzung – am echten Abstand zum Abbiegepunkt gemessen, nicht
         // an Mapbox' Abschnitten: Mapbox wertet schon das Einfahren in die Spur als Abbiegen (wie iOS, 02.12.)
         slipTurn?.let { t ->

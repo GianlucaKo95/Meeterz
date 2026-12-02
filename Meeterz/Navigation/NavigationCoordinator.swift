@@ -734,6 +734,48 @@ final class NavigationCoordinator: NSObject {
         }
     }
 
+    // MARK: Ankunft
+
+    /// Angekommen, auch wenn Mapbox es nicht merkt: Wer am Ziel vorbeifährt, um einen Parkplatz zu suchen, kam nie ans
+    /// Ende der Route – Mapbox berechnete neu und führte zurück, obwohl man längst da war (02.12.). Darum selbst am echten
+    /// Abstand zum Ziel messen: unter 30 m angekommen; oder bis auf 100 m heran und danach wieder 40 m weiter weg
+    /// (vorbeigefahren). Nur auf der letzten Etappe (Ladestopps zählen nicht) und erst nach 300 m Fahrt – sonst endete
+    /// eine Fahrt, die nahe am Ziel beginnt, sofort.
+    private func watchArrival() {
+        var driven = false
+        var closest = Double.infinity
+        core.navigation().locationMatching
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] state in
+                MainActor.assumeIsolated {
+                    guard let self, self.isNavigating, let dest = self.destination?.coordinate,
+                          let progress = self.core.navigation().currentRouteProgress?.routeProgress,
+                          progress.legIndex == progress.route.legs.count - 1 else { return }
+                    if progress.distanceTraveled > 300 { driven = true }   // bleibt nach einer Neuberechnung (zählt neu)
+                    guard driven else { return }
+                    let d = state.location.distance(from: CLLocation(latitude: dest.latitude, longitude: dest.longitude))
+                    if progress.distanceRemaining < 250 || d < 100 { closest = min(closest, d) }
+                    if d <= 30 {
+                        self.arrived("am Ziel, \(Int(d)) m", speak: false)   // Mapbox hat die Ankunft schon angesagt
+                    } else if closest <= 100, d >= closest + 40 {
+                        self.arrived("vorbeigefahren, nächster Abstand \(Int(closest)) m", speak: true)
+                    }
+                }
+            }
+            .store(in: &subscriptions)
+    }
+
+    private func arrived(_ why: String, speak: Bool) {
+        guard isNavigating else { return }
+        Diag.log("Ziel erreicht (\(why)) – Navigation beendet")
+        if speak { MeeterzSpeechSynthesizer.shared.announce(String(localized: "Du bist angekommen")) }
+        if CarPlayController.shared.isConnected, CarPlayController.shared.manager.carPlayNavigationViewController != nil {
+            CarPlayController.shared.endNavigationAtDestination()   // beendet über Mapbox, ruft dann stop()
+        } else {
+            stop()
+        }
+    }
+
     // MARK: Route teilen
 
     private func beginTracking() {
@@ -754,6 +796,7 @@ final class NavigationCoordinator: NSObject {
                 if status.event is ReroutingStatus.Events.FetchingRoute { Diag.log("Neuberechnung: von der Route abgekommen") }
             }
             .store(in: &subscriptions)
+        watchArrival()
         core.navigation().fasterRoutes
             .sink { status in
                 if status.event is FasterRoutesStatus.Events.Applied { Diag.log("Neuberechnung: schnellere Route übernommen") }

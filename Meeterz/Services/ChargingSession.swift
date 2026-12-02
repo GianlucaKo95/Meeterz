@@ -264,7 +264,7 @@ struct ChargingCard: View {
             .frame(width: 46, height: 46)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(Int(session.percent.rounded())) % · Ziel \(Int(session.targetPercent)) %")
-                    .font(Theme.title(16)).foregroundStyle(Theme.text)
+                    .font(Theme.title).foregroundStyle(Theme.text)
                 Text(detail).font(.footnote).foregroundStyle(Theme.muted)
             }
             Spacer()

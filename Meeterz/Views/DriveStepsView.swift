@@ -96,7 +96,7 @@ struct DriveStepsView: View {
                                 .background(RoundedRectangle(cornerRadius: 12).fill(row.id == 0 ? Theme.accent : Theme.panelRaised))
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(ActivityFormat.distance(row.distance))
-                                    .font(Theme.title(row.id == 0 ? 20 : 16)).monospacedDigit()
+                                    .font(row.id == 0 ? Theme.display : Theme.title).monospacedDigit()
                                 Text(row.text).font(row.id == 0 ? .body.weight(.semibold) : .subheadline)
                                     .fixedSize(horizontal: false, vertical: true)
                                 if let detail = row.detail {

@@ -680,7 +680,8 @@ fun MapScreen() {
                         mapView.viewport.idle()
                         mapView.camera.flyTo(CameraOptions.Builder().center(Point.fromLngLat(lng, lat)).zoom(15.0).build())
                     }
-                })
+                },
+                onNavigate = { name, lat, lng -> showFriends = false; planTo(name, null, lat, lng) })
             if (showSettings) SettingsScreen(onClose = { showSettings = false })
             preview?.let { (dest, routes) ->
                 PreviewCard(dest, routes, selectedRoute, { selectedRoute = it }, Modifier.align(Alignment.BottomCenter),

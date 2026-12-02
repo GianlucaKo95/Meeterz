@@ -1,6 +1,14 @@
 package de.koeven.meeterz.ui
 
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Event
@@ -65,9 +73,17 @@ import kotlinx.coroutines.launch
  * Freunde und Profil wie iOS (FriendsView): Titel „Hallo Luca“, Zahnrad zu den Einstellungen, Profilbild,
  * Freund hinzufügen, Anfragen, deine Freunde (Aktionen im Menü statt Wischgesten), Gesendet.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun FriendsScreen(onClose: () -> Unit, onSettings: () -> Unit = {}, onMeetups: () -> Unit = {},
-                  onTrips: () -> Unit = {}, onGroupMeetup: () -> Unit = {}, onFocus: (de.koeven.meeterz.data.FriendRow) -> Unit = {}) {
+                  onTrips: () -> Unit = {}, onGroupMeetup: () -> Unit = {}, onFocus: (de.koeven.meeterz.data.FriendRow) -> Unit = {},
+                  onNavigate: (name: String, lat: Double, lng: Double) -> Unit = { _, _, _ -> }) {
+    // Antippen eines Freundes öffnet sein Profil (vorher nur ein Menü – wie iOS, 02.12.)
+    var profileOf by remember { mutableStateOf<String?>(null) }
+    profileOf?.let { id ->
+        FriendProfileScreen(id, onBack = { profileOf = null }, onFocus = onFocus, onNavigate = onNavigate)
+        return
+    }
     BackHandler(onBack = onClose)
     val scope = rememberCoroutineScope()
     val auth by AppState.auth.state.collectAsState()
@@ -160,18 +176,19 @@ fun FriendsScreen(onClose: () -> Unit, onSettings: () -> Unit = {}, onMeetups: (
                     else -> tr("teilt nicht")
                 }
                 Box {
-                    Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                    Row(Modifier.fillMaxWidth().combinedClickable(onClick = { profileOf = row.friendId }, onLongClick = { menu = true })
+                        .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         // Schlank: eine Unterzeile („unterwegs · 12 km“) und rechts ein Symbol; Weiteres im Menü (wie iOS, 02.12.)
                         val pos = live[row.friendId]
                         val me = AppState.lastLocation
                         val distance = if (pos != null && me != null) distanceText(de.koeven.meeterz.ev.ChargePlanner.distance(me.latitude, me.longitude, pos.lat, pos.lng)) else null
                         FriendLabel(row, Modifier.weight(1f), listOfNotNull(status, distance).joinToString(" · "), hidden)
-                        if (offMap) IconButton(onClick = { de.koeven.meeterz.social.Passengers.setHiddenForMe(row.friendId, false) }) {
-                            Icon(Icons.Default.LocationOff, tr("Auf meiner Karte einblenden"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else if (pos != null) IconButton(onClick = { onFocus(row) }) {
-                            Icon(Icons.Default.LocationOn, tr("Auf Karte anzeigen"), tint = MaterialTheme.colorScheme.primary)
-                        }
+                        // Als runder Knopf erkennbar (vorher nacktes Symbol – wie iOS, 02.12.)
+                        if (offMap) RowIconButton(Icons.Default.LocationOff, tr("Auf meiner Karte einblenden"), MaterialTheme.colorScheme.onSurfaceVariant) {
+                            de.koeven.meeterz.social.Passengers.setHiddenForMe(row.friendId, false)
+                        } else if (pos != null) RowIconButton(Icons.Default.LocationOn, tr("Auf Karte anzeigen"), MaterialTheme.colorScheme.primary) { onFocus(row) }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     DropdownMenu(menu, { menu = false }) {
                         // Auf der Karte zeigen (vorher im „Unterwegs“-Fenster – wie iOS, 24.11.)
@@ -249,4 +266,102 @@ internal fun ago(seconds: Double): String = when {
     seconds < 60 -> tr("live")
     seconds < 3600 -> tr("vor %lld Min.", (seconds / 60).toInt())
     else -> tr("vor %lld Std.", (seconds / 3600).toInt())
+}
+
+/** Runder Knopf in einer Listenzeile (wie iOS RowIconButton) */
+@Composable
+private fun RowIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center) { Icon(icon, label, tint = tint, modifier = Modifier.size(20.dp)) }
+    }
+}
+
+/** Profil eines Freundes aus der Liste: Foto, Status, Ziel, Aktionen und Einstellungen zu ihm (wie iOS FriendProfileView) */
+@Composable
+private fun FriendProfileScreen(friendId: String, onBack: () -> Unit, onFocus: (de.koeven.meeterz.data.FriendRow) -> Unit,
+                                onNavigate: (String, Double, Double) -> Unit) {
+    BackHandler(onBack = onBack)
+    val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val friends by AppState.friends.collectAsState()
+    val live by AppState.hub.positions.collectAsState()
+    val routes by AppState.routes.routes.collectAsState()
+    val hiddenFrom by AppState.hiddenFrom.collectAsState()
+    val hiddenForMe by de.koeven.meeterz.social.Passengers.hiddenForMe.collectAsState()
+    val row = friends.firstOrNull { it.friendId == friendId && it.isAccepted } ?: return onBack()
+    val pos = live[friendId]
+    val route = routes[friendId]
+    val me = AppState.lastLocation
+    val distance = if (pos != null && me != null) distanceText(de.koeven.meeterz.ev.ChargePlanner.distance(me.latitude, me.longitude, pos.lat, pos.lng)) else null
+    var replies by remember { mutableStateOf(false) }
+    var confirmRemove by remember { mutableStateOf(false) }
+    GroupedPage(row.firstName, onBack = onBack) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Avatar(friendId, row.displayName, 96.dp)
+            Text(row.displayName, style = MaterialTheme.typography.titleLarge)
+            Text("@${row.handle}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(listOfNotNull(pos?.let { ago(it.ageSeconds) } ?: tr("teilt nicht"), distance, route?.let { tr("an %@", clockAt(it.eta)) }).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (pos != null) ProfileTile(tr("Hinfahren"), Icons.Default.Directions, true, Modifier.weight(1f)) { onNavigate(row.displayName, pos.lat, pos.lng) }
+            Box(Modifier.weight(1f)) {
+                ProfileTile(tr("Bescheid"), Icons.AutoMirrored.Filled.Chat, pos == null, Modifier.fillMaxWidth()) { replies = true }
+                androidx.compose.material3.DropdownMenu(replies, { replies = false }) {
+                    for (text in de.koeven.meeterz.data.MessagesStore.quickReplies(null)) {
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(text) }, onClick = {
+                            replies = false
+                            scope.launch {
+                                val n = AppState.messages.send(text, listOf(friendId))
+                                android.widget.Toast.makeText(context, if (n > 0) tr("Gesendet") else tr("Nachricht nicht gesendet"), android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        })
+                    }
+                }
+            }
+            if (pos != null) ProfileTile(if (route == null) tr("Karte") else tr("Route"), Icons.Default.LocationOn, false, Modifier.weight(1f)) { onFocus(row) }
+        }
+        route?.let { r ->
+            Group {
+                ValueRow(tr("Ziel"), r.destinationName ?: tr("Unterwegs"))
+                GroupDivider()
+                ValueRow(tr("Ankunft"), clockAt(r.eta))
+                GroupDivider()
+                NavRow(tr("Zum Ziel von %@ navigieren", row.displayName), icon = Icons.Default.Flag) {
+                    onNavigate(r.destinationName ?: tr("Ziel von %@", row.displayName), r.destLat, r.destLng)
+                }
+            }
+        }
+        Group(footer = tr("„Auf meiner Karte zeigen“ betrifft nur dich. Ohne „Meinen Standort sehen lassen“ sieht %@ weder deinen Standort noch deine Route.", row.firstName)) {
+            ToggleRow(tr("Auf meiner Karte zeigen"), friendId !in hiddenForMe) { de.koeven.meeterz.social.Passengers.setHiddenForMe(friendId, !it) }
+            GroupDivider()
+            ToggleRow(tr("Meinen Standort sehen lassen"), friendId !in hiddenFrom) { on -> scope.launch { AppState.setHidden(friendId, !on) } }
+        }
+        Group {
+            NavRow(tr("Freund entfernen")) { confirmRemove = true }
+        }
+    }
+    if (confirmRemove) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmRemove = false },
+        title = { Text(tr("%@ entfernen?", row.displayName)) },
+        confirmButton = { TextButton(onClick = { confirmRemove = false; scope.launch { AppState.removeFriend(row) }; onBack() }) {
+            Text(tr("Entfernen"), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(tr("Abbrechen")) } },
+    )
+}
+
+/** Kachel wie im Freund-Fenster */
+@Composable
+private fun ProfileTile(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, primary: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val bg = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+    val fg = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    Column(modifier.heightIn(min = 64.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(bg)
+        .clickable(onClick = onClick).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(icon, null, tint = fg, modifier = Modifier.size(22.dp))
+        Text(label, color = fg, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            modifier = Modifier.padding(top = 4.dp))
+    }
 }

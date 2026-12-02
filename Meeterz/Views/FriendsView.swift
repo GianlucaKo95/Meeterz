@@ -17,6 +17,8 @@ struct FriendsView: View {
     @State private var invite: InviteTarget?
     @State private var showSettings = false
     @State private var showAdd = false
+    /// Geöffnetes Freundesprofil
+    @State private var profileFriend: UUID?
     @State private var showMeetups = false
     @State private var showGroupMeetup = false
     @State private var showTrips = false
@@ -84,6 +86,9 @@ struct FriendsView: View {
                 }
             }
             .navigationDestination(isPresented: $showSettings) { settingsList }
+            .navigationDestination(item: $profileFriend) { id in
+                FriendProfileView(friendId: id, closeAll: { dismiss() }, invite: { inviteFriend = $0 })
+            }
             .alert("Freund hinzufügen", isPresented: $showAdd) {
                 TextField("@benutzername", text: $newHandle)
                     .textInputAutocapitalization(.never)
@@ -324,11 +329,11 @@ struct FriendsView: View {
                     FriendLabel(row: row, subtitle: subtitle(for: row, distance: onMap.flatMap { item in
                         app.location.lastLocation.map { item.position.coordinate.distance(to: $0.coordinate) } }), hidden: hidden)
                     Spacer()
+                    // Als runder Knopf erkennbar (vorher nacktes Symbol, 02.12.)
                     if offMap {
                         // Auf meiner Karte ausgeblendet – mit einem Tipp wieder zeigen
                         Button { Passengers.shared.setHiddenForMe(row.friendId, false) } label: {
-                            Image(systemName: "map").overlay(Image(systemName: "line.diagonal").font(.footnote.weight(.bold)))
-                                .foregroundStyle(Theme.muted).frame(width: 44, height: 44)
+                            RowIconButton(systemName: "map", tint: Theme.muted, crossed: true)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Auf meiner Karte einblenden")
@@ -337,12 +342,18 @@ struct FriendsView: View {
                             app.mapFocus = .init(friendId: row.friendId, showRoute: app.routes.friendRoutes[row.friendId] != nil)
                             dismiss()
                         } label: {
-                            Image(systemName: "mappin.and.ellipse").foregroundStyle(Theme.accent).frame(width: 44, height: 44)
+                            RowIconButton(systemName: "mappin.and.ellipse", tint: Theme.accent)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Auf Karte anzeigen")
                     }
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)
+                        .accessibilityHidden(true)
                 }
+                // Antippen öffnet das Profil des Freundes (vorher passierte nichts, 02.12.)
+                .contentShape(Rectangle())
+                .onTapGesture { profileFriend = row.friendId }
+                .accessibilityAddTraits(.isButton)
                 .swipeActions {
                     Button("Entfernen", role: .destructive) { Task { await friends.remove(row) } }
                         .tint(Theme.danger)
@@ -928,5 +939,151 @@ struct ChargeNetworksView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.ink)
         .navigationTitle("Ladenetze")
+    }
+}
+
+/// Runder Knopf in einer Listenzeile (Karte zeigen, wieder einblenden)
+private struct RowIconButton: View {
+    let systemName: String
+    let tint: Color
+    var crossed = false
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.body.weight(.semibold))
+            .overlay { if crossed { Image(systemName: "line.diagonal").font(.body.weight(.bold)) } }
+            .foregroundStyle(tint)
+            .frame(width: 40, height: 40)
+            .background(Circle().fill(Theme.panelRaised))
+            .frame(width: 44, height: 44)
+    }
+}
+
+/// Profil eines Freundes aus der Liste: Foto, Status, Ziel, Aktionen und Einstellungen zu ihm (02.12.)
+struct FriendProfileView: View {
+    @Environment(AppModel.self) private var app
+    let friendId: UUID
+    /// Schließt das ganze Profil-Fenster (für Aktionen auf der Karte)
+    let closeAll: () -> Void
+    let invite: (FriendRow) -> Void
+    @State private var confirmRemove = false
+
+    var body: some View {
+        if let row = app.friends.accepted.first(where: { $0.friendId == friendId }) {
+            content(row)
+        } else {
+            EmptyStateView(symbol: "person.fill.questionmark", title: "Nicht mehr befreundet", message: "Diese Freundschaft besteht nicht mehr.")
+                .background(Theme.ink)
+        }
+    }
+
+    private func content(_ row: FriendRow) -> some View {
+        let onMap = app.friendsOnMapIncludingPassengers.first { $0.friend.friendId == friendId }
+        let route = app.routes.friendRoutes[friendId]
+        let distance = onMap.flatMap { item in app.location.lastLocation.map { item.position.coordinate.distance(to: $0.coordinate) } }
+        let hidden = app.friends.isHidden(friendId)
+        let offMap = Passengers.shared.isHiddenForMe(friendId)
+        return List {
+            Section {
+                VStack(spacing: 8) {
+                    Avatar(initials: row.initials, color: FriendPalette.color(for: friendId), size: 96, userId: friendId)
+                    Text(row.displayName).font(Theme.display)
+                    Text("@\(row.handle)").font(.subheadline).foregroundStyle(Theme.muted)
+                    Text(status(onMap, route: route, distance: distance)).font(.subheadline).foregroundStyle(Theme.muted)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .listRowBackground(Color.clear)
+            }
+            Section {
+                HStack(spacing: 8) {
+                    if let onMap {
+                        ActionTile(title: "Hinfahren", systemImage: "arrow.triangle.turn.up.right.diamond.fill", primary: true) {
+                            go(Place(id: "friend-\(friendId)", name: row.displayName, address: nil, coordinate: onMap.position.coordinate))
+                        }
+                        .accessibilityLabel("Zu \(row.displayName) navigieren")
+                    }
+                    Menu {
+                        ForEach(MessagesStore.quickReplies(eta: app.navigation.isNavigating ? app.navigation.eta : nil), id: \.self) { text in
+                            Button(text) { send(text) }
+                        }
+                    } label: {
+                        ActionTileLabel(title: "Bescheid", systemImage: "bubble.left.and.text.bubble.right.fill", primary: onMap == nil)
+                    }
+                    .accessibilityLabel("Kurz Bescheid geben")
+                    if onMap != nil {
+                        ActionTile(title: route == nil ? "Karte" : "Route",
+                                   systemImage: route == nil ? "mappin.and.ellipse" : "point.topleft.down.to.point.bottomright.curvepath", primary: false) {
+                            app.mapFocus = .init(friendId: friendId, showRoute: route != nil)
+                            closeAll()
+                        }
+                        .accessibilityLabel(route == nil ? String(localized: "Auf Karte anzeigen") : String(localized: "Route anzeigen"))
+                    }
+                    ActionTile(title: "Einladen", systemImage: "calendar.badge.plus", primary: false) { invite(row) }
+                        .accessibilityLabel("Zu einem Ort einladen")
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+            if let route {
+                Section {
+                    LabeledContent("Ziel", value: route.destinationName ?? String(localized: "Unterwegs"))
+                    LabeledContent("Ankunft", value: ActivityFormat.time(route.eta))
+                    Button {
+                        go(Place(id: "dest-\(friendId)", name: route.destinationName ?? String(localized: "Ziel von \(row.displayName)"),
+                                 address: nil, coordinate: route.destination))
+                    } label: {
+                        Label("Zum Ziel von \(row.displayName) navigieren", systemImage: "flag.checkered")
+                    }
+                }
+                .listRowBackground(Theme.panel)
+            }
+            Section {
+                Toggle("Auf meiner Karte zeigen", isOn: Binding(get: { !offMap }, set: { Passengers.shared.setHiddenForMe(friendId, !$0) }))
+                    .tint(Theme.accent)
+                Toggle("Meinen Standort sehen lassen", isOn: Binding(get: { !hidden }, set: { on in Task { await app.friends.setHidden(friendId, !on) } }))
+                    .tint(Theme.accent)
+            } footer: {
+                Text("„Auf meiner Karte zeigen“ betrifft nur dich. Ohne „Meinen Standort sehen lassen“ sieht \(row.firstName) weder deinen Standort noch deine Route.")
+            }
+            .listRowBackground(Theme.panel)
+            Section {
+                Button("Freund entfernen", role: .destructive) { confirmRemove = true }
+                    .foregroundStyle(Theme.danger)
+            }
+            .listRowBackground(Theme.panel)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.ink)
+        .navigationTitle(row.firstName)
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(String(localized: "\(row.displayName) entfernen?"), isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Entfernen", role: .destructive) { Task { await app.friends.remove(row) } }
+        }
+    }
+
+    /// „live · 150 m“ bzw. „Nach X · an 21:31“
+    private func status(_ onMap: AppModel.FriendOnMap?, route: FriendRoute?, distance: Double?) -> String {
+        var parts: [String] = []
+        if let onMap { parts.append(Format.age(onMap.position.age)) } else { parts.append(String(localized: "teilt nicht")) }
+        if let distance { parts.append(ActivityFormat.distance(distance)) }
+        if let route { parts.append(String(localized: "an \(ActivityFormat.time(route.eta))")) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func send(_ text: String) {
+        Task {
+            let n = await app.messages.send(text, to: [friendId])
+            app.show(n > 0 ? String(localized: "Gesendet") : String(localized: "Nachricht nicht gesendet"), isError: n == 0)
+        }
+    }
+
+    /// Fenster schließen, dann Route planen – die Vorschau kann erst nach dem Schließen erscheinen
+    private func go(_ place: Place) {
+        closeAll()
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            await app.navigation.planRoute(to: place)
+        }
     }
 }

@@ -74,6 +74,9 @@ final class CarPlayTimeline {
             h.view.removeFromSuperview()
             h.view.backgroundColor = .clear
             h.view.isUserInteractionEnabled = false
+            // Der Host liegt genau im unteren Rand, den wir selbst (für den Fahrzeugpfeil) als unsicher markieren – ohne das
+            // schob SwiftUI den Inhalt um diesen Rand nach oben, die Einblendung schwebte mitten im Bild (24.11./02.12.)
+            h.safeAreaRegions = []
             view.addSubview(h.view)
         }
         // Ganz unten an den Rand: CarPlays sicherer Bereich endet unten über der Ankunftskarte (links daneben) – die

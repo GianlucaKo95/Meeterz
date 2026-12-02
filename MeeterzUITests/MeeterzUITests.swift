@@ -103,6 +103,13 @@ class MeeterzTestBase: XCTestCase {
         return need(element, name, timeout: 1)
     }
 
+    /// Fenster am Griff oben nach unten ziehen – das Wischen über die Titelleiste traf mit den neuen Knöpfen oben
+    /// rechts nicht mehr zuverlässig (02.12.)
+    func closeSheet() {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.075))
+        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+    }
+
     /// Ein Tipp auf die Karte blendet die Bedienelemente aus – vor Bedienung sicherstellen, dass sie da sind.
     /// Tippt auf eine freie Stelle der Karte (links, mittig) – nicht in die Mitte, wo Standort, Freunde und Orte liegen.
     func tapMap() {

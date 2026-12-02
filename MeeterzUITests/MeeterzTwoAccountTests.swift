@@ -202,15 +202,10 @@ final class MeeterzTwoAccountTests: MeeterzTestBase {
         let (cd, _) = c.request("GET", "/storage/v1/object/authenticated/sounds/\(b.id)/pass.m4a")
         XCTAssertGreaterThanOrEqual(cd, 400, "C darf das Schnipsel von B nicht laden (Status \(cd))")
 
-        // Zurück zur Karte: Fenster nach unten wegwischen (kein „Fertig“ mehr)
-        app.navigationBars.firstMatch.swipeDown(velocity: .fast)
+        // Der Freund zählt erst als angenommen und sichtbar, wenn die Karte ihn geladen hat – das Profil ist noch offen
         dismissSystemDialogs()
-        // Der Freund zählt erst als angenommen und sichtbar, wenn die Karte ihn geladen hat
-        showChrome()
-        showChrome()
-        need(app.buttons["Profil"], "profil-knopf-sichtbar").tap()
         needPolling(app.buttons["Auf Karte anzeigen"], "freund-sichtbar", timeout: 75)   // nur für Freunde mit Standort
-        app.navigationBars.firstMatch.swipeDown(velocity: .fast)
+        closeSheet()
         pause(1)
         pause(5)
         dismissSystemDialogs()

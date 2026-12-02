@@ -187,6 +187,9 @@ enum SlipLane {
         guard VoiceCatalog.language == "de", let lane = leg.upcomingStep, let turn = leg.followOnStep,
               [.turn, .continue, .reachEnd].contains(lane.maneuverType), ThenInstructions.isTurn(turn),
               lane.distance <= ThenInstructions.maxGap,
+              // Hat die Spur eigene Ansagen, sagt Mapbox das Abbiegen an der Kreuzung selbst (erst bei 65 m) – sonst
+              // kam „Jetzt rechts abbiegen“ doppelt (01.12. 20:52)
+              lane.instructionsSpokenAlongStep?.isEmpty ?? true,
               let side = ThenInstructions.side(lane.maneuverDirection),
               side == ThenInstructions.side(turn.maneuverDirection) else { return nil }
         return side
@@ -397,7 +400,11 @@ enum MotorwayTiming {
         let current = legProgress.currentStep
         guard instruction.distanceAlongStep < 1600,
               (current.intersections ?? []).contains(where: { $0.outletRoadClasses?.contains(.motorway) == true }) else { return false }
-        return current.instructionsSpokenAlongStep?.contains { $0.distanceAlongStep >= 1600 } == true
+        // Nur echte Vorankündigungen (2 km, auf 2 km verschobene 3 km) – nicht „25 Kilometer weiter …“ am Anfang des
+        // Abschnitts: das galt fälschlich als 2-km-Ansage, vor der B 7 kamen 1,5 km und 800 m nicht (01.12. 07:48)
+        return current.instructionsSpokenAlongStep?.contains {
+            $0.distanceAlongStep >= 1600 && $0.distanceAlongStep <= 5000 && $0.distanceAlongStep < current.distance - 100
+        } == true
     }
 
     static func decide(_ instruction: SpokenInstruction, legProgress: RouteLegProgress) -> Decision? {

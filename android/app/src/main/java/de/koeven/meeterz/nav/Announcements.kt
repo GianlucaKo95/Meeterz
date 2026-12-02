@@ -152,6 +152,8 @@ object SlipLane {
         val turn = leg.followOn ?: return null
         if (lane.type !in listOf(ManeuverType.TURN, ManeuverType.CONTINUE, ManeuverType.END_OF_ROAD) || !ThenInstructions.isTurn(turn)
             || lane.distance > ThenInstructions.MAX_GAP) return null
+        // Spur mit eigenen Ansagen: das Abbiegen sagt Mapbox selbst an (sonst doppelt, wie iOS 01.12.)
+        if (lane.voice.isNotEmpty()) return null
         val side = ThenInstructions.side(lane.direction) ?: return null
         return side.takeIf { it == ThenInstructions.side(turn.direction) }
     }
@@ -284,7 +286,10 @@ object MotorwayTiming {
 
     /** Auf der Autobahn gab es für diesen Abschnitt schon eine Ansage um 2 km (von Mapbox oder auf 2 km verschoben) */
     fun announcedAt2km(instruction: Voice, leg: LegState) =
-        instruction.distanceAlongStep < 1600 && leg.current.onMotorway && leg.current.voice.any { it.distanceAlongStep >= 1600 }
+        instruction.distanceAlongStep < 1600 && leg.current.onMotorway && leg.current.voice.any {
+            // nur echte Vorankündigungen, nicht „25 Kilometer weiter …“ am Abschnittsanfang (wie iOS, 01.12.)
+            it.distanceAlongStep in 1600.0..5000.0 && it.distanceAlongStep < leg.current.distance - 100
+        }
 
     fun decide(instruction: Voice, leg: LegState): Decision? {
         val next = leg.upcoming ?: return null

@@ -42,7 +42,7 @@ final class CarPlayTimeline {
             items.append(.init(id: id.uuidString, name: item.friend.firstName, color: FriendPalette.routeColor(for: id), eta: route?.eta, here: here))
         }
         guard !items.isEmpty else { return hide() }
-        items.append(.init(id: "me", name: String(localized: "Du"), color: Color(uiColor: Theme.mintUI), eta: nav.eta, here: false))
+        items.append(.init(id: "me", name: String(localized: "Du"), color: Color(uiColor: Theme.mintUI), eta: nav.liveEta, here: false))
 
         // Sicherer Bereich des CarPlay-Fensters – ohne unseren Zuschlag und ohne Mapbox' eigene Ränder, sonst schwebt die
         // Einblendung zu hoch über dem unteren Rand (16.11.)

@@ -629,27 +629,10 @@ fun ArrivalTimeline(items: List<TimelineItem>) {
     var twoRows by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(if (twoRows) 80.dp else 48.dp)) {
         val w = maxWidth
-        val now = System.currentTimeMillis() / 1000
-        // Linkes Ende = längste Restfahrzeit; darunter feste Stufen 30 bzw. 10 min (wie iOS)
-        val longest = (items.mapNotNull { it.eta }.maxOrNull() ?: now) - now
-        val span = (if (longest > 30 * 60) longest else if (longest >= 10 * 60) 30 * 60L else 10 * 60L).toFloat()
-        val inset = 6.dp
         val flag = 16.dp   // rechts Platz für die Zielflagge am Linienende (wie iOS)
-        val placed = items.map { item ->
-            // Zeitstrahl aufs Ziel zu: rechts = da, links = noch weit (ohne Zeit ganz links; wie iOS)
-            val f = if (item.here) 1f else item.eta?.let { 1f - ((it - now) / span).coerceIn(0f, 1f) } ?: 0f
-            item to (inset + (w - flag - inset * 2) * f)
-        }.sortedBy { it.second.value }
-        val last = floatArrayOf(Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY)
-        val rows = placed.map { (_, x) ->
-            val row = when {
-                x.value - last[0] >= labelWidth.value -> 0
-                x.value - last[1] >= labelWidth.value -> 1
-                else -> if (last[0] < last[1]) 0 else 1
-            }
-            last[row] = x.value
-            row
-        }
+        val laid = TimelineLayout.layout(items, w.value, labelWidth.value, flag.value)
+        val placed = laid.map { it.item to it.x.dp }
+        val rows = laid.map { it.row }
         SideEffect { twoRows = rows.any { it == 1 } }
         androidx.compose.foundation.layout.Box(Modifier.width(w - flag).height(2.dp).offset(y = axis - 1.dp)
             .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(1.dp)))
@@ -659,7 +642,7 @@ fun ArrivalTimeline(items: List<TimelineItem>) {
             androidx.compose.foundation.layout.Box(Modifier.offset(x = x - 6.dp, y = axis - 6.dp).size(12.dp)
                 .background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.CircleShape).padding(2.dp)
                 .background(item.color, androidx.compose.foundation.shape.CircleShape))
-            val labelX = (x - labelWidth / 2).coerceIn(0.dp, w - labelWidth)
+            val labelX = laid[i].labelCenter.dp - labelWidth / 2
             Column(Modifier.offset(x = labelX, y = if (rows[i] == 0) 0.dp else axis + 8.dp).width(labelWidth),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(item.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -717,6 +700,38 @@ fun PlacePickerScreen(title: String, onBack: () -> Unit, onPick: (PlaceSearch.Pl
                     address?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Lage der Punkte und Namen auf der Zeitleiste (wie iOS ArrivalTimeline.layout) – gemeinsam für Handy und Android Auto.
+ * Linkes Ende = längste Restfahrzeit, mindestens 20 min: wer weniger vor sich hat, wandert gleichmäßig aufs Ziel zu (vorher
+ * Stufen 30/10 min, bei 10 min sprang der Punkt zurück). Wer schon da ist, zählt nicht mit. Namen in einer Zeile
+ * nebeneinandergeschoben statt zweiter Zeile; nur wenn es gar nicht passt, weichen Überzählige unter die Linie aus (03.12.).
+ */
+object TimelineLayout {
+    data class Placed(val item: TimelineItem, val x: Float, val labelCenter: Float, val row: Int)
+
+    fun layout(items: List<TimelineItem>, width: Float, labelWidth: Float, flag: Float, inset: Float = 6f,
+               now: Long = System.currentTimeMillis() / 1000): List<Placed> {
+        val longest = (items.filter { !it.here }.mapNotNull { it.eta }.maxOrNull() ?: now) - now
+        val span = maxOf(longest, 20 * 60L).toFloat()
+        val xs = items.map { item ->
+            val f = if (item.here) 1f else item.eta?.let { 1f - ((it - now) / span).coerceIn(0f, 1f) } ?: 0f
+            item to (inset + (width - flag - inset * 2) * f)
+        }.sortedBy { it.second }
+        val half = labelWidth / 2
+        val centers = xs.map { it.second.coerceIn(half, maxOf(half, width - half)) }.toMutableList()
+        for (i in centers.size - 2 downTo 0) centers[i] = minOf(centers[i], centers[i + 1] - labelWidth)
+        if (centers.isNotEmpty()) centers[0] = maxOf(centers[0], half)
+        for (i in 1 until centers.size) centers[i] = maxOf(centers[i], centers[i - 1] + labelWidth)
+        var right = Float.NEGATIVE_INFINITY
+        return xs.mapIndexed { i, (item, x) ->
+            if (centers[i] - half >= right - 0.5f && centers[i] + half <= width + 0.5f) {
+                right = centers[i] + half
+                Placed(item, x, centers[i], 0)
+            } else Placed(item, x, x.coerceIn(half, maxOf(half, width - half)), 1)
         }
     }
 }

@@ -63,6 +63,12 @@ final class NavigationCoordinator: NSObject {
     private(set) var isCalculating = false
     private(set) var destination: Place?
     private(set) var eta: Date?
+    /// Ankunft jetzt, aus dem aktuellen Fortschritt – `eta` wird nur beim Teilen (gedrosselt) neu berechnet und lag so bis
+    /// zu einer Minute hinter der Ankunftszeit in CarPlay (03.12.: Karte 22:08, Zeitleiste 22:09)
+    var liveEta: Date? {
+        guard isNavigating, let p = core.navigation().currentRouteProgress?.routeProgress else { return eta }
+        return Date().addingTimeInterval(p.durationRemaining + ChargingSession.shared.remainingChargeTime(p))
+    }
     /// Restweg und -zeit der laufenden Navigation (für das CarPlay-Panel)
     private(set) var remaining: (distance: CLLocationDistance, duration: TimeInterval)?
     var preview: Preview?

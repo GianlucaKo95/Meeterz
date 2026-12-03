@@ -859,27 +859,42 @@ struct ArrivalTimeline: View {
     /// Gesamthöhe inkl. Abstand oben
     func height(width: CGFloat) -> CGFloat { (twoRows(width: width) ? 76 : 48) + 4 }
 
-    private struct Placed { let item: Item; let x: CGFloat; let row: Int }
+    private struct Placed { let item: Item; let x: CGFloat; let labelX: CGFloat; let row: Int }
 
-    /// Position auf der Linie; Beschriftungen wechseln die Zeile, wenn sie sich sonst überdecken würden
+    /// Position auf der Linie. Linkes Ende = längste Restfahrzeit, mindestens 20 min: wer weniger als 20 min vor sich hat,
+    /// wandert gleichmäßig aufs Ziel zu (03.12. – vorher Stufen 30/10 min, bei 10 min sprang der Punkt zurück nach links).
+    /// Wer schon da ist, zählt nicht mit: die alte Ankunftszeit eines Angekommenen hielt die Linie lang, der eigene Punkt
+    /// klebte links und sprang dann vor.
     private func layout(width: CGFloat) -> [Placed] {
         let now = Date()
-        let latest = items.compactMap(\.eta).max() ?? now
-        // Linkes Ende = längste Restfahrzeit; darunter feste Stufen 30 bzw. 10 min, damit wer bald kommt nicht ganz links
-        // steht, als wäre er weit weg (20.11.)
-        let longest = latest.timeIntervalSince(now)
-        let span = longest > 30 * 60 ? longest : longest >= 10 * 60 ? 30 * 60 : 10 * 60
+        let longest = items.filter { !$0.here }.compactMap(\.eta).max()?.timeIntervalSince(now) ?? 0
+        let span = max(longest, 20 * 60)
         let inset: CGFloat = 6
         let xs = items.map { item -> (Item, CGFloat) in
             // Zeitstrahl aufs Ziel zu: rechts = da, links = noch weit (ohne Zeit ganz links) – 20.11.
             let f = item.here ? 1 : item.eta.map { 1 - min(max($0.timeIntervalSince(now) / span, 0), 1) } ?? 0
             return (item, inset + (width - Self.flag - 2 * inset) * f)
         }.sorted { $0.1 < $1.1 }
-        var last: [CGFloat] = [-.infinity, -.infinity]
-        return xs.map { item, x in
-            let row = x - last[0] >= Self.labelWidth ? 0 : x - last[1] >= Self.labelWidth ? 1 : (last[0] < last[1] ? 0 : 1)
-            last[row] = x
-            return Placed(item: item, x: x, row: row)
+        // Beschriftungen in einer Zeile über der Linie: von rechts nach links nebeneinander schieben, statt eine zweite
+        // Zeile aufzumachen – die machte die Einblendung doppelt so hoch, sobald zwei Punkte nah beieinander lagen (03.12.)
+        let half = Self.labelWidth / 2
+        var centers = xs.map { min(max($0.1, half), width - half) }
+        if centers.count > 1 {
+            for i in stride(from: centers.count - 2, through: 0, by: -1) {
+                centers[i] = min(centers[i], centers[i + 1] - Self.labelWidth)
+            }
+            // Links übergelaufen: von links wieder nach rechts schieben
+            centers[0] = max(centers[0], half)
+            for i in 1..<centers.count { centers[i] = max(centers[i], centers[i - 1] + Self.labelWidth) }
+        }
+        // Passt es auch so nicht (viele Leute dicht beieinander), weichen nur die Überzähligen unter die Linie aus
+        var row0Right = -CGFloat.infinity
+        return xs.enumerated().map { i, pair in
+            if centers[i] - half >= row0Right - 0.5, centers[i] + half <= width + 0.5 {
+                row0Right = centers[i] + half
+                return Placed(item: pair.0, x: pair.1, labelX: centers[i], row: 0)
+            }
+            return Placed(item: pair.0, x: pair.1, labelX: min(max(pair.1, half), width - half), row: 1)
         }
     }
 
@@ -901,8 +916,7 @@ struct ArrivalTimeline: View {
                             .foregroundStyle(p.item.color)  // Zeit bzw. „da“ in der Farbe der Person
                     }
                     .frame(width: Self.labelWidth)
-                    .position(x: min(max(p.x, Self.labelWidth / 2), w - Self.labelWidth / 2),
-                              y: p.row == 0 ? Self.axis - 22 : Self.axis + 22)
+                    .position(x: p.labelX, y: p.row == 0 ? Self.axis - 22 : Self.axis + 22)
                 }
             }
         }
@@ -965,7 +979,7 @@ struct MeetingPointCard: View {
             // Ich selbst: unterwegs mit Ankunftszeit, schon dort als „da“ (z. B. Treffen bei mir zu Hause)
             let meHere = app.location.lastLocation.map { $0.coordinate.distance(to: target.coordinate) < 150 } ?? false
             let me: [Arrival] = app.navigation.isNavigating
-                ? [Arrival(id: "me", name: String(localized: "Du"), color: Theme.accent, eta: app.navigation.eta, here: false)]
+                ? [Arrival(id: "me", name: String(localized: "Du"), color: Theme.accent, eta: app.navigation.liveEta, here: false)]
                 : meHere ? [Arrival(id: "me", name: String(localized: "Du"), color: Theme.accent, eta: nil, here: true)] : []
             if atBottom != (meHere && !app.navigation.isNavigating) {
                 EmptyView()

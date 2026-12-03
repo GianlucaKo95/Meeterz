@@ -45,7 +45,7 @@ fun carArrivals(): Pair<String, List<TimelineItem>>? {
 
 /**
  * Zeitleiste gezeichnet wie ArrivalTimeline auf dem Handy (Android Auto erlaubt keine eigenen Ansichten): rechts das Ziel
- * („da“, Zielflagge), links die späteste Ankunft (darunter Stufen 30/10 min); Namen abwechselnd über und unter der Linie.
+ * („da“, Zielflagge), links die späteste Ankunft (mindestens 20 min); Lage aus TimelineLayout.
  * Maße in dp wie auf dem Handy, `d` = Pixel je dp. Gibt die Höhe in Pixeln zurück; mit `canvas == null` wird nur gemessen.
  */
 fun drawTimeline(canvas: Canvas?, items: List<TimelineItem>, left: Float, top: Float, width: Float, d: Float): Float {
@@ -53,23 +53,9 @@ fun drawTimeline(canvas: Canvas?, items: List<TimelineItem>, left: Float, top: F
     val axis = 38 * d
     val inset = 6 * d
     val flag = 16 * d
-    val now = System.currentTimeMillis() / 1000
-    val longest = (items.mapNotNull { it.eta }.maxOrNull() ?: now) - now
-    val span = (if (longest > 30 * 60) longest else if (longest >= 10 * 60) 30 * 60L else 10 * 60L).toFloat()
-    val placed = items.map { item ->
-        val f = if (item.here) 1f else item.eta?.let { 1f - ((it - now) / span).coerceIn(0f, 1f) } ?: 0f
-        item to (inset + (width - flag - inset * 2) * f)
-    }.sortedBy { it.second }
-    val last = floatArrayOf(Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY)
-    val rows = placed.map { (_, x) ->
-        val row = when {
-            x - last[0] >= labelWidth -> 0
-            x - last[1] >= labelWidth -> 1
-            else -> if (last[0] < last[1]) 0 else 1
-        }
-        last[row] = x
-        row
-    }
+    val laid = de.koeven.meeterz.ui.TimelineLayout.layout(items, width, labelWidth, flag, inset)
+    val placed = laid.map { it.item to it.x }
+    val rows = laid.map { it.row }
     val height = (if (rows.any { it == 1 }) 80 else 48) * d
     val c = canvas ?: return height
     val y0 = top + axis
@@ -90,7 +76,7 @@ fun drawTimeline(canvas: Canvas?, items: List<TimelineItem>, left: Float, top: F
         c.drawCircle(left + x, y0, 6 * d, ring)
         dot.color = item.color.toArgb()
         c.drawCircle(left + x, y0, 4 * d, dot)
-        val lx = left + x.coerceIn(labelWidth / 2, width - labelWidth / 2)
+        val lx = left + laid[i].labelCenter
         val rowTop = top + if (rows[i] == 0) 0f else axis + 8 * d
         c.drawText(item.name, lx, rowTop + 13 * d, name)
         time.color = item.color.toArgb()   // Zeit bzw. „da“ in der Farbe der Person (wie Handy/iOS)

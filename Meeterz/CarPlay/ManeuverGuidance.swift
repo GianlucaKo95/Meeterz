@@ -59,7 +59,7 @@ final class ManeuverGuidance {
     }
 
     /// Wie überall in der App: ab 10 km ganze km, ab 1 km eine Nachkommastelle, darunter in Schritten
-    static func rounded(_ m: Measurement<UnitLength>) -> Measurement<UnitLength> {
+    nonisolated static func rounded(_ m: Measurement<UnitLength>) -> Measurement<UnitLength> {
         let meters = m.converted(to: .meters).value
         if meters >= 10_000 { return Measurement(value: (meters / 1_000).rounded(), unit: .kilometers) }
         if meters >= 1_000 { return Measurement(value: (meters / 100).rounded() / 10, unit: .kilometers) }

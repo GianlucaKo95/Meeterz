@@ -766,6 +766,18 @@ final class NavigationCoordinator: NSObject {
             .store(in: &subscriptions)
     }
 
+    /// Kurz vor dem Ziel abgebogen (03.12.: an der Arbeit in die Einfahrt zum Parkplatz, 200 m vor dem Routenende) –
+    /// Mapbox berechnete zweimal neu und wollte zurückführen. Wer auf der letzten Etappe unter 300 m vor dem Ende von
+    /// der Route abweicht und höchstens 300 m vom Ziel entfernt ist, ist angekommen.
+    private func arrivedIfNearDestination() {
+        guard isNavigating, let dest = destination?.coordinate, let here = AppModel.shared.location.lastLocation,
+              let progress = core.navigation().currentRouteProgress?.routeProgress,
+              progress.legIndex == progress.route.legs.count - 1, progress.distanceRemaining < 300 else { return }
+        let d = here.distance(from: CLLocation(latitude: dest.latitude, longitude: dest.longitude))
+        guard d < 300 else { return }
+        arrived("kurz vor dem Ziel abgebogen, \(Int(d)) m entfernt", speak: true)
+    }
+
     private func arrived(_ why: String, speak: Bool) {
         guard isNavigating else { return }
         Diag.log("Ziel erreicht (\(why)) – Navigation beendet")
@@ -793,8 +805,13 @@ final class NavigationCoordinator: NSObject {
         // Warum wurde neu berechnet? Mapbox wechselt auch ohne Abweichung auf eine schnellere Route – das klang wie
         // eine Neuberechnung, obwohl man auf der Route war (01.12.)
         core.navigation().rerouting
-            .sink { status in
-                if status.event is ReroutingStatus.Events.FetchingRoute { Diag.log("Neuberechnung: von der Route abgekommen") }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] status in
+                guard status.event is ReroutingStatus.Events.FetchingRoute else { return }
+                MainActor.assumeIsolated {
+                    Diag.log("Neuberechnung: von der Route abgekommen")
+                    self?.arrivedIfNearDestination()
+                }
             }
             .store(in: &subscriptions)
         watchArrival()

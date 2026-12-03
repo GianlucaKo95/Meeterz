@@ -314,6 +314,12 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didVisit visit: CLVisit) {
         let coordinate = visit.coordinate, accuracy = visit.horizontalAccuracy, arrival = visit.arrivalDate
         Task { @MainActor in
+            // Im Stau während einer Fahrt meldet iOS auch einen „Besuch“ (03.12.: „Aufenthalt gemerkt: Danziger Straße“
+            // mitten auf der A 59) – solange navigiert wird oder CarPlay verbunden ist, ist man nicht angekommen
+            if AppModel.shared.navigation.isNavigating || CarPlayController.shared.isConnected {
+                Diag.log("Aufenthalt ignoriert (unterwegs)")
+                return
+            }
             FrequentPlaces.shared.record(coordinate: coordinate, accuracy: accuracy, arrival: arrival)
         }
     }

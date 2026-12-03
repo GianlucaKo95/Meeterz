@@ -110,6 +110,11 @@ object FrequentPlaces {
     /** Jeder neue Standort */
     fun onLocation(loc: Location) {
         if (!RouteSuggestions.frequentEnabled || (loc.hasAccuracy() && loc.accuracy > 250)) return
+        // Im Stau während einer Fahrt ist man nicht angekommen (wie iOS, 03.12.) – Zählung neu beginnen
+        if (de.koeven.meeterz.nav.NavigationController.guidance.value != null || de.koeven.meeterz.nav.NavigationController.carConnected) {
+            staySince = 0L
+            return
+        }
         if (staySince == 0L || ChargePlanner.distance(stayLat, stayLng, loc.latitude, loc.longitude) > RADIUS) {
             stayLat = loc.latitude; stayLng = loc.longitude; staySince = loc.time; stayRecorded = false
             return

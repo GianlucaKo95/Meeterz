@@ -98,6 +98,7 @@ object NavigationController : MapboxNavigationObserver {
         mapboxNavigation.registerRouteProgressObserver(progressObserver)
         mapboxNavigation.registerVoiceInstructionsObserver(voiceObserver)
         mapboxNavigation.registerLocationObserver(locationObserver)
+        mapboxNavigation.registerOffRouteObserver(offRouteObserver)
         mapboxNavigation.registerRoutesObserver(routesObserver)
     }
 
@@ -105,6 +106,7 @@ object NavigationController : MapboxNavigationObserver {
         mapboxNavigation.unregisterRouteProgressObserver(progressObserver)
         mapboxNavigation.unregisterVoiceInstructionsObserver(voiceObserver)
         mapboxNavigation.unregisterLocationObserver(locationObserver)
+        mapboxNavigation.unregisterOffRouteObserver(offRouteObserver)
         mapboxNavigation.unregisterRoutesObserver(routesObserver)
         navigation = null
     }
@@ -288,6 +290,27 @@ object NavigationController : MapboxNavigationObserver {
                 speaker?.say(de.koeven.meeterz.tr("Du bist angekommen"))
             }
         }
+    }
+
+    /**
+     * Kurz vor dem Ziel abgebogen (wie iOS, 03.12.: in die Einfahrt zum Parkplatz an der Arbeit, 200 m vor dem
+     * Routenende) – Mapbox wollte neu berechnen und zurückführen. Auf der letzten Etappe unter 300 m vor dem Ende
+     * abgewichen und höchstens 300 m vom Ziel entfernt = angekommen.
+     */
+    private val offRouteObserver = com.mapbox.navigation.core.trip.session.OffRouteObserver { offRoute ->
+        if (!offRoute) return@OffRouteObserver
+        Diag.log("Neuberechnung: von der Route abgekommen")
+        val g = _guidance.value ?: return@OffRouteObserver
+        val progress = _progress.value ?: return@OffRouteObserver
+        val legs = progress.navigationRoute.directionsRoute.legs()?.size ?: 1
+        if ((progress.currentLegProgress?.legIndex ?: 0) != legs - 1 || progress.distanceRemaining >= 300) return@OffRouteObserver
+        val here = rawLocation ?: return@OffRouteObserver
+        val d = FloatArray(1).also { android.location.Location.distanceBetween(here.latitude, here.longitude,
+            g.destination.lat, g.destination.lng, it) }[0]
+        if (d >= 300) return@OffRouteObserver
+        Diag.log("Ziel erreicht (kurz vor dem Ziel abgebogen, ${d.toInt()} m entfernt) – Navigation beendet")
+        stop()   // hält die Sprachausgabe an – darum erst danach ansagen
+        speaker?.say(de.koeven.meeterz.tr("Du bist angekommen"))
     }
 
     fun stop() {

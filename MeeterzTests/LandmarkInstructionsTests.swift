@@ -18,7 +18,7 @@ final class LandmarkInstructionsTests: XCTestCase {
         XCTAssertEqual(SpokenDistance.actual(in: "In 400 Metern rechts abbiegen.", distance: 412), "In 400 Metern rechts abbiegen.")
         XCTAssertEqual(SpokenDistance.actual(in: "In 2 Kilometern rechts halten.", distance: 1_010), "In einem Kilometer rechts halten.")
         XCTAssertEqual(SpokenDistance.actual(in: "7 Kilometer weiter auf der A 42 fahren.", distance: 6_600),
-                       "7 Kilometer weiter auf der A 42 fahren.")
+                       "6,6 Kilometer weiter auf der A 42 fahren.")
         XCTAssertEqual(SpokenDistance.actual(in: "25 Kilometer weiter auf der A 59 fahren.", distance: 24_300),
                        "24 Kilometer weiter auf der A 59 fahren.")
         XCTAssertEqual(SpokenDistance.actual(in: "Jetzt rechts abbiegen.", distance: 60), "Jetzt rechts abbiegen.")

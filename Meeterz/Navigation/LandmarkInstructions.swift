@@ -457,3 +457,32 @@ enum StepAnnouncements {
         return out
     }
 }
+
+/// Die Zahl in der Ansage zur echten Entfernung bis zum Manöver, gerundet wie die Anzeige (ManeuverGuidance.rounded).
+/// Mapbox rundet im Text („In 2 Kilometern“ bei 1,7 km auf dem Bildschirm), und eine auf 2 km verschobene oder kurz
+/// verzögerte Ansage nannte die Entfernung vom Auslösen, nicht vom Sprechen (03.12.).
+enum SpokenDistance {
+    static func actual(in text: String, distance: CLLocationDistance) -> String {
+        guard distance > 0 else { return text }
+        if let range = text.range(of: #"^In ([0-9]+(?:[.,][0-9]+)?|einem|einen) (Kilometern|Kilometer|Metern|Meter)(?=[ ,.])"#,
+                                  options: .regularExpression) {
+            return text.replacingCharacters(in: range, with: "In " + phrase(distance, dative: true))
+        }
+        if let range = text.range(of: #"^([0-9]+(?:[.,][0-9]+)?|einen|Einen) (Kilometer|Meter)(?= weiter)"#, options: .regularExpression) {
+            return text.replacingCharacters(in: range, with: phrase(distance, dative: false))
+        }
+        return text
+    }
+
+    /// „1,7 Kilometern“ / „einem Kilometer“ / „650 Metern“ (dativ: nach „In“), sonst „1,7 Kilometer“ / „einen Kilometer“
+    static func phrase(_ meters: CLLocationDistance, dative: Bool) -> String {
+        let r = ManeuverGuidance.rounded(Measurement(value: meters, unit: .meters))
+        if r.unit == .kilometers {
+            let v = r.value
+            if abs(v - 1) < 0.05 { return dative ? "einem Kilometer" : "einen Kilometer" }
+            let number = v == v.rounded() ? "\(Int(v))" : String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",")
+            return number + (dative ? " Kilometern" : " Kilometer")
+        }
+        return "\(Int(r.value))" + (dative ? " Metern" : " Meter")
+    }
+}

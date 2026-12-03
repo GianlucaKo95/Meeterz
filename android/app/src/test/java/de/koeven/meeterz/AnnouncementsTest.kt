@@ -10,6 +10,7 @@ import de.koeven.meeterz.nav.ManeuverType
 import de.koeven.meeterz.nav.MotorwayDirection
 import de.koeven.meeterz.nav.MotorwayPhrases
 import de.koeven.meeterz.nav.RoadNames
+import de.koeven.meeterz.nav.SpokenDistance
 import de.koeven.meeterz.nav.Step
 import de.koeven.meeterz.nav.StepAnnouncements
 import de.koeven.meeterz.nav.ThenInstructions
@@ -173,5 +174,13 @@ class RouteSamplerCornerTest {
         assertTrue(pts.toString(), pts.any { it[1] == 51.4018 && it[0] == 6.7000 })
         assertTrue(pts.none { it[1] == 51.4009 })
         assertEquals(1040.0, pts.last()[2], 0.5)
+    }
+
+    @Test fun spokenDistanceFollowsScreen() {
+        assertEquals("In 1,7 Kilometern An der Ausfahrt 6 abfahren.", SpokenDistance.actual("In 2 Kilometern An der Ausfahrt 6 abfahren.", 1_720.0))
+        assertEquals("In 400 Metern rechts abbiegen.", SpokenDistance.actual("In 400 Metern rechts abbiegen.", 412.0))
+        assertEquals("In einem Kilometer rechts halten.", SpokenDistance.actual("In 2 Kilometern rechts halten.", 1_010.0))
+        assertEquals("24 Kilometer weiter auf der A 59 fahren.", SpokenDistance.actual("25 Kilometer weiter auf der A 59 fahren.", 24_300.0))
+        assertEquals("Jetzt rechts abbiegen.", SpokenDistance.actual("Jetzt rechts abbiegen.", 60.0))
     }
 }

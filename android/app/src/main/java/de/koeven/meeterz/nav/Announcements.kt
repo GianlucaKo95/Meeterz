@@ -512,10 +512,41 @@ class Announcer {
         if (!position.first) leg.upcoming?.let { text = StepAnnouncements.withoutStreet(text, it.names.firstOrNull(), it.codes.firstOrNull()) }
         text = FinalTurn.apply(text, instruction, leg)
         text = TurnPhrases.polish(text)
+        // Entfernung wie auf dem Bildschirm (Mapbox rundet „1,7 km“ zu „2 Kilometern“ – wie iOS, 03.12.)
+        text = SpokenDistance.actual(text, leg.distanceRemaining)
         // Losfahren mit gleich folgender Abbiegung: Mapbox sagt für kurze Stücke nur diese eine Ansage – an der
         // Abbiegung selbst noch „Jetzt rechts abbiegen“ (wie iOS, 24.11.)
         if (position.first && position.last && leg.current.type == ManeuverType.DEPART && FinalTurn.tooEarly(leg))
             LandmarkInstructions.directionText(leg.upcoming?.direction)?.let { return Result.SlipLane(text, "Jetzt $it abbiegen.", leg.stepIndex) }
         return Result.Speak(text)
+    }
+}
+
+/**
+ * Die Zahl in der Ansage zur echten Entfernung bis zum Manöver, gerundet wie die Anzeige (wie iOS SpokenDistance):
+ * Mapbox rundet im Text („In 2 Kilometern“ bei 1,7 km auf dem Bildschirm), und eine verschobene oder kurz verzögerte
+ * Ansage nannte die Entfernung vom Auslösen, nicht vom Sprechen (03.12.).
+ */
+object SpokenDistance {
+    private val inPattern = Regex("""^In ([0-9]+(?:[.,][0-9]+)?|einem|einen) (Kilometern|Kilometer|Metern|Meter)(?=[ ,.])""")
+    private val alongPattern = Regex("""^([0-9]+(?:[.,][0-9]+)?|einen|Einen) (Kilometer|Meter)(?= weiter)""")
+
+    fun actual(text: String, distance: Double): String {
+        if (distance <= 0) return text
+        inPattern.find(text)?.let { return text.replaceRange(it.range, "In " + phrase(distance, dative = true)) }
+        alongPattern.find(text)?.let { return text.replaceRange(it.range, phrase(distance, dative = false)) }
+        return text
+    }
+
+    /** Rundung wie ManeuverGuidance.rounded auf iOS: ab 10 km ganze km, ab 1 km eine Nachkommastelle, sonst 50/25/10 m */
+    fun phrase(meters: Double, dative: Boolean): String {
+        if (meters >= 1_000) {
+            val km = if (meters >= 10_000) Math.round(meters / 1_000).toDouble() else Math.round(meters / 100) / 10.0
+            if (kotlin.math.abs(km - 1) < 0.05) return if (dative) "einem Kilometer" else "einen Kilometer"
+            val number = if (km == Math.floor(km)) km.toInt().toString() else String.format(java.util.Locale.GERMANY, "%.1f", km)
+            return number + if (dative) " Kilometern" else " Kilometer"
+        }
+        val step = if (meters > 300) 50 else if (meters > 100) 25 else 10
+        return (Math.round(meters / step) * step).toString() + if (dative) " Metern" else " Meter"
     }
 }

@@ -335,6 +335,8 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
         // Letzte Ansage an der Abbiegung: nur „Jetzt rechts abbiegen“ (auch an Ampeln)
         text = FinalTurn.apply(to: text, instruction: instruction, legProgress: legProgress)
         text = TurnPhrases.polish(text)
+        // Entfernung wie auf dem Bildschirm (Mapbox rundet „1,7 km“ zu „2 Kilometern“, 03.12.)
+        text = SpokenDistance.actual(in: text, distance: legProgress.currentStepProgress.distanceRemaining)
         if text != instruction.text { Diag.log("Ansage angepasst: „\(instruction.text)“ → „\(text)“") }
         // Losfahren mit gleich folgender Abbiegung („… Dann, in 100 Metern, rechts auf Lütticher Straße abbiegen“): Mapbox
         // sagt für so kurze Stücke nur diese eine Ansage, an der Abbiegung kam nichts mehr (24.11.)

@@ -400,10 +400,13 @@ enum MotorwayTiming {
         let current = legProgress.currentStep
         guard instruction.distanceAlongStep < 1600,
               (current.intersections ?? []).contains(where: { $0.outletRoadClasses?.contains(.motorway) == true }) else { return false }
-        // Nur echte Vorankündigungen (2 km, auf 2 km verschobene 3 km) – nicht „25 Kilometer weiter …“ am Anfang des
-        // Abschnitts: das galt fälschlich als 2-km-Ansage, vor der B 7 kamen 1,5 km und 800 m nicht (01.12. 07:48)
+        // Nur echte Vorankündigungen (2 km, auf 2 km verschobene 3 km, auf kurzen Abschnitten auch 1,5 km) – nicht
+        // „25 Kilometer weiter …“ am Anfang des Abschnitts: das galt fälschlich als 2-km-Ansage, vor der B 7 kamen 1,5 km
+        // und 800 m nicht (01.12. 07:48). Ab 1 km statt 1,6 km: Nach dem Autobahnkreuz war die erste Ansage „In 1,5 km“,
+        // dann kam trotzdem „In 800 Metern“ (08.12. 18:55)
         return current.instructionsSpokenAlongStep?.contains {
-            $0.distanceAlongStep >= 1600 && $0.distanceAlongStep <= 5000 && $0.distanceAlongStep < current.distance - 100
+            $0.distanceAlongStep >= 1000 && $0.distanceAlongStep <= 5000 && $0.distanceAlongStep < current.distance - 100
+                && $0.distanceAlongStep > instruction.distanceAlongStep + 300
         } == true
     }
 

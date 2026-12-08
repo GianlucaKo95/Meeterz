@@ -164,6 +164,8 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
     /// Kombiinstrument: eigener Zoom (+/− am Lenkrad); Dashboard: derselbe Zoom wie die große Karte
     private var ownZoom: Double?
     private var mapboxRendered = false
+    /// Tempolimit oben rechts wie in der großen CarPlay-Karte
+    private(set) var speedLimitView: SpeedLimitView?
     private var mapboxTokens = Set<AnyCancelable>()
 
     /// Nächster Zoom im Dashboard (wie die Navigation höchstens)
@@ -184,6 +186,32 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
         ownZoom = name == "Kombiinstrument" ? zoom : nil
         connectedAt = Date()
         if Self.usesMapbox { connectMapbox(window: window) } else { connectMapKit(window: window, zoom: zoom) }
+        installSpeedLimit(in: window.rootViewController?.view)
+    }
+
+    /// Tempolimit-Schild oben rechts (fehlte im Dashboard, 08.12.); Wert aus Mapbox' Kartenabgleich, Färbung beim
+    /// Zuschnellfahren wie in der großen Karte (CarPlayController.updateSpeedSigns)
+    private func installSpeedLimit(in host: UIView?) {
+        guard let host else { return }
+        let sign = SpeedLimitView(frame: .zero)
+        sign.signStandard = .viennaConvention
+        let size: CGFloat = name == "Kombiinstrument" ? 40 : 50
+        let safe = host.bounds.inset(by: host.safeAreaInsets)
+        sign.frame = CGRect(x: safe.maxX - size - 10, y: safe.minY + 10, width: size, height: size)
+        sign.autoresizingMask = [.flexibleLeftMargin, .flexibleBottomMargin]
+        host.addSubview(sign)
+        speedLimitView = sign
+        navigationProvider.mapboxNavigation.navigation().locationMatching
+            .receive(on: DispatchQueue.main)
+            .sink { [weak sign] state in
+                MainActor.assumeIsolated {
+                    guard let sign else { return }
+                    sign.signStandard = state.speedLimit.signStandard
+                    sign.speedLimit = state.speedLimit.value
+                    sign.currentSpeed = state.currentSpeed.value
+                }
+            }
+            .store(in: &subscriptions)
     }
 
     private func connectMapKit(window: UIWindow, zoom: Double) {
@@ -429,6 +457,8 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
     }
 
     func disconnect() {
+        speedLimitView?.removeFromSuperview()
+        speedLimitView = nil
         mapboxOverlay?.stop()
         mapboxOverlay = nil
         mapboxTokens.removeAll()
@@ -565,7 +595,9 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
         guard let nav = mapbox, let host = container?.view else { return }
         nav.removeFromSuperview()
         nav.frame = host.bounds
-        host.addSubview(nav)
+        // Ganz nach unten: Vorher lag die neu eingehängte Karte über dem Infofenster des Vorschlags – es war da, aber
+        // verdeckt (08.12.: Vorschlag „Arbeit“, Szene wurde 4 Min. später aktiv, Fenster weg)
+        host.insertSubview(nav, at: 0)
         CameraCatchUp.jump(nav)   // nicht dem Standort hinterherfahren (zurück aus Musik, 24.11.)
     }
 

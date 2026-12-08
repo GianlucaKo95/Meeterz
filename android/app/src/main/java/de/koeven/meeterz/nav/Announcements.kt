@@ -287,8 +287,10 @@ object MotorwayTiming {
     /** Auf der Autobahn gab es für diesen Abschnitt schon eine Ansage um 2 km (von Mapbox oder auf 2 km verschoben) */
     fun announcedAt2km(instruction: Voice, leg: LegState) =
         instruction.distanceAlongStep < 1600 && leg.current.onMotorway && leg.current.voice.any {
-            // nur echte Vorankündigungen, nicht „25 Kilometer weiter …“ am Abschnittsanfang (wie iOS, 01.12.)
-            it.distanceAlongStep in 1600.0..5000.0 && it.distanceAlongStep < leg.current.distance - 100
+            // nur echte Vorankündigungen (ab 1 km, auch „In 1,5 km“ nach einem Kreuz), nicht „25 Kilometer weiter …“
+            // am Abschnittsanfang (wie iOS, 01.12. / 08.12.)
+            it.distanceAlongStep in 1000.0..5000.0 && it.distanceAlongStep < leg.current.distance - 100 &&
+                it.distanceAlongStep > instruction.distanceAlongStep + 300
         }
 
     fun decide(instruction: Voice, leg: LegState): Decision? {

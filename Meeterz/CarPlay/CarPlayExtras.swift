@@ -199,7 +199,8 @@ extension CarPlayController {
     private func updateSpeedSigns() {
         let speed = max(AppModel.shared.location.lastLocation?.speed ?? -1, -1) * 3.6   // km/h, < 0 = unbekannt
         let views = [manager.carPlayNavigationViewController?.speedLimitView,
-                     manager.carPlayMapViewController?.speedLimitView].compactMap { $0 }
+                     manager.carPlayMapViewController?.speedLimitView,
+                     CarPlayDashboard.shared.speedLimitView, CarPlayDashboard.cluster.speedLimitView].compactMap { $0 }
         for view in views {
             var speeding = false
             if speed >= 0, let limit = view.speedLimit?.converted(to: .kilometersPerHour).value, limit > 0 {

@@ -113,7 +113,7 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
 
     private struct Item {
         let id = UUID()
-        let text: String
+        var text: String
         let instruction: SpokenInstruction?
     }
     private var queue: [Item] = []
@@ -209,6 +209,20 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
         super.init()
         engine.attach(player)
         renderer.delegate = self
+        // Stimme während der Fahrt warm halten: Nach ~30 s ohne Ansage brauchte das Umrechnen oft über 1,5 s
+        // („Ansage-Berechnung hängt“, 10 von 64 Ansagen im Log 06.–08.12., immer nach einer Pause) – dann kam die Ansage
+        // spät, auf der Autobahn 100–300 m nach der angezeigten Entfernung. Ein kurzer verworfener Satz alle 20 s hält
+        // sie geladen.
+        keepWarm = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.mode != .off, AppModel.shared.navigation.isNavigating,
+                      self.playing == nil, Date().timeIntervalSince(self.warmedAt) > 18 else { return }
+                self.warmedAt = Date()
+                let utterance = AVSpeechUtterance(string: "Los")
+                utterance.voice = VoiceCatalog.selected ?? AVSpeechSynthesisVoice(language: VoiceCatalog.language)
+                self.warmer.write(utterance) { _ in }
+            }
+        }
         callObserver.setDelegate(self, queue: .main)
         // Audioweg geändert (z. B. CarPlay getrennt): Engine hält an – beim nächsten Mal neu verbinden
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
@@ -234,6 +248,7 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
         warmer.write(utterance) { _ in }   // eigener Synthesizer, der Ton wird verworfen
     }
     private let warmer = AVSpeechSynthesizer()
+    private var keepWarm: Timer?
     private var warmedAt = Date.distantPast
 
     func speak(_ instruction: SpokenInstruction, during legProgress: RouteLegProgress, locale: Locale?) {
@@ -388,7 +403,7 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
     private var rendering: (item: Item, buffers: [AVAudioPCMBuffer], started: Date)?
 
     private func render(_ item: Item) {
-        let utterance = AVSpeechUtterance(string: item.text)
+        var utterance = AVSpeechUtterance(string: item.text)
         utterance.voice = VoiceCatalog.selected ?? AVSpeechSynthesisVoice(language: VoiceCatalog.language)
         rendering = (item, [], Date())
         let id = item.id
@@ -404,8 +419,20 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
                 guard let self, let now = self.rendering, now.item.id == id, now.buffers.isEmpty else { return }
                 self.rendering = nil
                 self.renderer.stopSpeaking(at: .immediate)
-                Diag.log("Ansage-Berechnung hängt – direkt gesprochen: \(item.text)")
-                self.speakDirectly(item, utterance: utterance)
+                // Entfernung neu, wie sie jetzt ist (die Wartezeit sind auf der Autobahn ~50 m)
+                var late = item
+                if item.instruction != nil,
+                   let step = navigationProvider.mapboxNavigation.navigation().currentRouteProgress?.routeProgress.currentLegProgress.currentStepProgress {
+                    let text = SpokenDistance.actual(in: item.text, distance: step.distanceRemaining)
+                    if text != item.text {
+                        late.text = text   // gleiche id: playing/Abschluss passen weiter
+                        utterance = AVSpeechUtterance(string: text)
+                        utterance.voice = VoiceCatalog.selected ?? AVSpeechSynthesisVoice(language: VoiceCatalog.language)
+                    }
+                }
+                if self.playing?.id == late.id { self.playing = late }
+                Diag.log("Ansage-Berechnung hängt – direkt gesprochen: \(late.text)")
+                self.speakDirectly(late, utterance: utterance)
             }
         }
     }

@@ -153,7 +153,8 @@ class MeetupsStore {
     suspend fun respond(m: Meetup, accept: Boolean) {
         runCatching {
             Backend.client.postgrest.rpc("respond_meetup", buildJsonObject { put("meetup_id", m.id); put("accept", accept) })
-            PushService.notify(if (accept) "meetup_accepted" else "meetup_declined", m.otherId, meetupId = m.id)
+            // Nur beim ersten Entscheiden benachrichtigen (doppeltes Tippen / Telefon und Auto → sonst zweiter Push)
+            if (m.isPending && _meetups.value.firstOrNull { it.id == m.id }?.isPending != false) PushService.notify(if (accept) "meetup_accepted" else "meetup_declined", m.otherId, meetupId = m.id)
             refresh()
         }.onFailure { Diag.log("Antwort nicht gesendet: ${it.message}") }
     }
@@ -177,7 +178,10 @@ class MeetupsStore {
 
     // Sender: losgefahren / verspätet (wie NavigationCoordinator.announceDeparture / checkDelay auf iOS)
 
-    private val departedSent = mutableSetOf<String>()
+    /** Je Treffen einmal „losgefahren“ – auch über einen Neustart der App hinweg (wie iOS) */
+    private var departedSent: Set<String>
+        get() = AppState.appContextOrNull()?.getSharedPreferences("app", 0)?.getStringSet("departedSent", null) ?: emptySet()
+        set(v) { AppState.appContextOrNull()?.getSharedPreferences("app", 0)?.edit()?.putStringSet("departedSent", v.toList().takeLast(50).toSet())?.apply() }
     private val announcedArrival = mutableMapOf<String, Long>()
 
     /** Navigation zu einem Treffpunkt beginnt: allen Treffpartnern per Push Bescheid geben */

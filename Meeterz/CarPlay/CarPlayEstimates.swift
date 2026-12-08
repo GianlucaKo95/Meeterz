@@ -37,8 +37,7 @@ enum CarPlayEstimates {
         let distance = ManeuverGuidance.rounded(e.distanceRemaining.converted(to: .meters))
         if #available(iOS 27, *) {
             var details: [CPRouteDetail] = e.routeDetails ?? []
-            if battery, details.isEmpty, ChargeMonitor.shared.arrivalIsDestination,
-               let percent = ChargeMonitor.shared.arrivalPercent {
+            if battery, details.isEmpty, let percent = ChargeMonitor.shared.destinationPercent {
                 details = [CPRouteDetail(batteryLevel: max(0, min(100, percent.rounded())))]
             }
             return CPTravelEstimates(distanceRemaining: distance, distanceRemainingToDisplay: distance,

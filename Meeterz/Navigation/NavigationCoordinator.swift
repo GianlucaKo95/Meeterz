@@ -920,16 +920,20 @@ final class NavigationCoordinator: NSObject {
     /// Karte der iPhone-Navigation (für die Neigung vor Abbiegungen)
     @ObservationIgnored private weak var phoneMap: NavigationMapView?
 
-    /// Treffen, deren Partner schon „ist losgefahren“ bekommen haben (je Treffen einmal)
-    @ObservationIgnored private var departedSent: Set<UUID> = []
+    /// Treffen, deren Partner schon „ist losgefahren“ bekommen haben (je Treffen einmal – auch über einen Neustart
+    /// der App hinweg; sonst kam der Push beim Partner nach Neustart oder erneutem Losfahren ein zweites Mal, 08.12.)
+    private var departedSent: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "push.departedSent") ?? []) }
+        set { UserDefaults.standard.set(Array(newValue.suffix(50)), forKey: "push.departedSent") }
+    }
 
     /// Losfahren zu einem vereinbarten Treffpunkt: allen, die ich dort treffe, Bescheid geben (Push – auch wenn
     /// ihre App gerade zu ist). In der App des Partners spielt zusätzlich der Schnipsel „ist losgefahren“.
     func announceDeparture() {
         guard let destination else { return }
         for meetup in AppModel.shared.meetups.accepted
-        where meetup.coordinate.distance(to: destination.coordinate) < 300 && !departedSent.contains(meetup.id) {
-            departedSent.insert(meetup.id)
+        where meetup.coordinate.distance(to: destination.coordinate) < 300 && !departedSent.contains(meetup.id.uuidString) {
+            departedSent.insert(meetup.id.uuidString)
             for partner in AppModel.shared.meetups.partners(of: meetup) {
                 AppModel.shared.push.notify(.meetupDeparted, to: partner, meetupId: meetup.id)
             }

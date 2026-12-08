@@ -34,14 +34,14 @@ final class FriendOverlay {
         lines.annotations = []
     }
 
-    /// Freundes-Routen unter die eigene Route legen: Mapbox fügt seine Routenlinie erst beim Start hinzu, darum bei
-    /// jeder Aktualisierung prüfen und die Freundes-Ebene bei Bedarf unter die unterste Navigations-Ebene schieben
-    private func keepBelowOwnRoute() {
+    /// Freundes-Routen über die eigene Route legen (gemeinsame Stücke sind grün und sollen meine Linie überdecken):
+    /// Mapbox fügt seine Routenlinie erst beim Start hinzu, darum bei jeder Aktualisierung prüfen
+    private func keepAboveOwnRoute() {
         guard let map = mapView?.mapboxMap else { return }
         let ids = map.allLayerIdentifiers.map(\.id)
-        guard let own = ids.firstIndex(where: { $0.hasPrefix("com.mapbox.navigation") && $0.contains("route") }),
-              let mine = ids.firstIndex(of: lines.layerId), mine > own else { return }
-        try? map.moveLayer(withId: lines.layerId, to: .below(ids[own]))
+        guard let own = ids.lastIndex(where: { $0.hasPrefix("com.mapbox.navigation.route_line") }),
+              let mine = ids.firstIndex(of: lines.layerId), mine < own else { return }
+        try? map.moveLayer(withId: lines.layerId, to: .above(ids[own]))
     }
 
     func refresh() {
@@ -52,20 +52,18 @@ final class FriendOverlay {
         }
         let model = AppModel.shared
 
-        var lineItems: [PolylineAnnotation] = model.routes.friendRoutes.values.map { route in
-            var casing = PolylineAnnotation(id: "routecase-\(route.friendId)", lineCoordinates: route.coordinates)
+        // Hinter dem Freund abgeschnitten; wo er auf meiner Route fährt, grün und breiter (deckt meine Linie ab)
+        let pieces = FriendRouteRuns.pieces(model.routes.friendRoutes.values)
+        lines.annotations = pieces.flatMap { piece in
+            var casing = PolylineAnnotation(id: "routecase-\(piece.id)", lineCoordinates: piece.coordinates)
             casing.lineColor = StyleColor(FriendPalette.routeCasing)
-            casing.lineWidth = 10
-            return casing
+            casing.lineWidth = piece.shared ? 15 : 10
+            var line = PolylineAnnotation(id: "route-\(piece.id)", lineCoordinates: piece.coordinates)
+            line.lineColor = StyleColor(piece.uiColor)
+            line.lineWidth = piece.shared ? 11 : 6
+            return [casing, line]
         }
-        lineItems += model.routes.friendRoutes.values.map { route in
-            var line = PolylineAnnotation(id: "route-\(route.friendId)", lineCoordinates: route.coordinates)
-            line.lineColor = StyleColor(FriendPalette.routeUIColor(for: route.friendId))
-            line.lineWidth = 6
-            return line
-        }
-        lines.annotations = lineItems
-        keepBelowOwnRoute()
+        keepAboveOwnRoute()
 
         var points: [PointAnnotation] = model.friendsOnMap.map { item in
             var p = PointAnnotation(id: "friend-\(item.friend.friendId)", coordinate: item.position.coordinate)

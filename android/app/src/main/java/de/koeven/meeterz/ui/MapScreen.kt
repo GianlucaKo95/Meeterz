@@ -1,5 +1,7 @@
 package de.koeven.meeterz.ui
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Add
@@ -137,8 +139,6 @@ import com.mapbox.maps.plugin.annotation.annotations
 import com.mapbox.maps.plugin.annotation.generated.PointAnnotationManager
 import com.mapbox.maps.plugin.annotation.generated.PointAnnotationOptions
 import com.mapbox.maps.plugin.annotation.generated.createPointAnnotationManager
-import com.mapbox.maps.plugin.annotation.generated.createPolylineAnnotationManager
-import com.mapbox.maps.plugin.annotation.generated.PolylineAnnotationOptions
 import com.mapbox.maps.plugin.locationcomponent.createDefault2DPuck
 import com.mapbox.maps.plugin.locationcomponent.location
 import com.mapbox.maps.plugin.viewport.viewport
@@ -233,15 +233,14 @@ fun MapScreen() {
     }
 
     val friendRoutes by AppState.routes.routes.collectAsState()
-    val lines = remember(mapView, mapStyleRevision) { mapView.annotations.createPolylineAnnotationManager() }
-    LaunchedEffect(friendRoutes, visibleFriendIds, mapStyleRevision) {
-        // Routen der Freunde in ihrer Farbe mit dunkler Umrandung (wie iOS)
-        lines.deleteAll()
-        for ((id, r) in friendRoutes.filterKeys { it in visibleFriendIds }) {
-            val points = r.coordinates.map { Point.fromLngLat(it.first, it.second) }
-            lines.create(PolylineAnnotationOptions().withPoints(points).withLineColor(FriendPalette.routeCasing.toArgb()).withLineWidth(8.0))
-            lines.create(PolylineAnnotationOptions().withPoints(points).withLineColor(FriendPalette.routeColor(id).toArgb()).withLineWidth(5.0))
-        }
+    val navRouteId by remember {
+        de.koeven.meeterz.nav.NavigationController.progress.map { it?.navigationRoute?.id }.distinctUntilChanged()
+    }.collectAsState(null)
+    LaunchedEffect(friendRoutes, visibleFriendIds, mapStyleRevision, live, navRouteId) {
+        // Routen der Freunde in ihrer Farbe mit dunkler Umrandung, hinter dem Freund abgeschnitten,
+        // auf meiner Route grün über meiner Linie (wie iOS)
+        de.koeven.meeterz.car.FriendRouteLayers.update(mapView.mapboxMap,
+            de.koeven.meeterz.nav.FriendRouteRuns.pieces(friendRoutes.filterKeys { it in visibleFriendIds }.values))
     }
     var selectedFriend by remember { mutableStateOf<String?>(null) }
     val annotations: PointAnnotationManager = remember(mapView, mapStyleRevision) {

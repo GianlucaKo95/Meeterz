@@ -166,7 +166,10 @@ final class MeetupsStore {
         struct Params: Encodable { let meetup_id: UUID; let accept: Bool }
         do {
             try await client.rpc("respond_meetup", params: Params(meetup_id: meetup.id, accept: accept)).execute()
-            AppModel.shared.push.notify(accept ? .meetupAccepted : .meetupDeclined, to: meetup.otherId, meetupId: meetup.id)
+            // Nur beim ersten Entscheiden benachrichtigen (doppeltes Tippen / iPhone und CarPlay → sonst zweiter Push)
+            if meetup.isPending, meetups.first(where: { $0.id == meetup.id })?.isPending ?? true {
+                AppModel.shared.push.notify(accept ? .meetupAccepted : .meetupDeclined, to: meetup.otherId, meetupId: meetup.id)
+            }
             await refreshMeetups()
         } catch {
             AppModel.shared.show(String(localized: "Antwort konnte nicht gesendet werden."))

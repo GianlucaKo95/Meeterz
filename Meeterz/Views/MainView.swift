@@ -265,16 +265,18 @@ struct MainView: View {
                     .slot(.middle)
             }
 
-            // Routen der Freunde: dunkle Umrandung, darüber knallige Farbe (die gezeigte Route etwas breiter)
-            ForEvery(Array(app.routes.friendRoutes.values)) { route in
-                PolylineAnnotation(id: "routecase-\(route.friendId)", lineCoordinates: route.coordinates)
+            // Routen der Freunde: dunkle Umrandung, darüber knallige Farbe (die gezeigte Route etwas breiter);
+            // hinter dem Freund abgeschnitten, auf meiner Route grün
+            let pieces = FriendRouteRuns.pieces(app.routes.friendRoutes.values)
+            ForEvery(pieces) { piece in
+                PolylineAnnotation(id: "routecase-\(piece.id)", lineCoordinates: piece.coordinates)
                     .lineColor(FriendPalette.routeCasing)
-                    .lineWidth(app.mapFocus?.friendId == route.friendId ? 13 : 10)
+                    .lineWidth(app.mapFocus?.friendId == piece.friendId || piece.shared ? 13 : 10)
             }
-            ForEvery(Array(app.routes.friendRoutes.values)) { route in
-                PolylineAnnotation(id: "route-\(route.friendId)", lineCoordinates: route.coordinates)
-                    .lineColor(FriendPalette.routeUIColor(for: route.friendId))
-                    .lineWidth(app.mapFocus?.friendId == route.friendId ? 8 : 6)
+            ForEvery(pieces) { piece in
+                PolylineAnnotation(id: "route-\(piece.id)", lineCoordinates: piece.coordinates)
+                    .lineColor(piece.uiColor)
+                    .lineWidth(app.mapFocus?.friendId == piece.friendId || piece.shared ? 8 : 6)
             }
             // Ziel der gezeigten Route
             if let focus = app.mapFocus, focus.showRoute, let route = app.routes.friendRoutes[focus.friendId] {

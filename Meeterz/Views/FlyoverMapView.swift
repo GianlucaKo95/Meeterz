@@ -121,14 +121,16 @@ struct FlyoverMapView: View {
                 .annotationTitles(.hidden)
             }
 
-            // Routen der Freunde: dunkle Umrandung, darüber knallige Farbe (die gezeigte Route etwas breiter)
-            ForEach(Array(app.routes.friendRoutes.values)) { route in
-                MapPolyline(coordinates: route.coordinates)
-                    .stroke(Color(uiColor: FriendPalette.routeCasing), lineWidth: app.mapFocus?.friendId == route.friendId ? 13 : 10)
+            // Routen der Freunde: dunkle Umrandung, darüber knallige Farbe (die gezeigte Route etwas breiter);
+            // hinter dem Freund abgeschnitten, auf meiner Route grün
+            let pieces = FriendRouteRuns.pieces(app.routes.friendRoutes.values)
+            ForEach(pieces) { piece in
+                MapPolyline(coordinates: piece.coordinates)
+                    .stroke(Color(uiColor: FriendPalette.routeCasing), lineWidth: app.mapFocus?.friendId == piece.friendId ? 13 : 10)
             }
-            ForEach(Array(app.routes.friendRoutes.values)) { route in
-                MapPolyline(coordinates: route.coordinates)
-                    .stroke(FriendPalette.routeColor(for: route.friendId), lineWidth: app.mapFocus?.friendId == route.friendId ? 8 : 6)
+            ForEach(pieces) { piece in
+                MapPolyline(coordinates: piece.coordinates)
+                    .stroke(Color(uiColor: piece.uiColor), lineWidth: app.mapFocus?.friendId == piece.friendId ? 8 : 6)
             }
             if let focus = app.mapFocus, focus.showRoute, let route = app.routes.friendRoutes[focus.friendId] {
                 Annotation(String(localized: "Ziel"), coordinate: route.destination, anchor: .center) {

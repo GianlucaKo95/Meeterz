@@ -680,14 +680,22 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
         // Routen der Freunde nur neu zeichnen, wenn sie sich geändert haben (sonst verschwinden sie beim Zoomen)
         let riding = Passengers.shared.riding
         let routes = show ? model.routes.friendRoutes.values.filter { $0.coordinates.count > 1 && !riding.contains($0.friendId) }.sorted { $0.friendId.uuidString < $1.friendId.uuidString } : []
-        let key = routes.map { "\($0.friendId)-\($0.coordinates.count)-\($0.eta.timeIntervalSince1970)" }.joined(separator: "|")
+        // Hinter dem Freund abgeschnitten, auf meiner Route grün (über meiner Linie); neu zeichnen, sobald sich ein Stück
+        // ändert oder der Freund ~100 m weiter ist
+        let pieces = FriendRouteRuns.pieces(routes)
+        let key = pieces.map {
+            "\($0.id)-\($0.coordinates.count)-\($0.shared)-\(Int(($0.coordinates[0].latitude * 1000).rounded()))-\(Int(($0.coordinates[0].longitude * 1000).rounded()))"
+        }.joined(separator: "|")
         if key != friendRoutesKey {
             friendRoutesKey = key
             let old = friendOverlays
-            friendOverlays = routes.flatMap {
-                Self.styled($0.coordinates, color: FriendPalette.routeUIColor(for: $0.friendId), width: 7, casing: 11)
+            friendOverlays = []
+            for piece in pieces {
+                let styled = Self.styled(piece.coordinates, color: piece.uiColor, width: piece.shared ? 10 : 7, casing: piece.shared ? 14 : 11)
+                friendOverlays += styled
+                if piece.shared { for o in styled { mapView.addOverlay(o, level: .aboveRoads) } }
+                else { for o in styled.reversed() { mapView.insertOverlay(o, at: 0, level: .aboveRoads) } }
             }
-            for o in friendOverlays { mapView.insertOverlay(o, at: 0, level: .aboveRoads) }
             mapView.removeOverlays(old)
         }
 

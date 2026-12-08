@@ -30,6 +30,10 @@ final class ChargeMonitor {
     private(set) var arrivalPercent: Double?
     /// arrivalPercent gilt fürs Ziel (nicht für den nächsten Ladestopp)
     private(set) var arrivalIsDestination = false
+    /// Akku am Ziel – auch mit Ladestopps davor (dann der geplante Wert); für CarPlays Ankunftskarte
+    var destinationPercent: Double? {
+        arrivalIsDestination ? arrivalPercent : ChargingSession.shared.plan?.arrivalPercent ?? arrivalPercent
+    }
     private var lastLogged = ""
     private var profileKey = ""
     private var profile: ChargePlanner.Profile?
@@ -136,8 +140,8 @@ final class ChargeMonitor {
         let line = "Akku-Prognose: jetzt \(Int(now.rounded())) % (\(live != nil ? "live" : "geschätzt")), \(last ? "Ziel" : "Stopp") \(Int(arrival.rounded())) %, Rest \(Int(restKm)) km, Modell \(String(format: "%.1f", modelPer100)) kWh/100 km" + (carArrival.map { ", nach Auto-Reichweite \(Int($0.rounded())) %" } ?? "")
         if line != lastLogged { lastLogged = line; Diag.log(line) }
         arrivalIsDestination = last
-        // iOS 27: Ziel-Akkustand steht in CarPlays Ankunftskarte – die Einblendung nur noch für Stopps und als Warnung
-        if #available(iOS 27, *), last, arrival >= limit { CarPlayBatteryChip.shared.hide() }
+        // iOS 27: Ziel-Akkustand steht dauerhaft in CarPlays Ankunftskarte – die Einblendung nur noch als Warnung (08.12.)
+        if #available(iOS 27, *), arrival >= limit { CarPlayBatteryChip.shared.hide() }
         else { CarPlayBatteryChip.shared.show(label: last ? String(localized: "Ziel") : String(localized: "Stopp"), percent: arrival, low: arrival < limit, live: live != nil) }
     }
 

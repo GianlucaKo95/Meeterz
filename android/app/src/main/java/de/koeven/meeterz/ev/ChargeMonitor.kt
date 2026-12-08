@@ -140,7 +140,14 @@ object ChargeMonitor {
         val (end, last) = legEnd(progress)
         val arrival = now - pct(p.energy(traveled, end))
         val limit = if (last) EvSettings.arrivalPercent else EvSettings.minAtChargerPercent
-        _forecast.value = Forecast(if (last) tr("Ziel") else tr("Stopp"), arrival, arrival < limit, live != null)
+        // Wie CarPlay (iOS 27, Ankunftskarte): dauerhaft der Akku am Ziel – vor Ladestopps der geplante Wert;
+        // der nächste Stopp erscheint nur noch als Warnung, wenn es dorthin knapp wird (08.12.)
+        val planned = ChargingSession.plan?.arrivalPercent
+        _forecast.value = when {
+            last -> Forecast(tr("Ziel"), arrival, arrival < limit, live != null)
+            arrival < limit || planned == null -> Forecast(tr("Stopp"), arrival, arrival < limit, live != null)
+            else -> Forecast(tr("Ziel"), planned, planned < EvSettings.arrivalPercent, false)
+        }
     }
 
     /**

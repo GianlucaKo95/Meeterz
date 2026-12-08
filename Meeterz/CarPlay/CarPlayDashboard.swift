@@ -193,7 +193,7 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
     /// Zuschnellfahren wie in der großen Karte (CarPlayController.updateSpeedSigns)
     private func installSpeedLimit(in host: UIView?) {
         guard let host else { return }
-        let sign = SpeedLimitView(frame: .zero)
+        let sign = SpeedLimitView()   // init(frame:) ist bei Mapbox nicht öffentlich
         sign.signStandard = .viennaConvention
         let size: CGFloat = name == "Kombiinstrument" ? 40 : 50
         let safe = host.bounds.inset(by: host.safeAreaInsets)

@@ -145,7 +145,35 @@ private fun LoginScreen() {
         Button(onClick = { scope.launch { AppState.auth.signInWithGoogle(context) } }, Modifier.fillMaxWidth()) {
             Text(tr("Mit Google anmelden"))
         }
+        // Für das Prüf-Konto (Store-Review) und bestehende E-Mail-Konten, wie iOS
+        var emailLogin by remember { mutableStateOf(false) }
+        androidx.compose.material3.TextButton(onClick = { emailLogin = true }) { Text(tr("Mit E-Mail anmelden")) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (emailLogin) {
+            var email by remember { mutableStateOf("") }
+            var password by remember { mutableStateOf("") }
+            var busy by remember { mutableStateOf(false) }
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { emailLogin = false },
+                title = { Text(tr("Mit E-Mail anmelden")) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.OutlinedTextField(email, { email = it }, label = { Text(tr("E-Mail")) }, singleLine = true,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email))
+                        androidx.compose.material3.OutlinedTextField(password, { password = it }, label = { Text(tr("Passwort")) }, singleLine = true,
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password))
+                        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    }
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(enabled = !busy && email.isNotBlank() && password.length >= 6, onClick = {
+                        scope.launch { busy = true; AppState.auth.signInWithEmail(email, password); busy = false }
+                    }) { Text(tr("Anmelden")) }
+                },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { emailLogin = false }) { Text(tr("Abbrechen")) } },
+            )
+        }
     }
 }
 

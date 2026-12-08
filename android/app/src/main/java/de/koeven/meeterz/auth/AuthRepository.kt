@@ -10,6 +10,7 @@ import de.koeven.meeterz.data.Backend
 import de.koeven.meeterz.data.Profile
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.Google
+import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.postgrest.from
@@ -114,6 +115,14 @@ class AuthRepository(private val scope: CoroutineScope) {
                 provider = Google
                 nonce = rawNonce
             }
+        }.onFailure { error.value = it.message }
+    }
+
+    /** E-Mail-Login für das Prüf-Konto (Store-Review) und bestehende E-Mail-Konten – wie iOS; neue Konten nur über Google */
+    suspend fun signInWithEmail(email: String, password: String) {
+        error.value = null
+        runCatching {
+            client.auth.signInWith(Email) { this.email = email.trim(); this.password = password }
         }.onFailure { error.value = it.message }
     }
 

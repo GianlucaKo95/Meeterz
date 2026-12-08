@@ -59,6 +59,7 @@ struct SignInView: View {
     @Environment(\.colorScheme) private var colorScheme
     /// Roh-Nonce geht an Supabase, der SHA-256-Hash an Apple – so ist das Token an diesen Login gebunden
     @State private var nonce = ""
+    @State private var showEmailLogin = false
 
     var body: some View {
         VStack(spacing: 24) {
@@ -82,7 +83,7 @@ struct SignInView: View {
             Spacer()
 
             #if DEV_LOGIN
-            DevLoginForm()
+            EmailLoginForm(allowRegister: true)
             #else
             SignInWithAppleButton(.signIn) { request in
                 nonce = Self.randomNonce()
@@ -111,6 +112,16 @@ struct SignInView: View {
             .signInWithAppleButtonStyle(colorScheme == .light ? .black : .white)
             .frame(height: 54)
             .clipShape(Capsule())
+
+            // Für das Prüf-Konto (App Review) und bestehende E-Mail-Konten; neue Konten nur über Apple
+            Button("Mit E-Mail anmelden") { showEmailLogin = true }
+                .font(.footnote)
+                .foregroundStyle(Theme.muted)
+                .sheet(isPresented: $showEmailLogin) {
+                    EmailLoginForm(allowRegister: false)
+                        .padding(24)
+                        .presentationDetents([.height(320)])
+                }
             #endif
 
             if let msg = auth.errorMessage {
@@ -149,22 +160,24 @@ enum Legal {
     static let appStoreURL = URL(string: "https://gianlucako95.github.io/Meeterz/")!
 }
 
-#if DEV_LOGIN
-#if !DEBUG
+#if DEV_LOGIN && !DEBUG
 #error("DEV_LOGIN darf nicht in Release-Builds landen – MEETERZ_FLAGS in Config.xcconfig leeren.")
 #endif
 
-/// Test-Login für die kostenlose Apple-ID. Voraussetzung in Supabase:
-/// Email-Provider an, "Confirm email" aus.
-private struct DevLoginForm: View {
+/// E-Mail-Login: im Test-Build (kostenlose Apple-ID) mit Registrieren, im Release nur Anmelden – für das
+/// Prüf-Konto, das in Supabase angelegt wird (App Review verlangt Zugangsdaten). Supabase: Email-Provider an.
+private struct EmailLoginForm: View {
     @Environment(AuthStore.self) private var auth
+    let allowRegister: Bool
     @State private var email = ""
     @State private var password = ""
     @State private var busy = false
 
     var body: some View {
         VStack(spacing: 12) {
-            Text("TEST-LOGIN").font(.footnote.weight(.semibold)).foregroundStyle(.orange)
+            if allowRegister {
+                Text("TEST-LOGIN").font(.footnote.weight(.semibold)).foregroundStyle(.orange)
+            }
             TextField("E-Mail", text: $email)
                 .textContentType(.username)
                 .keyboardType(.emailAddress)
@@ -172,29 +185,36 @@ private struct DevLoginForm: View {
                 .autocorrectionDisabled()
                 .padding(16)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
-            SecureField("Passwort (mind. 6 Zeichen)", text: $password)
+            Group {
+                if allowRegister { SecureField("Passwort (mind. 6 Zeichen)", text: $password) }
+                else { SecureField("Passwort", text: $password) }
+            }
                 .textContentType(.password)
                 .padding(16)
                 .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
             HStack(spacing: 12) {
-                Button("Registrieren") { submit(register: true) }
-                    .buttonStyle(SecondaryButtonStyle())
+                if allowRegister {
+                    Button("Registrieren") { submit(register: true) }
+                        .buttonStyle(SecondaryButtonStyle())
+                }
                 Button("Anmelden") { submit(register: false) }
                     .buttonStyle(PrimaryButtonStyle())
             }
             .disabled(busy || email.isEmpty || password.count < 6)
+            if let msg = auth.errorMessage, !allowRegister {
+                Text(msg).foregroundStyle(Theme.danger).font(.footnote)
+            }
         }
     }
 
     private func submit(register: Bool) {
         Task {
             busy = true
-            await auth.devSignIn(email: email, password: password, register: register)
+            await auth.emailSignIn(email: email, password: password, register: register)
             busy = false
         }
     }
 }
-#endif
 
 struct OnboardingView: View {
     @Environment(AuthStore.self) private var auth

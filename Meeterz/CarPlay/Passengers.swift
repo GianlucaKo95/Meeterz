@@ -53,6 +53,8 @@ final class Passengers {
         let distance: Double
         /// Gleiche Fahrtrichtung (nil = Richtung unbekannt)
         let sameDirection: Bool?
+        /// Winkel zwischen den Fahrtrichtungen 0…180° (nil = unbekannt)
+        var headingDiff: Double? = nil
         let moving: Bool
         /// Freund selbst in Fahrt
         let friendMoving: Bool
@@ -75,6 +77,7 @@ final class Passengers {
         guard list.last.map({ p.ts > $0.ts + 1 }) ?? true,
               let me = AppModel.shared.location.location(at: p.date) else { return nil }
         var same: Bool?
+        var headingDiff: Double?
         // Richtung des Freundes: gemeldeter Kurs – fehlt er (Handy im Hintergrund meldet oft keinen), aus seiner
         // eigenen Spur. Ohne Richtung wurde Aufholen in gleicher Richtung als „an dir vorbeigefahren“ gemeldet (22.11.).
         var friendHeading = p.heading.flatMap { $0 >= 0 ? $0 : nil }
@@ -85,9 +88,10 @@ final class Passengers {
         if let heading = friendHeading, me.course >= 0, me.speed > 2 {
             let diff = abs((heading - me.course + 540).truncatingRemainder(dividingBy: 360) - 180)
             same = diff < 50
+            headingDiff = diff
         }
-        let sample = Sample(ts: p.ts, distance: p.coordinate.distance(to: me.coordinate), sameDirection: same, moving: me.speed > 4,
-                            friendMoving: (p.speed ?? 0) > 3)
+        let sample = Sample(ts: p.ts, distance: p.coordinate.distance(to: me.coordinate), sameDirection: same, headingDiff: headingDiff,
+                            moving: me.speed > 4, friendMoving: (p.speed ?? 0) > 3)
         list.append(sample)
         list.removeAll { p.ts - $0.ts > 10 * 60 }
         samples[id] = list
@@ -102,6 +106,9 @@ final class Passengers {
         let close = list.reversed().prefix { $0.distance < 150 && $0.sameDirection != false }
         guard close.count >= minSamples, close.contains(where: \.moving),
               let newest = close.first, let oldest = close.last else { return false }
+        // Wer in den letzten 5 Min. fahrend weit weg war, hat aufgeholt – fährt aber nicht bei mir mit (sonst kam nach
+        // „holt auf“ die Mitfahrer-Frage)
+        if list.contains(where: { newest.ts - $0.ts < 5 * 60 && $0.distance > 800 && $0.friendMoving }) { return false }
         return newest.ts - oldest.ts >= minSpan
     }
 
@@ -111,12 +118,22 @@ final class Passengers {
     /// - `.pass`: Gegenverkehr/kreuzend. Bei unbekannter Richtung keine Meldung – lieber nichts als etwas Falsches (22.11.)
     /// - `.catchUp`: gleiche Richtung und vorher fahrend deutlich weiter weg – einer hat zum anderen aufgeholt.
     ///   Das war vorher ebenfalls „fährt an dir vorbei“, obwohl man danach zusammen weiterfährt (10.11.).
+    ///
+    /// Strenger seit 09.12. („im Zweifel nichts“):
+    /// - `.pass` nur bei echtem Gegenverkehr (Richtungen ≥ 135° auseinander – nicht Querstraße, Brücke oder Kreuzung)
+    ///   und dichter als 150 m (vorher 300 m: Parallelstraßen lösten aus).
+    /// - `.catchUp` nur, wenn man danach wirklich zusammen fährt: die letzten zwei Messpunkte (≥ 20 s auseinander)
+    ///   beide unter 150 m in gleicher Richtung (≤ 35°), vorher fahrend über 800 m entfernt. Kurzes Überholen zählt nicht.
     func encounter(_ id: UUID) -> Encounter? {
-        guard let list = samples[id], let now = list.last, now.distance < 300, now.moving,
-              !isCompanion(id) else { return nil }
-        guard let same = now.sameDirection else { return nil }
-        if !same { return .pass }
-        let wasFar = list.dropLast().contains { now.ts - $0.ts < 5 * 60 && $0.distance > 800 && $0.friendMoving }
+        guard let list = samples[id], let now = list.last, now.moving, now.friendMoving,
+              Date().timeIntervalSince1970 - now.ts < 60 else { return nil }
+        if let diff = now.headingDiff, diff >= 135, now.distance < 150, !isCompanion(id) { return .pass }
+        guard list.count >= 2 else { return nil }
+        let prev = list[list.count - 2]
+        let together = [prev, now].allSatisfy { $0.distance < 150 && ($0.headingDiff.map { $0 <= 35 } ?? false) && $0.moving }
+            && now.ts - prev.ts >= 20
+        guard together else { return nil }
+        let wasFar = list.dropLast(2).contains { prev.ts - $0.ts < 5 * 60 && $0.distance > 800 && $0.friendMoving }
         return wasFar ? .catchUp : nil
     }
 

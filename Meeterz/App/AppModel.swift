@@ -251,7 +251,17 @@ final class AppModel {
 
     // MARK: Sound-Pack-Momente
 
-    @ObservationIgnored private var announced = Set<String>()
+    /// Schon abgespielte Momente je Treffen (über Neustarts hinweg – sonst kamen „angekommen“ & Co. nach einem
+    /// Neustart der App ein zweites Mal, 09.12.)
+    @ObservationIgnored private var announced = Set(UserDefaults.standard.stringArray(forKey: "sound.announced") ?? []) {
+        didSet { UserDefaults.standard.set(Array(announced.suffix(300)), forKey: "sound.announced") }
+    }
+    /// Route zum Treffpunkt ist neu – „losgefahren“ erst, wenn er sich auch bewegt
+    @ObservationIgnored private var departedPending = Set<String>()
+    /// Verspätung beim letzten Blick (erst beim zweiten Mal in Folge melden – die Ankunftszeit schwankt)
+    @ObservationIgnored private var lateSeen = Set<String>()
+    /// Am Treffpunkt (< 100 m) beim letzten Blick
+    @ObservationIgnored private var arrivedSeen = Set<String>()
     /// Letzte Begegnung je Freund (höchstens alle 15 Minuten eine)
     @ObservationIgnored private var lastEncounter: [UUID: Date] = [:]
     /// Treffen, bei denen der Freund schon einmal deutlich entfernt war (> 300 m) – erst dann sind „gleich da“
@@ -262,8 +272,6 @@ final class AppModel {
 
     /// Treffpartner unterwegs: hatte er beim letzten Blick eine Route zum Treffpunkt? (Schlüssel Treffen-Freund)
     @ObservationIgnored private var journeyRoute: [String: Bool] = [:]
-    /// Erste gesehene Ankunft (ohne verabredete Uhrzeit der Maßstab für „verspätet sich“)
-    @ObservationIgnored private var lateBaseline: [String: Date] = [:]
     /// Zuletzt als verspätet gemeldete Ankunft
     @ObservationIgnored private var lateAnnounced: [String: Date] = [:]
     /// Wann zuletzt eine Verspätung je Freund gemeldet wurde – als Moment oder als automatische Nachricht
@@ -286,26 +294,41 @@ final class AppModel {
                 let route = routes.route(of: id, to: m.coordinate)
                 let had = journeyRoute[key]
                 journeyRoute[key] = route != nil
-                guard let route, route.eta > now else { continue }
-                if lateBaseline[key] == nil { lateBaseline[key] = route.eta }
+                guard let route, route.eta > now else { departedPending.remove(key); continue }
 
-                // Verspätet: Ankunft 5 Min. nach der verabredeten Zeit (ohne Uhrzeit: nach der ersten gesehenen
-                // Ankunft); danach erst wieder, wenn es noch einmal 10 Min. später wird
-                let reference = lateAnnounced[key] ?? m.meetAt ?? lateBaseline[key]!
-                let isLate = route.eta.timeIntervalSince(reference) >= (lateAnnounced[key] == nil ? 5 * 60 : 10 * 60)
+                // Verspätet: nur bei verabredeter Uhrzeit (ohne war „später als die erste gesehene Ankunft“ geraten –
+                // im Zweifel nichts, 09.12.). Ankunft 5 Min. nach der Uhrzeit, danach erst wieder 10 Min. später;
+                // und erst beim zweiten Blick in Folge (die Ankunftszeit springt bei Neuberechnungen kurz)
+                var isLate = false
+                if let meetAt = m.meetAt {
+                    let reference = lateAnnounced[key] ?? meetAt
+                    let over = route.eta.timeIntervalSince(reference) >= (lateAnnounced[key] == nil ? 5 * 60 : 10 * 60)
+                    isLate = over && lateSeen.contains(key)
+                    if over { lateSeen.insert(key) } else { lateSeen.remove(key) }
+                }
 
-                // Losgefahren: Route zum Treffpunkt ist neu (nicht schon beim ersten Blick da) und er war nicht schon dort
+                // Losgefahren: Route zum Treffpunkt ist neu (nicht schon beim ersten Blick da), er war nicht schon dort –
+                // und er fährt wirklich (frische Position, > 10 km/h). Vorher reichte die neue Route: „losgefahren“
+                // kam, während er noch im Haus die Navigation startete.
                 let departedKey = "departed-\(key)"
-                let alreadyThere = hub.positions[id].map { $0.coordinate.distance(to: m.coordinate) < 300 } ?? false
-                if had == false, !announced.contains(departedKey), !alreadyThere {
-                    announced.insert(departedKey)
-                    if !isLate {
-                        CarPlayController.shared.friendNotice(.departed, friend: friend, arrival: route.eta)
-                        await sounds.trigger(.departed, friend: friend, key: m.id.uuidString)
-                        continue
+                let position = hub.positions[id]
+                let alreadyThere = position.map { $0.coordinate.distance(to: m.coordinate) < 300 } ?? false
+                if had == false, !announced.contains(departedKey), !alreadyThere { departedPending.insert(key) }
+                if departedPending.contains(key) {
+                    if alreadyThere || announced.contains(departedKey) {
+                        departedPending.remove(key)
+                    } else if let position, position.age < 120, (position.speed ?? 0) > 3 {
+                        departedPending.remove(key)
+                        announced.insert(departedKey)
+                        if !isLate {
+                            CarPlayController.shared.friendNotice(.departed, friend: friend, arrival: route.eta)
+                            await sounds.trigger(.departed, friend: friend, key: m.id.uuidString)
+                            continue
+                        }
                     }
                 }
                 if isLate {
+                    lateSeen.remove(key)
                     lateAnnounced[key] = route.eta
                     guard !lateRecentlyNotified(id) else { continue }   // automatische Nachricht kam gerade
                     noteLateNotified(id)
@@ -331,7 +354,7 @@ final class AppModel {
             // 1. Begegnung: Freund fährt an mir vorbei (Gegenrichtung) oder einer holt zum anderen auf
             //    (gleiche Richtung, vorher weit weg) – höchstens alle 15 Min. je Freund. (Vorher Viertelstunden-Takt:
             //    an der Taktgrenze konnte dieselbe Begegnung zweimal kurz hintereinander kommen.)
-            if myMoving, friendSpeed > 3, now.timeIntervalSince(lastEncounter[id] ?? .distantPast) > 15 * 60,
+            if myMoving, friendSpeed > 3, f.position.age < 30, now.timeIntervalSince(lastEncounter[id] ?? .distantPast) > 15 * 60,
                let encounter = Passengers.shared.encounter(id) {
                 lastEncounter[id] = now
                 let moment: SoundMoment = encounter == .pass ? .pass : .catchUp
@@ -351,24 +374,21 @@ final class AppModel {
                 guard meetupAway.contains(key) else { continue }   // war nie weg: nichts anzukündigen
                 let arrivedKey = "arrived-\(m.id)-\(id)"
                 let soonKey = "soon-\(m.id)-\(id)"
-                if d < 100, !announced.contains(arrivedKey) {
+                // Angekommen: zweimal in Folge unter 100 m oder dort stehend – nicht beim Vorbeifahren (09.12.)
+                let atPlace = d < 100
+                let confirmed = atPlace && (arrivedSeen.contains(key) || friendSpeed < 2)
+                if atPlace { arrivedSeen.insert(key) } else { arrivedSeen.remove(key) }
+                if confirmed, !announced.contains(arrivedKey) {
                     announced.insert(arrivedKey)
                     announced.insert(soonKey)
                     CarPlayController.shared.friendNotice(.arrived, friend: f.friend)
                     await sounds.trigger(.arrived, friend: f.friend, key: m.id.uuidString)
                 } else if d > 150, !announced.contains(soonKey) {
-                    // Fahrzeit: aus seiner geteilten Route zum Treffpunkt, sonst nur wenn er fährt und näher kommt
-                    // (Luftlinie × 1,3 bei mind. ~29 km/h). Vorher reichte „weniger als 2,4 km weg“ – auch wer
-                    // zu Hause in der Nähe saß, war dann angeblich „in fünf Minuten da“.
-                    let eta: TimeInterval?
-                    if let route = routes.route(of: id, to: m.coordinate) {
-                        eta = route.eta.timeIntervalSince(now)
-                    } else if friendSpeed > 2, let previous, d < previous - 20 {
-                        eta = d * 1.3 / max(friendSpeed, 8)
-                    } else {
-                        eta = nil
-                    }
-                    if let eta, eta > 0, eta < 330 {
+                    // Fahrzeit nur aus seiner geteilten Route zum Treffpunkt, und nur wenn er fährt und näher kommt.
+                    // Die Schätzung aus der Luftlinie ohne Route ist raus – im Zweifel nichts (09.12.).
+                    let approaching = previous.map { d < $0 - 20 } ?? false
+                    let eta = routes.route(of: id, to: m.coordinate)?.eta.timeIntervalSince(now)
+                    if let eta, eta > 60, eta < 330, friendSpeed > 2, approaching {
                         announced.insert(soonKey)
                         CarPlayController.shared.friendNotice(.soon, friend: f.friend)
                         await sounds.trigger(.soon, friend: f.friend, key: m.id.uuidString)

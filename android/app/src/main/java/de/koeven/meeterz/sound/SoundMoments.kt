@@ -24,22 +24,30 @@ object SoundMoments {
     val notices: SharedFlow<Notice> = _notices
 
     // Begegnungen: zeitgleicher Abstand je Freund (seine Position gegen meine Position zu seinem Zeitstempel)
-    private data class Sample(val ts: Double, val distance: Double, val sameDirection: Boolean?, val moving: Boolean, val friendMoving: Boolean)
+    private data class Sample(val ts: Double, val distance: Double, val sameDirection: Boolean?, val moving: Boolean, val friendMoving: Boolean,
+                              val headingDiff: Double? = null)
     private val samples = mutableMapOf<String, MutableList<Sample>>()
     private val lastEncounter = mutableMapOf<String, Long>()
 
     // Treffen
-    private val announced = mutableSetOf<String>()
+    /** Schon abgespielte Momente je Treffen – über Neustarts hinweg (wie iOS, 09.12.) */
+    private val announced: MutableSet<String> = object : java.util.LinkedHashSet<String>(
+        AppState.appContextOrNull()?.getSharedPreferences("app", 0)?.getStringSet("sound.announced", null) ?: emptySet()) {
+        override fun add(element: String): Boolean = super.add(element).also { if (it) save() }
+        fun save() { AppState.appContextOrNull()?.getSharedPreferences("app", 0)?.edit()?.putStringSet("sound.announced", toList().takeLast(300).toSet())?.apply() }
+    }
+    private val departedPending = mutableSetOf<String>()
+    private val lateSeen = mutableSetOf<String>()
+    private val arrivedSeen = mutableSetOf<String>()
     private val meetupAway = mutableSetOf<String>()
     private val meetupDistance = mutableMapOf<String, Double>()
     private val journeyRoute = mutableMapOf<String, Boolean>()
-    private val lateBaseline = mutableMapOf<String, Long>()
     private val lateAnnounced = mutableMapOf<String, Long>()
     private val lateNotified = mutableMapOf<String, Long>()
 
     fun reset() {
         samples.clear(); lastFix.clear(); lastEncounter.clear(); announced.clear(); meetupAway.clear(); meetupDistance.clear()
-        journeyRoute.clear(); lateBaseline.clear(); lateAnnounced.clear(); lateNotified.clear()
+        journeyRoute.clear(); lateAnnounced.clear(); lateNotified.clear(); departedPending.clear(); lateSeen.clear(); arrivedSeen.clear()
     }
 
     /** Kam für diesen Freund gerade (≤ 3 Min.) schon eine Verspätung? Dann wird die automatische Nachricht nicht vorgelesen. */
@@ -63,6 +71,7 @@ object SoundMoments {
         if (list.isNotEmpty() && p.ts <= list.last().ts + 1) return
         val me = AppState.locationAt(p.ts) ?: return
         var same: Boolean? = null
+        var headingDiff: Double? = null
         // Richtung des Freundes: gemeldeter Kurs, sonst aus seiner Spur – ohne Richtung wurde Aufholen in gleicher
         // Richtung als „an dir vorbeigefahren“ gemeldet (wie iOS, 22.11.)
         var heading = p.heading?.takeIf { it >= 0 }
@@ -73,8 +82,9 @@ object SoundMoments {
         if (heading != null && me.hasBearing() && me.speed > 2) {
             val diff = abs(((heading - me.bearing + 540) % 360) - 180)
             same = diff < 50
+            headingDiff = diff
         }
-        list += Sample(p.ts, ChargePlanner.distance(p.lat, p.lng, me.latitude, me.longitude), same, me.speed > 4, (p.speed ?: 0.0) > 3)
+        list += Sample(p.ts, ChargePlanner.distance(p.lat, p.lng, me.latitude, me.longitude), same, me.speed > 4, (p.speed ?: 0.0) > 3, headingDiff)
         list.removeAll { p.ts - it.ts > 600 }
     }
 
@@ -83,8 +93,13 @@ object SoundMoments {
      * Fahrt. Ein Halt (Ampel, Stau) unterbricht die Reihe nicht mehr – vorher dauerte die Erkennung oft 15 Min. (wie iOS).
      */
     fun isCompanion(id: String, minSamples: Int = 2, minSpan: Double = 0.0): Boolean {
-        val close = samples[id]?.asReversed()?.takeWhile { it.distance < 150 && it.sameDirection != false } ?: return false
-        return close.size >= minSamples && close.any { it.moving } && close.first().ts - close.last().ts >= minSpan
+        val list = samples[id] ?: return false
+        val close = list.asReversed().takeWhile { it.distance < 150 && it.sameDirection != false }
+        if (close.size < minSamples || close.none { it.moving }) return false
+        // Wer in den letzten 5 Min. fahrend weit weg war, hat aufgeholt – fährt aber nicht bei mir mit (wie iOS)
+        val newest = close.first().ts
+        if (list.any { newest - it.ts < 300 && it.distance > 800 && it.friendMoving }) return false
+        return newest - close.last().ts >= minSpan
     }
 
     /** Letzter zeitgleicher Abstand zu diesem Freund (Meter) */
@@ -92,14 +107,22 @@ object SoundMoments {
 
     private enum class Encounter { PASS, CATCH_UP }
 
-    /** Gegenverkehr/kreuzend → vorbei; gleiche Richtung und vorher fahrend > 800 m weg → holt auf; Richtung unbekannt → nichts */
+    /**
+     * Strenger seit 09.12. („im Zweifel nichts“, wie iOS): vorbei nur bei echtem Gegenverkehr (≥ 135°) unter 150 m;
+     * holt auf nur, wenn man danach zusammen fährt (zwei Messpunkte ≥ 20 s auseinander unter 150 m, ≤ 35°) und
+     * vorher fahrend über 800 m weg war. Richtung unbekannt → nichts.
+     */
     private fun encounter(id: String): Encounter? {
         val list = samples[id] ?: return null
         val now = list.lastOrNull() ?: return null
-        if (now.distance >= 300 || !now.moving || isCompanion(id)) return null
-        val same = now.sameDirection ?: return null
-        if (!same) return Encounter.PASS
-        val wasFar = list.dropLast(1).any { now.ts - it.ts < 300 && it.distance > 800 && it.friendMoving }
+        if (!now.moving || !now.friendMoving || System.currentTimeMillis() / 1000.0 - now.ts > 60) return null
+        if ((now.headingDiff ?: 0.0) >= 135 && now.distance < 150 && !isCompanion(id)) return Encounter.PASS
+        if (list.size < 2) return null
+        val prev = list[list.size - 2]
+        val together = listOf(prev, now).all { it.distance < 150 && (it.headingDiff?.let { d -> d <= 35 } ?: false) && it.moving } &&
+            now.ts - prev.ts >= 20
+        if (!together) return null
+        val wasFar = list.dropLast(2).any { prev.ts - it.ts < 300 && it.distance > 800 && it.friendMoving }
         return if (wasFar) Encounter.CATCH_UP else null
     }
 
@@ -111,7 +134,8 @@ object SoundMoments {
         val now = System.currentTimeMillis()
         checkJourneys()
         val live = AppState.hub.positions.value
-        for (f in AppState.friends.value.filter { it.isAccepted }) {
+        val riding = de.koeven.meeterz.social.Passengers.riding
+        for (f in AppState.friends.value.filter { it.isAccepted && it.friendId !in riding }) {
             val p = live[f.friendId] ?: continue
             if (p.ageSeconds >= 45) continue
             val id = f.friendId
@@ -119,7 +143,7 @@ object SoundMoments {
             val speed = p.speed ?: 0.0
 
             // 1. Begegnung – höchstens alle 15 Min. je Freund
-            if (myMoving && speed > 3 && now - (lastEncounter[id] ?: 0) > 15 * 60_000) {
+            if (myMoving && speed > 3 && p.ageSeconds < 30 && now - (lastEncounter[id] ?: 0) > 15 * 60_000) {
                 encounter(id)?.let { e ->
                     lastEncounter[id] = now
                     if (e == Encounter.PASS) fire(SoundMoment.PASS, f, tr("%@ fährt gerade an dir vorbei", f.firstName), 15 * 60_000)
@@ -137,17 +161,18 @@ object SoundMoments {
                 meetupDistance[key] = d
                 if (d > 300) meetupAway += key
                 if (key !in meetupAway) continue
-                if (d < 100 && "arrived-$key" !in announced) {
+                // Angekommen: zweimal in Folge unter 100 m oder dort stehend – nicht beim Vorbeifahren (wie iOS)
+                val confirmed = d < 100 && (key in arrivedSeen || speed < 2)
+                if (d < 100) arrivedSeen += key else arrivedSeen -= key
+                if (confirmed && "arrived-$key" !in announced) {
                     announced += "arrived-$key"; announced += "soon-$key"
                     fire(SoundMoment.ARRIVED, f, tr("%@ ist am Treffpunkt angekommen", f.firstName), key = m.id)
                 } else if (d > 150 && "soon-$key" !in announced) {
                     val route = AppState.routes.routes.value[id]?.takeIf { ChargePlanner.distance(it.destLat, it.destLng, m.lat, m.lng) < 300 }
-                    val eta: Double? = when {
-                        route != null -> (route.eta.epochSecond - now / 1000).toDouble()
-                        speed > 2 && previous != null && d < previous - 20 -> d * 1.3 / maxOf(speed, 8.0)
-                        else -> null
-                    }
-                    if (eta != null && eta > 0 && eta < 330) {
+                    // Nur aus seiner geteilten Route, und nur wenn er fährt und näher kommt (Luftlinien-Schätzung raus, wie iOS)
+                    val eta = route?.let { (it.eta.epochSecond - now / 1000).toDouble() }
+                    val approaching = previous != null && d < previous - 20
+                    if (eta != null && eta > 60 && eta < 330 && speed > 2 && approaching) {
                         announced += "soon-$key"
                         fire(SoundMoment.SOON, f, tr("%@ ist in ca. 5 Min. am Treffpunkt", f.firstName), key = m.id)
                     }
@@ -171,22 +196,35 @@ object SoundMoments {
                 val route = routes[id]?.takeIf { ChargePlanner.distance(it.destLat, it.destLng, m.lat, m.lng) < 300 }
                 val had = journeyRoute[key]
                 journeyRoute[key] = route != null
-                if (route == null) continue
+                if (route == null) { departedPending -= key; continue }
                 val eta = route.eta.epochSecond
-                if (eta <= nowS) continue
-                val baseline = lateBaseline.getOrPut(key) { eta }
-                val reference = lateAnnounced[key] ?: at ?: baseline
-                val isLate = eta - reference >= if (lateAnnounced[key] == null) 5 * 60 else 10 * 60
+                if (eta <= nowS) { departedPending -= key; continue }
+                // Verspätet: nur bei verabredeter Uhrzeit und beim zweiten Blick in Folge (wie iOS, 09.12.)
+                var isLate = false
+                if (at != null) {
+                    val reference = lateAnnounced[key] ?: at
+                    val over = eta - reference >= if (lateAnnounced[key] == null) 5 * 60 else 10 * 60
+                    isLate = over && key in lateSeen
+                    if (over) lateSeen += key else lateSeen -= key
+                }
 
-                val alreadyThere = live[id]?.let { m.distanceTo(it.lat, it.lng) < 300 } ?: false
-                if (had == false && "departed-$key" !in announced && !alreadyThere) {
-                    announced += "departed-$key"
-                    if (!isLate) {
-                        fire(SoundMoment.DEPARTED, f, tr("%@ ist losgefahren – Ankunft %@", f.firstName, clock(eta)), key = m.id)
-                        continue
+                // Losgefahren: neue Route und er fährt wirklich (frische Position, > 10 km/h)
+                val p = live[id]
+                val alreadyThere = p?.let { m.distanceTo(it.lat, it.lng) < 300 } ?: false
+                if (had == false && "departed-$key" !in announced && !alreadyThere) departedPending += key
+                if (key in departedPending) {
+                    if (alreadyThere || "departed-$key" in announced) departedPending -= key
+                    else if (p != null && p.ageSeconds < 120 && (p.speed ?: 0.0) > 3) {
+                        departedPending -= key
+                        announced += "departed-$key"
+                        if (!isLate) {
+                            fire(SoundMoment.DEPARTED, f, tr("%@ ist losgefahren – Ankunft %@", f.firstName, clock(eta)), key = m.id)
+                            continue
+                        }
                     }
                 }
                 if (isLate) {
+                    lateSeen -= key
                     lateAnnounced[key] = eta
                     if (lateRecentlyNotified(id)) continue
                     noteLateNotified(id)
@@ -198,6 +236,7 @@ object SoundMoments {
 
     /** Mein Vorschlag wurde angenommen */
     suspend fun accepted(friendId: String, meetupId: String) {
+        if (!announced.add("accepted-$meetupId")) return   // je Treffen einmal, auch über Neustarts
         val f = AppState.friends.value.firstOrNull { it.friendId == friendId } ?: return
         fire(SoundMoment.ACCEPTED, f, tr("%@ hat dein Treffen angenommen", f.firstName), key = meetupId)
     }

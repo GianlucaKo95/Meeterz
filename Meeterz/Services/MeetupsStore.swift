@@ -77,7 +77,11 @@ final class MeetupsStore {
             let hadBefore = !meetups.isEmpty || wasFetched
             wasFetched = true
             if hadBefore {
-                for m in rows where !m.incoming && m.isAccepted && wasPending.contains(m.id) {
+                // Je Treffen nur einmal, auch über Neustarts (09.12.)
+                var done = Set(UserDefaults.standard.stringArray(forKey: "sound.acceptedMeetups") ?? [])
+                for m in rows where !m.incoming && m.isAccepted && wasPending.contains(m.id) && !done.contains(m.id.uuidString) {
+                    done.insert(m.id.uuidString)
+                    UserDefaults.standard.set(Array(done.suffix(100)), forKey: "sound.acceptedMeetups")
                     if let f = AppModel.shared.friend(m.otherId) {
                         CarPlayController.shared.friendNotice(.accepted, friend: f)
                         Task { await AppModel.shared.sounds.trigger(.accepted, friend: f, key: m.id.uuidString) }

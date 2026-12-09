@@ -335,6 +335,9 @@ object MotorwayContinuation {
     fun staysOnMotorway(leg: LegState): Boolean {
         val next = leg.upcoming ?: return false
         if (next.type !in setOf(ManeuverType.FORK, ManeuverType.CONTINUE, ManeuverType.USE_LANE, ManeuverType.NEW_NAME)) return false
+        // Gabelung mit links/rechts halten, um auf der Autobahn zu bleiben: ansagen (wie iOS, 09.12. A 44)
+        if ((next.type == ManeuverType.FORK || next.type == ManeuverType.USE_LANE) &&
+            next.direction != null && next.direction != Direction.STRAIGHT) return false
         if (!leg.current.onMotorway || next.junctions.firstOrNull()?.motorway != true) return false
         val before = leg.current.codes.map { it.replace(" ", "") }.toSet()
         val after = next.codes.map { it.replace(" ", "") }.toSet()

@@ -497,9 +497,20 @@ object NavigationController : MapboxNavigationObserver {
         }
     }
 
+    private var lastInstruction: Pair<String, Long>? = null
+    private fun plain(t: String) = t.lowercase().filter { it.isLetterOrDigit() }
+
     private val voiceObserver = VoiceInstructionsObserver { v ->
         val leg = _progress.value?.let(MapboxRoute::legState)
         val voice = Voice(v.distanceAlongGeometry() ?: 0.0, v.announcement() ?: return@VoiceInstructionsObserver)
+        // „X fahren. Dann <gerade Gesagtes>“ direkt danach: nichts Neues – auslassen (wie iOS, 09.12.)
+        val last = lastInstruction
+        val tail = voice.text.substringAfter(". Dann ", "")
+        if (last != null && System.currentTimeMillis() - last.second < 30_000 && tail.isNotEmpty() && plain(tail) == plain(last.first)) {
+            Diag.log("Ansage ausgelassen (wiederholt das gerade Gesagte): ${voice.text}")
+            return@VoiceInstructionsObserver
+        }
+        lastInstruction = voice.text to System.currentTimeMillis()
         if (leg == null) { speaker?.say(voice.text); return@VoiceInstructionsObserver }
         speak(voice, leg, isDeferred = false)
     }

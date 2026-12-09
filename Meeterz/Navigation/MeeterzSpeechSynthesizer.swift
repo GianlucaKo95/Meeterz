@@ -215,12 +215,15 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
         // sie geladen.
         keepWarm = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.mode != .off, AppModel.shared.navigation.isNavigating,
-                      self.playing == nil, Date().timeIntervalSince(self.warmedAt) > 18 else { return }
+                // Den Umrechner selbst warm halten – ein zweiter Synthesizer half nicht (09.12.: trotzdem „hängt“ mitten
+                // in der Fahrt, 18:20). Auch schon mit CarPlay ohne Navigation, sonst hängt die erste Ansage nach dem Start.
+                guard let self, self.mode != .off,
+                      AppModel.shared.navigation.isNavigating || CarPlayController.shared.isConnected,
+                      self.playing == nil, self.rendering == nil, Date().timeIntervalSince(self.warmedAt) > 18 else { return }
                 self.warmedAt = Date()
-                let utterance = AVSpeechUtterance(string: "Los")
+                let utterance = AVSpeechUtterance(string: Self.warmText)
                 utterance.voice = VoiceCatalog.selected ?? AVSpeechSynthesisVoice(language: VoiceCatalog.language)
-                self.warmer.write(utterance) { _ in }
+                self.renderer.write(utterance) { _ in }
             }
         }
         callObserver.setDelegate(self, queue: .main)
@@ -249,9 +252,33 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
     }
     private let warmer = AVSpeechSynthesizer()
     private var keepWarm: Timer?
+    /// Am Ziel angekommen: die nächsten 15 s keine Abbiegehinweise mehr (Nachzügler der letzten Neuberechnung).
+    /// Zeitlich statt „bis zur nächsten Fahrt“ – sonst könnte die erste Ansage einer neuen Fahrt verloren gehen.
+    var arrivedAt: Date = .distantPast
+    private var lastInstruction: (text: String, at: Date)?
+    nonisolated static func plain(_ text: String) -> String {
+        text.lowercased().filter { $0.isLetter || $0.isNumber }
+    }
+    private var arrived: Bool { Date().timeIntervalSince(arrivedAt) < 15 }
+    nonisolated static let warmText = "Los, los."
     private var warmedAt = Date.distantPast
 
     func speak(_ instruction: SpokenInstruction, during legProgress: RouteLegProgress, locale: Locale?) {
+        if arrived {
+            Diag.log("Ansage verworfen (schon angekommen): \(instruction.text)")
+            subject.send(VoiceInstructionEvents.DidSpeak(instruction: instruction))
+            return
+        }
+        // „X fahren. Dann <gerade Gesagtes>“ direkt nach dem Gesagten: nichts Neues – auslassen (09.12. 17:19: erst
+        // „Auf die Auffahrt … abbiegen“, 4 s später „Auf Brüsseler Straße … fahren. Dann Auf die Auffahrt … abbiegen“)
+        if let last = lastInstruction, Date().timeIntervalSince(last.at) < 30,
+           let tail = instruction.text.range(of: ". Dann ").map({ String(instruction.text[$0.upperBound...]) }),
+           Self.plain(tail) == Self.plain(last.text) {
+            Diag.log("Ansage ausgelassen (wiederholt das gerade Gesagte): \(instruction.text)")
+            subject.send(VoiceInstructionEvents.DidSpeak(instruction: instruction))
+            return
+        }
+        lastInstruction = (instruction.text, Date())
         // Abbiegespur: bis man hinter der Kreuzung ist, wartet alles Weitere (nur die neueste Ansage zählt)
         if slipLaneSubscription != nil {
             heldForTurn = (instruction, legProgress, locale)
@@ -393,6 +420,9 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
     // MARK: Ablauf
 
     private func pump() {
+        // Abbiegehinweise nach dem Ende der Navigation verwerfen: Nach „Du bist angekommen“ kam noch „Am Ende der
+        // Straße links abbiegen“ aus der letzten Neuberechnung (09.12. 09:36)
+        if arrived { queue.removeAll { $0.instruction != nil } }
         guard playing == nil, !queue.isEmpty else { return }
         let item = queue.removeFirst()
         playing = item
@@ -659,6 +689,8 @@ final class DirectVoice: NSObject, AVSpeechSynthesizerDelegate {
 
 extension MeeterzSpeechSynthesizer: AVSpeechSynthesizerDelegate {
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        // Der Warmhalte-Satz gehört zu keiner Ansage – sein „fertig“ darf eine gerade begonnene nicht abschließen
+        if utterance.speechString == Self.warmText { return }
         // „Fertig“ kann vor den Puffern ankommen (eigene Warteschlange). Protokoll 09./12.11.: „Ansage berechnet“,
         // aber kein Ton – abgespielt wurde eine leere Liste, gerade bei der ersten Ansage, wenn die Stimme erst lädt.
         // Daher warten, bis Puffer da sind und keine mehr nachkommen.
@@ -675,6 +707,11 @@ enum MotorwayContinuation {
         let current = legProgress.currentStep
         guard let next = legProgress.upcomingStep else { return false }
         guard [.reachFork, .continue, .useLane, .passNameChange].contains(next.maneuverType) else { return false }
+        // Gabelung, an der man sich links/rechts halten muss, um auf der Autobahn zu bleiben: ansagen. Vorher wurde
+        // „Auf A 44 links halten“ dreimal ausgelassen – ohne jede Ansage an der Gabelung (09.12. 17:34). Nur wenn es
+        // geradeaus weitergeht, ist es nichts zum Ansagen.
+        if [.reachFork, .useLane].contains(next.maneuverType),
+           let direction = next.maneuverDirection, direction != .straightAhead { return false }
         let onMotorway = (current.intersections ?? []).contains { $0.outletRoadClasses?.contains(.motorway) == true }
         let staysMotorway = next.intersections?.first?.outletRoadClasses?.contains(.motorway) == true
         guard onMotorway, staysMotorway else { return false }

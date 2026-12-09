@@ -787,6 +787,7 @@ final class NavigationCoordinator: NSObject {
     private func arrived(_ why: String, speak: Bool) {
         guard isNavigating else { return }
         Diag.log("Ziel erreicht (\(why)) – Navigation beendet")
+        MeeterzSpeechSynthesizer.shared.arrivedAt = Date()
         if speak { MeeterzSpeechSynthesizer.shared.announce(String(localized: "Du bist angekommen")) }
         if CarPlayController.shared.isConnected, CarPlayController.shared.manager.carPlayNavigationViewController != nil {
             CarPlayController.shared.endNavigationAtDestination()   // beendet über Mapbox, ruft dann stop()

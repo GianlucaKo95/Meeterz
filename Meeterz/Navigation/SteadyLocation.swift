@@ -1,6 +1,7 @@
 import Combine
 import CoreLocation
 import MapboxNavigationCore
+import Turf
 
 /// Live-Standort für Mapbox mit Plausibilitätsprüfung: Steht man (z. B. an der Ampel) und das GPS springt durch
 /// Spiegelungen an Häusern um 20–50 m, hielt Mapbox das für „von der Route abgekommen“ und rechnete immer wieder neu
@@ -40,7 +41,7 @@ final class SteadyLocation: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
-        MainActor.assumeIsolated { self.locations.send(self.filtered(location)) }
+        MainActor.assumeIsolated { if let l = self.filtered(location) { self.locations.send(l) } }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
@@ -68,8 +69,13 @@ final class SteadyLocation: NSObject, CLLocationManagerDelegate {
     /// Letzte verlässliche Fahrtrichtung (aus einer Messung in Fahrt)
     private var goodCourse: CLLocationDirection?
 
-    private func filtered(_ location: CLLocation) -> CLLocation {
-        guard location.horizontalAccuracy >= 0 else { return location }
+    private func filtered(_ location: CLLocation) -> CLLocation? {
+        guard location.horizontalAccuracy >= 0 else { return tunnelTimer == nil ? location : nil }   // ungültig
+        switch tunnelFiltered(location) {
+        case .normal: break
+        case .emit(let l): return l
+        case .suppress: return nil
+        }
         // Richtung nur aus Fahrt mit sicherer Richtung merken – langsam ist die GPS-Richtung Zufall
         if location.speed >= 3, location.course >= 0, location.courseAccuracy >= 0, location.courseAccuracy < 30 {
             goodCourse = location.course
@@ -108,6 +114,85 @@ final class SteadyLocation: NSObject, CLLocationManagerDelegate {
             Diag.log("GPS-\(reason!) verworfen: \(Int(distance)) m in \(String(format: "%.1f", seconds)) s bei \(Int(max(location.speed, 0) * 3.6)) km/h (±\(Int(location.horizontalAccuracy)) m)")
         }
         return held(last, now: location, standing: false)
+    }
+
+    // MARK: Tunnel (09.12.)
+    //
+    // Im Tunnel gibt es kein Satellitensignal – das iPhone meldet dann alte oder springende Orte mit Tempo 0. Der Filter
+    // hielt die letzte Position mit Tempo 0 fest (Mapbox dachte, man steht), nach 10 s wurde ein 250 m entfernter
+    // Fehl-Ort übernommen und Mapbox rechnete mehrfach neu (A 44, 09.12. 17:34). Darum: Liegt auf der Route ein Tunnel
+    // und das Signal bricht ein, fahren wir mit dem letzten verlässlichen Tempo die Route entlang weiter
+    // (Koppelnavigation), bis wieder ein guter Ort kommt. Wie Apple Karten im Elbtunnel.
+
+    private var tunnelTimer: Timer?
+    private var tunnelStart: (traveled: CLLocationDistance, at: Date, speed: CLLocationSpeed, shape: LineString)?
+    /// Letztes verlässliches Tempo (gute Genauigkeit, in Fahrt)
+    private var goodSpeed: (speed: CLLocationSpeed, at: Date)?
+
+    private enum TunnelResult { case normal, emit(CLLocation), suppress }
+
+    private func tunnelFiltered(_ location: CLLocation) -> TunnelResult {
+        let good = location.horizontalAccuracy <= 25 && location.speed >= 0
+        if tunnelTimer != nil {
+            // Wieder Empfang: guter Ort in Fahrt beendet die Koppelnavigation – direkt übernehmen, ohne Sprungprüfung
+            guard good, location.speed > 2 else { return .suppress }
+            endTunnel("wieder Empfang (±\(Int(location.horizontalAccuracy)) m)")
+            accepted = location
+            heldSince = nil
+            return .emit(location)
+        }
+        if good, location.speed > 5 { goodSpeed = (location.speed, location.timestamp) }
+        // Signal weg: schlechte Genauigkeit oder plötzlich „steht“ man, obwohl man eben noch fuhr
+        let lost = location.horizontalAccuracy > 40 || (location.speed >= 0 && location.speed < 1 && (goodSpeed?.speed ?? 0) > 8)
+        guard lost, let speed = goodSpeed, Date().timeIntervalSince(speed.at) < 20, inTunnel() else { return .normal }
+        startTunnel(speed: speed.speed)
+        return tunnelTimer == nil ? .normal : .suppress
+    }
+
+    private var progress: RouteProgress? {
+        navigationProvider.mapboxNavigation.navigation().currentRouteProgress?.routeProgress
+    }
+
+    /// Im Tunnel der Route oder höchstens 150 m davor
+    private func inTunnel() -> Bool {
+        progress?.upcomingRouteAlerts.contains { alert in
+            guard case .tunnel = alert.roadObject.kind else { return false }
+            return alert.distanceToStart < 150 && alert.distanceToStart + (alert.roadObject.length ?? 0) > -50
+        } == true
+    }
+
+    private func startTunnel(speed: CLLocationSpeed) {
+        guard let progress, let shape = progress.route.shape else { return }
+        tunnelStart = (progress.distanceTraveled, Date(), speed, shape)
+        Diag.log("Tunnel: kein Empfang – fahre mit \(Int(speed * 3.6)) km/h auf der Route weiter")
+        tunnelTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tunnelTick() }
+        }
+    }
+
+    private func tunnelTick() {
+        guard let start = tunnelStart else { return endTunnel("ohne Route") }
+        let elapsed = Date().timeIntervalSince(start.at)
+        // Spätestens nach dem Tunnel (+ 30 s) oder 15 Min. wieder dem GPS glauben
+        if elapsed > 15 * 60 { return endTunnel("nach 15 Min.") }
+        if elapsed > 30, !inTunnel() { return endTunnel("Tunnel zu Ende") }
+        let distance = start.traveled + start.speed * elapsed
+        guard let here = start.shape.coordinateFromStart(distance: distance),
+              let ahead = start.shape.coordinateFromStart(distance: distance + 10) else { return endTunnel("Routenende") }
+        let location = CLLocation(coordinate: here, altitude: accepted?.altitude ?? 0, horizontalAccuracy: 8,
+                                  verticalAccuracy: -1, course: here.direction(to: ahead), courseAccuracy: 5,
+                                  speed: start.speed, speedAccuracy: 1, timestamp: Date())
+        accepted = location
+        locations.send(location)
+    }
+
+    private func endTunnel(_ why: String) {
+        guard tunnelTimer != nil else { return }
+        tunnelTimer?.invalidate()
+        tunnelTimer = nil
+        tunnelStart = nil
+        goodSpeed = nil
+        Diag.log("Tunnel: Koppelnavigation beendet (\(why))")
     }
 
     /// Langsam (unter 2 m/s) die letzte verlässliche Richtung statt der zufälligen GPS-Richtung

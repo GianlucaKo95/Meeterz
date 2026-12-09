@@ -50,9 +50,80 @@ object SteadyLocation {
     /** Letzte verlässliche Fahrtrichtung (aus einer Messung in Fahrt) */
     private var goodCourse: Double? = null
 
+    // ---- Tunnel (wie iOS, 09.12.): kein Empfang auf einem Tunnel der Route → mit letztem Tempo die Route entlang ----
+    private val observers = java.util.concurrent.CopyOnWriteArraySet<LocationObserver>()
+    private val handler = android.os.Handler(Looper.getMainLooper())
+    private var tunnel: Triple<Double, Long, Double>? = null   // gefahrene Strecke, Start (ms), Tempo m/s
+    private var tunnelShape: com.mapbox.geojson.LineString? = null
+    private var goodSpeed: Pair<Double, Long>? = null
+
+    private fun inTunnel(): Boolean {
+        val p = NavigationController.progress.value ?: return false
+        return p.upcomingRoadObjects.any {
+            it.roadObject.objectType == com.mapbox.navigation.base.trip.model.roadobject.RoadObjectType.TUNNEL &&
+                (it.distanceToStart ?: 0.0) < 150 && (it.distanceToStart ?: 0.0) + (it.roadObject.length ?: 0.0) > -50
+        }
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            val t = tunnel ?: return
+            val shape = tunnelShape ?: return endTunnel("ohne Route")
+            val elapsed = (System.currentTimeMillis() - t.second) / 1000.0
+            if (elapsed > 15 * 60) return endTunnel("nach 15 Min.")
+            if (elapsed > 30 && !inTunnel()) return endTunnel("Tunnel zu Ende")
+            val d = t.first + t.third * elapsed
+            if (d >= com.mapbox.turf.TurfMeasurement.length(shape, com.mapbox.turf.TurfConstants.UNIT_METERS)) return endTunnel("Routenende")
+            val here = com.mapbox.turf.TurfMeasurement.along(shape, d, com.mapbox.turf.TurfConstants.UNIT_METERS)
+            val ahead = com.mapbox.turf.TurfMeasurement.along(shape, d + 10, com.mapbox.turf.TurfConstants.UNIT_METERS)
+            val loc = Location.Builder().latitude(here.latitude()).longitude(here.longitude())
+                .timestamp(System.currentTimeMillis()).monotonicTimestamp(android.os.SystemClock.elapsedRealtimeNanos())
+                .speed(t.third).speedAccuracy(1.0).horizontalAccuracy(8.0)
+                .bearing((com.mapbox.turf.TurfMeasurement.bearing(here, ahead) + 360) % 360).bearingAccuracy(5.0).build()
+            synchronized(this@SteadyLocation) { accepted = loc }
+            observers.forEach { it.onLocationUpdateReceived(listOf(loc)) }
+            handler.postDelayed(this, 1000)
+        }
+    }
+
+    private fun startTunnel(speed: Double) {
+        val p = NavigationController.progress.value ?: return
+        val geometry = p.navigationRoute.directionsRoute.geometry() ?: return
+        tunnelShape = com.mapbox.geojson.LineString.fromPolyline(geometry, 6)
+        tunnel = Triple(p.distanceTraveled.toDouble(), System.currentTimeMillis(), speed)
+        Diag.log("Tunnel: kein Empfang – fahre mit ${(speed * 3.6).toInt()} km/h auf der Route weiter")
+        handler.post(tick)
+    }
+
+    private fun endTunnel(why: String) {
+        if (tunnel == null) return
+        handler.removeCallbacks(tick)
+        tunnel = null; tunnelShape = null; goodSpeed = null
+        Diag.log("Tunnel: Koppelnavigation beendet ($why)")
+    }
+
     @Synchronized
-    private fun filtered(location: Location): Location {
+    private fun filtered(location: Location): Location? {
         val speed = location.speed ?: -1.0
+        val acc = location.horizontalAccuracy ?: 999.0
+        val good = acc <= 25 && speed >= 0
+        if (tunnel != null) {
+            // Wieder Empfang: guter Ort in Fahrt beendet die Koppelnavigation – direkt übernehmen
+            if (!good || speed <= 2) return null
+            handler.removeCallbacks(tick)
+            tunnel = null; tunnelShape = null; goodSpeed = null
+            Diag.log("Tunnel: Koppelnavigation beendet (wieder Empfang, ±${acc.toInt()} m)")
+            accepted = location; heldSince = 0L
+            return location
+        }
+        if (good && speed > 5) goodSpeed = speed to System.currentTimeMillis()
+        val gs = goodSpeed
+        val lost = acc > 40 || (speed >= 0 && speed < 1 && (gs?.first ?: 0.0) > 8)
+        if (lost && gs != null && System.currentTimeMillis() - gs.second < 20_000 && inTunnel()) {
+            tunnel = Triple(0.0, 0L, 0.0)   // sofort sperren, Start auf dem Hauptthread
+            handler.post { tunnel = null; startTunnel(gs.first) }
+            return null
+        }
         // Richtung nur aus Fahrt mit sicherer Richtung merken – langsam ist die GPS-Richtung Zufall
         val bearing = location.bearing
         if (speed >= 3 && bearing != null && (location.bearingAccuracy ?: 0.0) < 30) goodCourse = bearing
@@ -95,11 +166,12 @@ object SteadyLocation {
     private class Provider(private val inner: DeviceLocationProvider) : DeviceLocationProvider by inner {
         private val wrapped = ConcurrentHashMap<LocationObserver, LocationObserver>()
         private fun wrap(observer: LocationObserver) = wrapped.getOrPut(observer) {
-            LocationObserver { list -> observer.onLocationUpdateReceived(list.map(::filtered)) }
+            LocationObserver { list -> list.mapNotNull(::filtered).takeIf { it.isNotEmpty() }?.let(observer::onLocationUpdateReceived) }
         }
-        override fun addLocationObserver(observer: LocationObserver) = inner.addLocationObserver(wrap(observer))
-        override fun addLocationObserver(observer: LocationObserver, looper: Looper) = inner.addLocationObserver(wrap(observer), looper)
+        override fun addLocationObserver(observer: LocationObserver) { observers += observer; inner.addLocationObserver(wrap(observer)) }
+        override fun addLocationObserver(observer: LocationObserver, looper: Looper) { observers += observer; inner.addLocationObserver(wrap(observer), looper) }
         override fun removeLocationObserver(observer: LocationObserver) {
+            observers -= observer
             wrapped.remove(observer)?.let { inner.removeLocationObserver(it) }
         }
     }

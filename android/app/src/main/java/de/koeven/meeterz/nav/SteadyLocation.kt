@@ -143,9 +143,17 @@ object SteadyLocation {
                 behind(last.latitude, last.longitude, location.latitude, location.longitude, course) -> "rückwärts"
             else -> null
         }
-        if (reason == null || tooLong) {
+        // Drei verworfene Messungen in Folge, die zusammenpassen = echter neuer Weg (gewendet): nach ~2 s übernehmen
+        // statt nach 10 s (wie iOS, 09.12.)
+        val confirmed = reason != null && !tooLong && confirmedTrack(location)
+        if (reason == null || tooLong || confirmed) {
             if (tooLong) Diag.log("GPS: neuer Ort nach 10 s übernommen (${distance.toInt()} m)")
+            if (confirmed) {
+                Diag.log("GPS: neuer Weg bestätigt (3 Messungen in Folge, ${distance.toInt()} m)")
+                trackCourse?.let { goodCourse = it }
+            }
             heldSince = 0L
+            candidates.clear()
             accepted = location
             return if (speed < 2 && course != null) location.toBuilder().bearing(course).bearingAccuracy(10.0).build() else location
         }
@@ -155,6 +163,34 @@ object SteadyLocation {
                 "${(maxOf(speed, 0.0) * 3.6).toInt()} km/h (±${location.horizontalAccuracy?.toInt()} m)")
         }
         return held(last, location, standing = false)
+    }
+
+    private val candidates = ArrayDeque<Location>()
+    private var trackCourse: Double? = null
+
+    private fun bearing(a: Location, b: Location): Double {
+        val dLat = b.latitude - a.latitude
+        val dLng = (b.longitude - a.longitude) * Math.cos(Math.toRadians(a.latitude))
+        return (Math.toDegrees(Math.atan2(dLng, dLat)) + 360) % 360
+    }
+
+    private fun confirmedTrack(location: Location): Boolean {
+        candidates.addLast(location)
+        while (candidates.size > 3 || (candidates.isNotEmpty() && location.timestamp - candidates.first().timestamp >= 8000)) candidates.removeFirst()
+        trackCourse = null
+        if (candidates.size < 3 || candidates.any { (it.horizontalAccuracy ?: 999.0) > 30 }) return false
+        val (a, b, c) = Triple(candidates[0], candidates[1], candidates[2])
+        val ab = ChargePlanner.distance(a.latitude, a.longitude, b.latitude, b.longitude)
+        val bc = ChargePlanner.distance(b.latitude, b.longitude, c.latitude, c.longitude)
+        val speed = maxOf(c.speed ?: 0.0, 0.0)
+        if (!plausible(ab, (b.timestamp - a.timestamp) / 1000.0, speed) || !plausible(bc, (c.timestamp - b.timestamp) / 1000.0, speed)) return false
+        if (speed >= 3) {
+            if (ab <= 3 || bc <= 3) return false
+            val d2 = bearing(b, c)
+            if (angle(bearing(a, b), d2) > 45) return false
+            trackCourse = d2
+        }
+        return true
     }
 
     /** Letzte gute Position mit aktueller Zeit (im Stand mit Tempo 0) */

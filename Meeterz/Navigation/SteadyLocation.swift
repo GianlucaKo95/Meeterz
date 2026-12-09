@@ -103,9 +103,19 @@ final class SteadyLocation: NSObject, CLLocationManagerDelegate {
             // Vorwärts unterwegs, aber die Messung liegt hinter der letzten: wirkte wie rückwärts fahren
             reason = "rückwärts"
         }
-        if reason == nil || tooLong {
+        // Eine Störung ist ein Ausreißer – ein echter neuer Weg (gewendet, anders abgebogen) setzt sich fort. Drei
+        // verworfene Messungen in Folge, die untereinander zusammenpassen (glaubhafte Abstände, gleiche Richtung),
+        // sind darum kein Fehler mehr: übernehmen nach ~2 s statt erst nach 10 s (09.12.: Wenden wurde zu spät erkannt,
+        // dann kam der Ort mit einem Satz und Mapbox rechnete neu).
+        let confirmed = reason != nil && !tooLong && confirmedTrack(location)
+        if reason == nil || tooLong || confirmed {
             if tooLong { Diag.log("GPS: neuer Ort nach 10 s übernommen (\(Int(distance)) m)") }
+            if confirmed {
+                Diag.log("GPS: neuer Weg bestätigt (3 Messungen in Folge, \(Int(distance)) m)")
+                if let course = trackCourse { goodCourse = course }
+            }
             heldSince = nil
+            candidates = []
             accepted = location
             return withSteadyCourse(location)
         }
@@ -193,6 +203,32 @@ final class SteadyLocation: NSObject, CLLocationManagerDelegate {
         tunnelStart = nil
         goodSpeed = nil
         Diag.log("Tunnel: Koppelnavigation beendet (\(why))")
+    }
+
+    // MARK: Bestätigter neuer Weg
+
+    private var candidates: [CLLocation] = []
+    /// Richtung der bestätigten Spur (für den Pfeil gleich nach dem Wenden)
+    private var trackCourse: CLLocationDirection?
+
+    private func confirmedTrack(_ location: CLLocation) -> Bool {
+        candidates = (candidates + [location]).filter { location.timestamp.timeIntervalSince($0.timestamp) < 8 }.suffix(3)
+        trackCourse = nil
+        guard candidates.count == 3, candidates.allSatisfy({ $0.horizontalAccuracy >= 0 && $0.horizontalAccuracy <= 30 })
+        else { return false }
+        let (a, b, c) = (candidates[0], candidates[1], candidates[2])
+        let ab = b.distance(from: a), bc = c.distance(from: b)
+        let speed = max(c.speed, 0)
+        guard Self.plausible(distance: ab, seconds: b.timestamp.timeIntervalSince(a.timestamp), speed: speed),
+              Self.plausible(distance: bc, seconds: c.timestamp.timeIntervalSince(b.timestamp), speed: speed) else { return false }
+        // In Fahrt: beide Schritte in dieselbe Richtung (± 45°) – Rauschen springt hin und her
+        if speed >= 3 {
+            guard ab > 3, bc > 3 else { return false }
+            let d1 = a.coordinate.direction(to: b.coordinate), d2 = b.coordinate.direction(to: c.coordinate)
+            guard Self.angle(d1, d2) <= 45 else { return false }
+            trackCourse = d2
+        }
+        return true
     }
 
     /// Langsam (unter 2 m/s) die letzte verlässliche Richtung statt der zufälligen GPS-Richtung

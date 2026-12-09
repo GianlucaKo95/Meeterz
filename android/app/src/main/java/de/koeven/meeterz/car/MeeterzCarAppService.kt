@@ -215,11 +215,17 @@ class MeeterzCarSession : Session() {
         lifecycleScope.launch {
             de.koeven.meeterz.sound.SoundMoments.notices.collect { n -> CarToast.makeText(carContext, n.text, CarToast.LENGTH_LONG).show() }
         }
-        // Alle 30 s (wie der CarPlay-Takt): Mitfahrer, „fährt auch hierher“, Konvoi
+        // Mitfahrer alle 10 s (schneller erkannt, wie CarPlay 09.12.)
+        lifecycleScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(10_000)
+                de.koeven.meeterz.social.Passengers.check { askPassenger(it) }
+            }
+        }
+        // Alle 30 s (wie der CarPlay-Takt): „fährt auch hierher“, Konvoi
         lifecycleScope.launch {
             while (true) {
                 kotlinx.coroutines.delay(30_000)
-                de.koeven.meeterz.social.Passengers.check { askPassenger(it) }
                 de.koeven.meeterz.social.Convoy.announceHeadingHere { title, subtitle, _ ->
                     CarToast.makeText(carContext, "$title – $subtitle", CarToast.LENGTH_LONG).show()
                 }

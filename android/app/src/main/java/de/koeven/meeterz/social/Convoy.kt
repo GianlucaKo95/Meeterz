@@ -210,20 +210,27 @@ object Passengers {
     /** Fahrt vorbei (Android Auto getrennt) */
     fun reset() { ridingNow.clear(); asked.clear(); _version.value++ }
 
-    /** Alle 30 s: wer fährt seit ≥ 1,5 Min. zeitgleich dicht bei mir? ask gibt zurück, ob die Frage erschien */
+    /**
+     * Alle 10 s: wer fährt seit ≥ 30 s zeitgleich dicht bei mir? ask gibt zurück, ob die Frage erschien.
+     * Schneller als vorher (30-s-Takt, 60 s Spanne, Nachfragen alle 60 s) – wie iOS, 09.12.
+     */
     fun check(ask: (FriendRow) -> Boolean) {
         val r = riding
         val now = System.currentTimeMillis()
         val live = AppState.hub.positions.value
+        val me = AppState.lastLocation
         val poke = mutableListOf<String>()
         for (f in AppState.friends.value.filter { it.isAccepted }) {
             val id = f.friendId
             if (id in r || id in asked) continue
-            if (SoundMoments.isCompanion(id, 2, 60.0)) { if (ask(f)) asked += id; continue }
+            if (SoundMoments.isCompanion(id, 2, 30.0)) { if (ask(f)) asked += id; continue }
             // Nah dran, aber die Position ist alt (Handy in der Tasche meldet sich im Hintergrund selten):
-            // frische Position anfordern, sonst fehlen die Messpunkte für die Erkennung (wie iOS)
-            val age = live[id]?.ageSeconds ?: continue
-            if ((SoundMoments.lastDistance(id) ?: Double.MAX_VALUE) < 300 && age > 30 && now - (pokedAt[id] ?: 0) > 60_000) {
+            // frische Position anfordern, sonst fehlen die Messpunkte. Auch ohne eigenen Messpunkt: dann zählt
+            // sein letzter Ort zu mir jetzt (vorher wurde in genau dem Fall nie nachgefragt)
+            val p = live[id] ?: continue
+            val near = SoundMoments.lastDistance(id)?.let { it < 300 }
+                ?: me?.let { de.koeven.meeterz.nav.meters(p.lat, p.lng, it.latitude, it.longitude) < 300 } ?: false
+            if (near && (me?.speed ?: 0f) > 2f && p.ageSeconds > 15 && now - (pokedAt[id] ?: 0) > 20_000) {
                 poke += id; pokedAt[id] = now
             }
         }

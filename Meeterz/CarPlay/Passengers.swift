@@ -120,21 +120,30 @@ final class Passengers {
         return wasFar ? .catchUp : nil
     }
 
-    /// Alle 30 s aus CarPlay: wer fährt seit ≥ 1,5 Minuten zeitgleich dicht bei mir?
+    /// Alle 10 s aus CarPlay: wer fährt seit ≥ 30 s zeitgleich dicht bei mir?
     /// Freundespositionen kommen verzögert – darum zählt der Abstand zu meiner Position zu ihrem Zeitstempel.
+    /// Schneller als vorher (30-s-Takt, 60 s Spanne, Nachfragen alle 60 s): Die Frage kam erst ~2 Min. nach dem
+    /// Losfahren (07.12. 17:39 → 17:41). Ein Mitfahrer hat ab dem ersten Meter dieselbe Spur wie ich.
     func check(ask: (FriendRow) -> Bool) {
         let app = AppModel.shared
+        let me = app.location.lastLocation
         var poke: [UUID] = []
         for item in app.friendsOnMapIncludingPassengers {
             let id = item.friend.friendId
             observe(id, item.position)
             guard !riding.contains(id), !asked.contains(id) else { continue }
-            if isCompanion(id, minSamples: 2, minSpan: 60) {
+            if isCompanion(id, minSamples: 2, minSpan: 30) {
                 if ask(item.friend) { asked.insert(id) }   // nur als „gefragt“ merken, wenn die Frage auch erschien
-            } else if let last = samples[id]?.last, last.distance < 300, item.position.age > 30,
-                      Date().timeIntervalSince(pokedAt[id] ?? .distantPast) > 60 {
-                // Nah dran, aber die Position ist alt: Ein Handy in der Tasche meldet sich im Hintergrund selten.
-                // Frische Position anfordern (stiller Push), sonst fehlen die Messpunkte für die Erkennung.
+                continue
+            }
+            // Nah dran, aber die Position ist alt: Ein Handy in der Tasche meldet sich im Hintergrund selten.
+            // Frische Position anfordern (stiller Push), sonst fehlen die Messpunkte für die Erkennung. Auch ohne
+            // eigenen Messpunkt (alte Freundesposition von vor meiner Spur): dann zählt sein letzter Ort zu mir jetzt –
+            // vorher wurde in genau dem Fall nie nachgefragt.
+            let near = samples[id]?.last.map { $0.distance < 300 }
+                ?? me.map { item.position.coordinate.distance(to: $0.coordinate) < 300 } ?? false
+            if near, (me?.speed ?? 0) > 2, item.position.age > 15,
+               Date().timeIntervalSince(pokedAt[id] ?? .distantPast) > 20 {
                 poke.append(id)
                 pokedAt[id] = Date()
             }
@@ -197,7 +206,13 @@ extension CarPlayController {
         // Auch während der Fahrt fragen (vorher nie – wer erst nach dem Losfahren erkannt wurde, blieb draußen).
         // Nur nicht in der ersten Minute nach dem Ende, da wechselt CarPlay gerade die Ansicht.
         guard Date().timeIntervalSince(navigationEndedAt) > 60 else { return false }
-        guard let template = alertTemplate, template.currentNavigationAlert == nil else { return false }
+        // Auch im Dashboard (zwei Knöpfe „fährt mit“ / „Nein“) – vorher nur in der großen Karte, die man im
+        // Dashboard-Betrieb nicht sieht (09.12.)
+        CarPlayDashboard.shared.askPassenger(friend)
+        guard let template = alertTemplate, template.currentNavigationAlert == nil else {
+            Diag.log("Mitfahrer-Frage (nur Dashboard): \(friend.displayName)")
+            return CarPlayDashboard.shared.dashboardController != nil
+        }
         _ = template
         Diag.log("Mitfahrer-Frage: \(friend.displayName)")
         let first = friend.firstName
@@ -205,9 +220,12 @@ extension CarPlayController {
             Task { @MainActor in
                 Passengers.shared.setRiding(friend.friendId, true)
                 self?.refreshFriendsAfterPassengerChange()
+                CarPlayDashboard.shared.passengerAnswered()
             }
         }
-        let no = CPAlertAction(title: String(localized: "Nein"), style: .cancel) { _ in }
+        let no = CPAlertAction(title: String(localized: "Nein"), style: .cancel) { _ in
+            Task { @MainActor in CarPlayDashboard.shared.passengerAnswered() }
+        }
         let image = AvatarRenderer.image(initials: friend.initials, color: FriendPalette.uiColor(for: friend.friendId),
                                          faded: false, photo: AppModel.shared.avatars.image(for: friend.friendId))
         let alert = CPNavigationAlert(

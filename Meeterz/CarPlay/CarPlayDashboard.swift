@@ -369,9 +369,64 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
     /// Ist niemand sichtbar: Zuhause und Arbeit. (Apple erlaubt Apps hier höchstens zwei Knöpfe.)
     ///
     /// Ohne Knöpfe zeigte CarPlay im Dashboard vor einer Route nur Platzhalter.
+    /// Offene Mitfahrer-Frage: belegt beide Dashboard-Knöpfe, bis sie beantwortet ist (höchstens 2 Min.)
+    private var passengerQuestion: (friend: FriendRow, until: Date)?
+
+    func askPassenger(_ friend: FriendRow) {
+        passengerQuestion = (friend, Date().addingTimeInterval(120))
+        updateShortcuts()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 121) { [weak self] in
+            MainActor.assumeIsolated { self?.updateShortcuts() }
+        }
+    }
+
+    /// Die gleiche Frage in der großen Karte schließen (nur diese, keinen anderen Hinweis)
+    static func dismissPassengerAlert(_ f: FriendRow) {
+        guard let template = CarPlayController.shared.alertTemplate,
+              template.currentNavigationAlert?.titleVariants.first?.contains(f.firstName) == true else { return }
+        template.dismissNavigationAlert(animated: true) { _ in }
+    }
+
+    /// In der großen Karte oder hier beantwortet
+    func passengerAnswered() {
+        guard passengerQuestion != nil else { return }
+        passengerQuestion = nil
+        updateShortcuts()
+    }
+
     func updateShortcuts() {
         guard let controller = dashboardController else { return }
         let app = AppModel.shared
+        if let question = passengerQuestion, question.until > Date(), !Passengers.shared.riding.contains(question.friend.friendId) {
+            let f = question.friend
+            let key = "passenger-\(f.friendId)"
+            guard key != shortcutKey else { return }
+            shortcutKey = key
+            Diag.log("\(name): Mitfahrer-Frage \(f.displayName)")
+            let config = UIImage.SymbolConfiguration(pointSize: 26, weight: .semibold)
+            let avatar = AvatarRenderer.image(initials: f.initials, color: FriendPalette.uiColor(for: f.friendId),
+                                              faded: false, photo: app.avatars.image(for: f.friendId))
+            controller.shortcutButtons = [
+                CPDashboardButton(titleVariants: [String(localized: "\(f.firstName) fährt mit")],
+                                  subtitleVariants: [String(localized: "Ja, im Konvoi")], image: avatar) { _ in
+                    Task { @MainActor in
+                        Passengers.shared.setRiding(f.friendId, true)
+                        CarPlayController.shared.refreshFriendsAfterPassengerChange()
+                        CarPlayDashboard.dismissPassengerAlert(f)
+                        CarPlayDashboard.shared.passengerAnswered()
+                    }
+                },
+                CPDashboardButton(titleVariants: [String(localized: "Fährt nicht mit")], subtitleVariants: [],
+                                  image: UIImage(systemName: "xmark.circle", withConfiguration: config) ?? UIImage()) { _ in
+                    Task { @MainActor in
+                        CarPlayDashboard.dismissPassengerAlert(f)
+                        CarPlayDashboard.shared.passengerAnswered()
+                    }
+                },
+            ]
+            return
+        }
+        passengerQuestion = nil
         let me = app.location.lastLocation?.coordinate
         let friends = app.friendsOnMap
             .sorted { a, b in

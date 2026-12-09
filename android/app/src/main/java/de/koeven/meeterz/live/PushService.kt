@@ -87,13 +87,12 @@ class PushService : FirebaseMessagingService() {
             }
         }
 
-        @SuppressLint("MissingPermission")
         /**
          * Ein Freund fragt nach meinem Standort: frisch orten statt der letzten bekannten Position (die konnte Minuten
          * alt sein – die Mitfahrer-Erkennung im Auto des Freundes wartete dann vergeblich, wie iOS 09.12.).
          * Die letzte bekannte geht sofort raus, wenn sie jünger als 20 s ist; sonst nach dem frischen Fix (max. ~10 s).
          */
-        @android.annotation.SuppressLint("MissingPermission")
+        @SuppressLint("MissingPermission")
         private fun sendLocationOnce(context: Context) {
             val profile = (AppState.auth.state.value as? AuthRepository.State.Ready)?.profile ?: return
             val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager

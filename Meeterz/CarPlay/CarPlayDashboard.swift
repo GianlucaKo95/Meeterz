@@ -372,12 +372,41 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
     /// Offene Mitfahrer-Frage: belegt beide Dashboard-Knöpfe, bis sie beantwortet ist (höchstens 2 Min.)
     private var passengerQuestion: (friend: FriendRow, until: Date)?
 
+    /// Fenster mit der Frage oben links (auch während der Navigation – dann zeigt CarPlay statt der Knöpfe die
+    /// Abbiegehinweise, die Knöpfe allein reichten nicht, 09.12.). Tippen aufs Dashboard öffnet Meeterz mit der Frage.
+    private var passengerCard: SuggestionCardView?
+
     func askPassenger(_ friend: FriendRow) {
         passengerQuestion = (friend, Date().addingTimeInterval(120))
         updateShortcuts()
+        updatePassengerCard()
         DispatchQueue.main.asyncAfter(deadline: .now() + 121) { [weak self] in
-            MainActor.assumeIsolated { self?.updateShortcuts() }
+            MainActor.assumeIsolated {
+                self?.updateShortcuts()
+                self?.updatePassengerCard()
+            }
         }
+    }
+
+    func reaskPassengerIfOpen() {
+        guard let q = passengerQuestion, q.until > Date(), !Passengers.shared.riding.contains(q.friend.friendId) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            MainActor.assumeIsolated { _ = CarPlayController.shared.askPassenger(q.friend) }
+        }
+    }
+
+    private func updatePassengerCard() {
+        let open = passengerQuestion.flatMap { q in
+            q.until > Date() && !Passengers.shared.riding.contains(q.friend.friendId) ? q.friend : nil
+        }
+        let navigating = AppModel.shared.navigation.isNavigating
+        SuggestionCardView.place(&passengerCard, fill: open.map { f in { card in
+            card.show(symbol: "person.2.fill", title: String(localized: "Fährt \(f.firstName) bei dir mit?"),
+                      destination: "",
+                      detail: navigating ? String(localized: "Tippen zum Antworten") : String(localized: "Antwort über die Knöpfe"))
+        } }, in: window?.rootViewController?.view, rightAligned: false)
+        // Solange die Frage steht, verdeckt sie das Vorschlagsfenster an derselben Stelle
+        suggestionCard?.isHidden = passengerCard != nil
     }
 
     /// Die gleiche Frage in der großen Karte schließen (nur diese, keinen anderen Hinweis)
@@ -392,6 +421,7 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
         guard passengerQuestion != nil else { return }
         passengerQuestion = nil
         updateShortcuts()
+        updatePassengerCard()
     }
 
     func updateShortcuts() {

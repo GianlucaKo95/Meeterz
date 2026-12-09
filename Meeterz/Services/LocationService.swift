@@ -103,6 +103,16 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         apply()
     }
 
+    /// Ein Freund fragt nach meinem Standort (stiller Push): kurz richtig orten statt nur eines Einzel-Fixes. Ein
+    /// Einzel-Fix hat oft keine Geschwindigkeit – dann blieb das Handy eines Mitfahrers im Sparmodus und meldete sich
+    /// nur alle paar hundert Meter, die Mitfahrer-Erkennung im Auto dauerte Minuten (09.12.). Steht man, geht es nach
+    /// 30 s wieder in den Sparmodus.
+    func wakeForRequest() {
+        guard mode == .saving else { return }
+        lastMovingAt = Date()
+        apply()
+    }
+
     func setCarPlay(_ value: Bool) {
         let wasConnected = carPlay
         carPlay = value

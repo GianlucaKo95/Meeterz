@@ -198,6 +198,7 @@ final class AppModel {
         }
         await startSession()
         guard let profile, profile.isSharingNow else { return false }
+        location.wakeForRequest()
         guard let fix = await location.currentFix(timeout: 12) else { return false }
         await hub.publish(fix, userId: profile.id, sharingEnabled: true, force: true)
         return true

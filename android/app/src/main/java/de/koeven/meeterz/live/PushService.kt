@@ -88,17 +88,35 @@ class PushService : FirebaseMessagingService() {
         }
 
         @SuppressLint("MissingPermission")
+        /**
+         * Ein Freund fragt nach meinem Standort: frisch orten statt der letzten bekannten Position (die konnte Minuten
+         * alt sein – die Mitfahrer-Erkennung im Auto des Freundes wartete dann vergeblich, wie iOS 09.12.).
+         * Die letzte bekannte geht sofort raus, wenn sie jünger als 20 s ist; sonst nach dem frischen Fix (max. ~10 s).
+         */
+        @android.annotation.SuppressLint("MissingPermission")
         private fun sendLocationOnce(context: Context) {
             val profile = (AppState.auth.state.value as? AuthRepository.State.Ready)?.profile ?: return
             val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            val loc = runCatching {
-                listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }
-            }.getOrNull() ?: return
-            AppState.lastLocation = loc
-            AppState.scope.launch {
-                AppState.hub.startPublishing(profile.id)
-                AppState.hub.publish(loc, profile.id, profile.sharingEnabled, force = true)
+            fun publish(loc: android.location.Location) {
+                AppState.lastLocation = loc
+                AppState.scope.launch {
+                    AppState.hub.startPublishing(profile.id)
+                    AppState.hub.publish(loc, profile.id, profile.sharingEnabled, force = true)
+                }
             }
+            val last = runCatching {
+                listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).mapNotNull { manager.getLastKnownLocation(it) }.maxByOrNull { it.time }
+            }.getOrNull()
+            if (last != null && System.currentTimeMillis() - last.time < 20_000) { publish(last); return }
+            val provider = if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
+            val cancel = android.os.CancellationSignal()
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ cancel.cancel() }, 10_000)
+            runCatching {
+                androidx.core.location.LocationManagerCompat.getCurrentLocation(manager, provider, cancel,
+                    androidx.core.content.ContextCompat.getMainExecutor(context)) { fresh ->
+                    (fresh ?: last)?.let { publish(it) }
+                }
+            }.onFailure { last?.let { publish(it) } }
         }
 
         fun show(context: Context, title: String, body: String) {

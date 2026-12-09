@@ -19,3 +19,12 @@ class FriendRouteRunsTest {
         assertEquals(listOf(false), FriendRouteRuns.runs(listOf(6.700 to 51.400, 6.700 to 51.410), null, mine).map { it.shared })
     }
 }
+
+class PassedBetweenTest {
+    @Test fun oncomingPassed() {
+        assertEquals(true, de.koeven.meeterz.sound.passedBetween(51.405 to 6.70, 51.395 to 6.7003, 51.395 to 6.70, 51.405 to 6.7003, 30.0))
+    }
+    @Test fun parallelRoadNotPassed() {
+        assertEquals(false, de.koeven.meeterz.sound.passedBetween(51.405 to 6.706, 51.395 to 6.706, 51.395 to 6.70, 51.405 to 6.70, 30.0))
+    }
+}

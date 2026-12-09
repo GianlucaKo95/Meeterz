@@ -23,3 +23,25 @@ final class FriendRouteRunsTests: XCTestCase {
         XCTAssertEqual(FriendRouteRuns.runs(friend: friend, position: nil, mine: mine).map(\.shared), [false])
     }
 }
+
+final class PassedBetweenTests: XCTestCase {
+    private func c(_ lat: Double, _ lng: Double) -> CLLocationCoordinate2D { .init(latitude: lat, longitude: lng) }
+
+    /// Gegenverkehr auf derselben Straße: er von Nord nach Süd, ich von Süd nach Nord, 30 s – vorbei
+    func testOncomingPassed() {
+        XCTAssertTrue(Passengers.passedBetween(friend: (c(51.405, 6.70), c(51.395, 6.7003)),
+                                               me: (c(51.395, 6.70), c(51.405, 6.7003)), seconds: 30))
+    }
+
+    /// Parallelstraße 400 m daneben: nicht vorbei
+    func testParallelRoadNotPassed() {
+        XCTAssertFalse(Passengers.passedBetween(friend: (c(51.405, 6.706), c(51.395, 6.706)),
+                                                me: (c(51.395, 6.70), c(51.405, 6.70)), seconds: 30))
+    }
+
+    /// Noch aufeinander zu (nicht vorbei)
+    func testStillApproaching() {
+        XCTAssertFalse(Passengers.passedBetween(friend: (c(51.410, 6.70), c(51.405, 6.70)),
+                                                me: (c(51.390, 6.70), c(51.395, 6.70)), seconds: 30))
+    }
+}

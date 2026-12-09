@@ -46,7 +46,7 @@ object SoundMoments {
     private val lateNotified = mutableMapOf<String, Long>()
 
     fun reset() {
-        samples.clear(); lastFix.clear(); lastEncounter.clear(); announced.clear(); meetupAway.clear(); meetupDistance.clear()
+        samples.clear(); lastFix.clear(); myAtLastFix.clear(); passedAt.clear(); lastEncounter.clear(); announced.clear(); meetupAway.clear(); meetupDistance.clear()
         journeyRoute.clear(); lateAnnounced.clear(); lateNotified.clear(); departedPending.clear(); lateSeen.clear(); arrivedSeen.clear()
     }
 
@@ -65,6 +65,9 @@ object SoundMoments {
     // Begegnung
 
     private val lastFix = mutableMapOf<String, Triple<Double, Double, Double>>()
+    private val myAtLastFix = mutableMapOf<String, Pair<Double, Double>>()
+    private val passedAt = mutableMapOf<String, Double>()
+
 
     private fun observe(id: String, p: LivePosition) {
         val list = samples.getOrPut(id) { mutableListOf() }
@@ -78,7 +81,11 @@ object SoundMoments {
         val prev = lastFix[id]
         if (heading == null && prev != null && p.ts - prev.third < 120 && ChargePlanner.distance(prev.first, prev.second, p.lat, p.lng) > 30)
             heading = ChargePlanner.bearing(prev.first, prev.second, p.lat, p.lng)
+        val myPrev = myAtLastFix[id]
+        if (prev != null && myPrev != null &&
+            passedBetween(prev.first to prev.second, p.lat to p.lng, myPrev, me.latitude to me.longitude, p.ts - prev.third)) passedAt[id] = p.ts
         lastFix[id] = Triple(p.lat, p.lng, p.ts)
+        myAtLastFix[id] = me.latitude to me.longitude
         if (heading != null && me.hasBearing() && me.speed > 2) {
             val diff = abs(((heading - me.bearing + 540) % 360) - 180)
             same = diff < 50
@@ -117,6 +124,7 @@ object SoundMoments {
         val now = list.lastOrNull() ?: return null
         if (!now.moving || !now.friendMoving || System.currentTimeMillis() / 1000.0 - now.ts > 60) return null
         if ((now.headingDiff ?: 0.0) >= 135 && now.distance < 150 && !isCompanion(id)) return Encounter.PASS
+        if (passedAt[id]?.let { now.ts - it < 1 } == true && !isCompanion(id)) return Encounter.PASS
         if (list.size < 2) return null
         val prev = list[list.size - 2]
         val together = listOf(prev, now).all { it.distance < 150 && (it.headingDiff?.let { d -> d <= 35 } ?: false) && it.moving } &&
@@ -240,4 +248,27 @@ object SoundMoments {
         val f = AppState.friends.value.firstOrNull { it.friendId == friendId } ?: return
         fire(SoundMoment.ACCEPTED, f, tr("%@ hat dein Treffen angenommen", f.firstName), key = meetupId)
     }
+}
+
+/**
+ * Zwischen zwei Freundesmeldungen aneinander vorbeigefahren? (wie iOS Passengers.passedBetween, 09.12.)
+ * Relative Bewegung als Gerade über ≤ 45 s: kleinster Abstand < 150 m, vorher aufeinander zu, danach auseinander,
+ * beide Bewegungen ≥ 135° gegeneinander und je ≥ 100 m. Punkte als (lat, lng).
+ */
+fun passedBetween(f1: Pair<Double, Double>, f2: Pair<Double, Double>, m1: Pair<Double, Double>, m2: Pair<Double, Double>, seconds: Double): Boolean {
+    if (seconds <= 0 || seconds > 45) return false
+    val kx = 111_320 * kotlin.math.cos(Math.toRadians(m2.first))
+    fun xy(p: Pair<Double, Double>) = (p.second - m2.second) * kx to (p.first - m2.first) * 111_320
+    val a1 = xy(f1); val a2 = xy(f2); val b1 = xy(m1); val b2 = xy(m2)
+    val fx = a2.first - a1.first; val fy = a2.second - a1.second
+    val mx = b2.first - b1.first; val my = b2.second - b1.second
+    val fl = kotlin.math.hypot(fx, fy); val ml = kotlin.math.hypot(mx, my)
+    if (fl < 100 || ml < 100) return false
+    if ((fx * mx + fy * my) / (fl * ml) > kotlin.math.cos(Math.toRadians(135.0))) return false
+    val r1x = a1.first - b1.first; val r1y = a1.second - b1.second
+    val r2x = a2.first - b2.first; val r2y = a2.second - b2.second
+    val dx = r2x - r1x; val dy = r2y - r1y
+    if (r1x * dx + r1y * dy >= 0 || r2x * dx + r2y * dy <= 0) return false
+    val t = (-(r1x * dx + r1y * dy) / (dx * dx + dy * dy)).coerceIn(0.0, 1.0)
+    return kotlin.math.hypot(r1x + t * dx, r1y + t * dy) < 150
 }

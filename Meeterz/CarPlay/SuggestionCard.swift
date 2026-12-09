@@ -60,12 +60,26 @@ final class SuggestionCardView: UIView {
         detail.frame = CGRect(x: x, y: y, width: w, height: 19)
     }
 
+    /// Beliebiger Inhalt im gleichen Fenster (z. B. die Mitfahrer-Frage im Dashboard)
+    func show(symbol: String, title: String, destination: String, detail: String) {
+        icon.image = UIImage(systemName: symbol)
+        self.title.text = title
+        self.destination.text = destination
+        self.destination.isHidden = destination.isEmpty
+        self.detail.text = detail
+        setNeedsLayout()
+    }
+
     /// Fenster in `host` anzeigen bzw. aktualisieren (nil = entfernen). `rightAligned`: rechts oben statt links oben.
     static func place(_ card: inout SuggestionCardView?, suggestion: RouteSuggestions.Suggestion?, in host: UIView?, rightAligned: Bool) {
-        guard let suggestion, let host else { card?.removeFromSuperview(); card = nil; return }
+        place(&card, fill: suggestion.map { s in { $0.show(s) } }, in: host, rightAligned: rightAligned)
+    }
+
+    static func place(_ card: inout SuggestionCardView?, fill: ((SuggestionCardView) -> Void)?, in host: UIView?, rightAligned: Bool) {
+        guard let fill, let host else { card?.removeFromSuperview(); card = nil; return }
         let view = card ?? SuggestionCardView()
         if view.superview !== host { view.removeFromSuperview(); host.addSubview(view) }
-        view.show(suggestion)
+        fill(view)
         let safe = host.bounds.inset(by: host.safeAreaInsets)
         let size = view.fit(maxWidth: min(380, max(180, safe.width - 20)))
         // Zu kleine Anzeige (z. B. Kombiinstrument): lieber kein Fenster, als die Route zu verdrängen

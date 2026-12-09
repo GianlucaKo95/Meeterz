@@ -34,7 +34,11 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
 
     /// Zurück aus einer anderen App (z. B. Musik): Karte sofort auf den jetzigen Standort, statt hinterherzufahren
     func sceneWillEnterForeground(_ scene: UIScene) {
-        MainActor.assumeIsolated { CarPlayController.shared.catchUpCamera() }
+        MainActor.assumeIsolated {
+            CarPlayController.shared.catchUpCamera()
+            // Vom Dashboard aus der Mitfahrer-Frage geöffnet: Frage erneut zeigen (die erste ist nach 20 s weg)
+            CarPlayDashboard.shared.reaskPassengerIfOpen()
+        }
     }
 
     /// Vom Dashboard geöffnet (meeterz://carplay/route): die große Ansicht ist jetzt vorn – Fahrt starten

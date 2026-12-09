@@ -61,12 +61,18 @@ final class Passengers {
     }
     @ObservationIgnored private var samples: [UUID: [Sample]] = [:]
     @ObservationIgnored private var lastFix: [UUID: (coordinate: CLLocationCoordinate2D, ts: TimeInterval)] = [:]
+    /// Mein Ort zum Zeitpunkt der letzten Freundesposition (für die nächste Begegnungsrechnung)
+    @ObservationIgnored private var myAtLastFix: [UUID: CLLocationCoordinate2D] = [:]
+    /// Zwischen zwei Meldungen im Gegenverkehr aneinander vorbeigefahren (Zeitpunkt der zweiten Meldung)
+    @ObservationIgnored private var passedAt: [UUID: TimeInterval] = [:]
 
     func reset() {
         ridingNow = []
         asked = []
         samples = [:]
         lastFix = [:]
+        myAtLastFix = [:]
+        passedAt = [:]
     }
 
     /// Neue Freundesposition einordnen (bei jeder eigenen Meldung aufgerufen; je Zeitstempel nur einmal).
@@ -84,7 +90,12 @@ final class Passengers {
         if friendHeading == nil, let prev = lastFix[id], p.ts - prev.ts < 120, prev.coordinate.distance(to: p.coordinate) > 30 {
             friendHeading = prev.coordinate.bearing(to: p.coordinate)
         }
+        if let prev = lastFix[id], let myPrev = myAtLastFix[id],
+           Self.passedBetween(friend: (prev.coordinate, p.coordinate), me: (myPrev, me.coordinate), seconds: p.ts - prev.ts) {
+            passedAt[id] = p.ts
+        }
         lastFix[id] = (p.coordinate, p.ts)
+        myAtLastFix[id] = me.coordinate
         if let heading = friendHeading, me.course >= 0, me.speed > 2 {
             let diff = abs((heading - me.course + 540).truncatingRemainder(dividingBy: 360) - 180)
             same = diff < 50
@@ -96,6 +107,33 @@ final class Passengers {
         list.removeAll { p.ts - $0.ts > 10 * 60 }
         samples[id] = list
         return sample
+    }
+
+    /// Zwischen zwei Freundesmeldungen aneinander vorbeigefahren? Ein Handy im Hintergrund meldet sich nur alle paar
+    /// Sekunden – bei Gegenverkehr ist man aber nur ~5 s unter 150 m. Darum die Begegnung aus beiden Spuren rechnen
+    /// (09.12.): relative Bewegung als Gerade, kleinster Abstand < 150 m, vorher aufeinander zu, danach auseinander,
+    /// beide Bewegungen ≥ 135° gegeneinander und je ≥ 100 m. Nur über höchstens 45 s – länger biegen Straßen zu sehr ab.
+    nonisolated static func passedBetween(friend: (CLLocationCoordinate2D, CLLocationCoordinate2D),
+                                          me: (CLLocationCoordinate2D, CLLocationCoordinate2D), seconds: TimeInterval) -> Bool {
+        guard seconds > 0, seconds <= 45 else { return false }
+        let lat0 = me.1.latitude * .pi / 180
+        func xy(_ c: CLLocationCoordinate2D) -> (x: Double, y: Double) {
+            ((c.longitude - me.1.longitude) * 111_320 * cos(lat0), (c.latitude - me.1.latitude) * 111_320)
+        }
+        let f1 = xy(friend.0), f2 = xy(friend.1), m1 = xy(me.0), m2 = xy(me.1)
+        let fv = (x: f2.x - f1.x, y: f2.y - f1.y), mv = (x: m2.x - m1.x, y: m2.y - m1.y)
+        let fl = hypot(fv.x, fv.y), ml = hypot(mv.x, mv.y)
+        guard fl >= 100, ml >= 100 else { return false }
+        let cosAngle = (fv.x * mv.x + fv.y * mv.y) / (fl * ml)
+        guard cosAngle <= cos(135 * .pi / 180) else { return false }
+        let r1 = (x: f1.x - m1.x, y: f1.y - m1.y), r2 = (x: f2.x - m2.x, y: f2.y - m2.y)
+        let d = (x: r2.x - r1.x, y: r2.y - r1.y)
+        let approaching = r1.x * d.x + r1.y * d.y < 0
+        let receding = r2.x * d.x + r2.y * d.y > 0
+        guard approaching, receding else { return false }
+        let l2 = d.x * d.x + d.y * d.y
+        let t = max(0, min(1, -(r1.x * d.x + r1.y * d.y) / l2))
+        return hypot(r1.x + t * d.x, r1.y + t * d.y) < 150
     }
 
     /// Fährt dicht mit mir: die letzten zeitgleichen Messpunkte (≥ 2) alle unter 150 m, mindestens einer davon in Fahrt.
@@ -128,6 +166,7 @@ final class Passengers {
         guard let list = samples[id], let now = list.last, now.moving, now.friendMoving,
               Date().timeIntervalSince1970 - now.ts < 60 else { return nil }
         if let diff = now.headingDiff, diff >= 135, now.distance < 150, !isCompanion(id) { return .pass }
+        if let at = passedAt[id], now.ts - at < 1, !isCompanion(id) { return .pass }
         guard list.count >= 2 else { return nil }
         let prev = list[list.count - 2]
         let together = [prev, now].allSatisfy { $0.distance < 150 && ($0.headingDiff.map { $0 <= 35 } ?? false) && $0.moving }

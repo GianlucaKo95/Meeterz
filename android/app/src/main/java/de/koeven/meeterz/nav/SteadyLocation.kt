@@ -126,7 +126,13 @@ object SteadyLocation {
         }
         // Richtung nur aus Fahrt mit sicherer Richtung merken – langsam ist die GPS-Richtung Zufall
         val bearing = location.bearing
-        if (speed >= 3 && bearing != null && (location.bearingAccuracy ?: 0.0) < 30) goodCourse = bearing
+        // Ab ~5 km/h mit genauer Richtung, sonst aus der Bewegung selbst – beim Wenden dreht der Pfeil sofort mit (wie iOS, 09.12.)
+        val prev = accepted
+        val bAcc = location.bearingAccuracy
+        if (bearing != null && ((bAcc != null && speed >= 1.5 && bAcc <= 20) || (bAcc == null && speed >= 3))) goodCourse = bearing
+        else if (speed >= 1 && (location.horizontalAccuracy ?: 999.0) <= 10 && prev != null && (prev.horizontalAccuracy ?: 999.0) <= 10 &&
+            location.timestamp > prev.timestamp &&
+            ChargePlanner.distance(prev.latitude, prev.longitude, location.latitude, location.longitude) >= 6) goodCourse = bearing(prev, location)
         val last = accepted
         if (last == null || location.horizontalAccuracy == null) { accepted = location; return location }
         // Nachzügler nie verwenden – sie ließen den Pfeil zurückspringen

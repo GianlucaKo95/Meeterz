@@ -76,9 +76,14 @@ final class SteadyLocation: NSObject, CLLocationManagerDelegate {
         case .emit(let l): return l
         case .suppress: return nil
         }
-        // Richtung nur aus Fahrt mit sicherer Richtung merken – langsam ist die GPS-Richtung Zufall
-        if location.speed >= 3, location.course >= 0, location.courseAccuracy >= 0, location.courseAccuracy < 30 {
+        // Richtung merken, sobald sie sicher ist. Vorher erst ab 11 km/h: Beim Wenden (langsam) blieb der Pfeil in der
+        // alten Richtung stehen, bis man wieder schneller war (09.12.). Jetzt ab ~5 km/h, wenn das GPS die Richtung
+        // genau kennt – und sonst aus der Bewegung selbst (≥ 6 m zwischen zwei genauen Messungen).
+        if location.speed >= 1.5, location.course >= 0, location.courseAccuracy >= 0, location.courseAccuracy <= 20 {
             goodCourse = location.course
+        } else if location.speed >= 1, location.horizontalAccuracy <= 10, let last = accepted, last.horizontalAccuracy <= 10,
+                  location.timestamp > last.timestamp, location.distance(from: last) >= 6 {
+            goodCourse = last.coordinate.direction(to: location.coordinate)
         }
         guard let last = accepted else {
             accepted = location

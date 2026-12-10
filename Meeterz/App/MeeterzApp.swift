@@ -74,6 +74,7 @@ struct MeeterzApp: App {
                 .tint(Theme.accent)
                 .onAppear { AppAppearance.apply() }
                 .task { await AppModel.shared.auth.start() }
+                .task { await Distribution.check() }
         }
     }
 }

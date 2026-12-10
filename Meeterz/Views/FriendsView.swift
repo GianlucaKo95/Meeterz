@@ -543,8 +543,11 @@ struct FriendsView: View {
             NavigationLink { settingsPage("Datenschutz") { privacySettings } } label: {
                 Label("Datenschutz", systemImage: "hand.raised")
             }
-            NavigationLink { settingsPage("Für Entwickler") { developerSettings } } label: {
-                Label("Für Entwickler", systemImage: "wrench.and.screwdriver")
+            // Nur in TestFlight/Xcode – im App Store braucht niemand das Protokoll (10.12.)
+            if !Distribution.isAppStore {
+                NavigationLink { settingsPage("Für Entwickler") { developerSettings } } label: {
+                    Label("Für Entwickler", systemImage: "wrench.and.screwdriver")
+                }
             }
             LabeledContent("Version", value: Self.versionText)
         }

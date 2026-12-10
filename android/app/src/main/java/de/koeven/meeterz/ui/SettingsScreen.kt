@@ -187,8 +187,11 @@ fun SettingsScreen(onClose: () -> Unit) {
                     GroupDivider()
                     NavRow(tr("Datenschutz"), icon = Icons.Default.PanTool) { open(SettingsPage.PRIVACY) }
                     GroupDivider()
-                    NavRow(tr("Für Entwickler"), icon = Icons.Default.Build) { open(SettingsPage.DEVELOPER) }
-                    GroupDivider()
+                    // Nur in der Testversion (APK) – aus dem Play Store installiert fehlt das Protokoll (wie iOS, 10.12.)
+                    if (!fromPlayStore(context)) {
+                        NavRow(tr("Für Entwickler"), icon = Icons.Default.Build) { open(SettingsPage.DEVELOPER) }
+                        GroupDivider()
+                    }
                     ValueRow(tr("Version"), "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                 }
                 Group(tr("Konto")) {
@@ -462,3 +465,11 @@ fun sharingLabel(p: de.koeven.meeterz.data.Profile?): String {
     if (!p.isSharingNow) return tr("Teilen pausiert")
     return p.sharingUntilInstant?.let { tr("Teilst live bis %@", time(it)) } ?: tr("Teilst live")
 }
+
+/** Aus dem Play Store installiert? (Testversionen kommen als APK) */
+private fun fromPlayStore(context: android.content.Context): Boolean = runCatching {
+    val installer = if (android.os.Build.VERSION.SDK_INT >= 30)
+        context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
+    else @Suppress("DEPRECATION") context.packageManager.getInstallerPackageName(context.packageName)
+    installer == "com.android.vending"
+}.getOrDefault(false)

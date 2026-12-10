@@ -521,6 +521,7 @@ final class CarPlayController: NSObject {
     }
 
     func disconnect(scene: CPTemplateApplicationScene, interfaceController: CPInterfaceController, window: CPWindow) {
+        presentedSuggestions = []
         DriveHealth.shared.stop()
         Passengers.shared.reset()   // Fahrt vorbei: Mitfahrer wieder sichtbar
         RouteSuggestions.shared.newDrive()
@@ -837,6 +838,8 @@ final class CarPlayController: NSObject {
         }
     }
     private var suggestionCard: SuggestionCardView?
+    /// Je Fahrt jeden Vorschlag höchstens einmal von selbst als Vorschau öffnen (nicht nach dem Wegklicken wieder)
+    private var presentedSuggestions: Set<String> = []
 
     /// Routenvorschlag wie bei Apple Karten: kurz nach dem Verbinden (ohne laufende Navigation) gleich die Vorschau
     /// der vorgeschlagenen Route mit „Starten“ – eine Route, keine Auswahl. „Zurück“ lehnt ab (auch im Dashboard weg).
@@ -846,26 +849,48 @@ final class CarPlayController: NSObject {
             try? await Task.sleep(for: .seconds(4))
             guard let self, self.isConnected, !AppModel.shared.navigation.isNavigating,
                   let suggestion = await RouteSuggestions.shared.refresh(force: true),
-                  let routes = RouteSuggestions.shared.currentRoutes,
-                  !AppModel.shared.navigation.isNavigating,
-                  self.manager.currentActivity == .browsing || self.manager.currentActivity == nil,
-                  self.manager.interfaceController?.templates.count ?? 0 <= 1 else { return }   // nichts anderes offen
-            self.activeSuggestion = suggestion
-            self.pendingDestination = suggestion.place
-            // Auch hier Öffnungszeiten und Telefon in die Vorschau (vorher nur bei selbst gewählten Zielen)
-            self.previewStatus = suggestion.place.hours.map { OsmPlaces.status($0) }
-            self.previewPhone = nil
-            self.previewDetails = nil
-            let place = suggestion.place
-            await self.takeDetails(Task { await Self.placeDetails(place, eventTitle: Self.eventTitle(near: place.coordinate)) })
-            await self.manager.previewRoutes(for: routes)
-            Diag.log("Routenvorschlag als Vorschau gezeigt: \(suggestion.title)")
+                  let routes = RouteSuggestions.shared.currentRoutes else { return }
+            await self.presentSuggestion(suggestion, routes: routes)
         }
+    }
+
+    /// Kann die große Karte gerade eine Vorschlags-Vorschau zeigen? (verbunden, keine Navigation, nichts anderes offen)
+    private var canPresentSuggestion: Bool {
+        isConnected && !AppModel.shared.navigation.isNavigating && activeSuggestion == nil
+            && (manager.currentActivity == .browsing || manager.currentActivity == nil)
+            && manager.interfaceController?.templates.count ?? 0 <= 1
+    }
+
+    private func presentSuggestion(_ suggestion: RouteSuggestions.Suggestion, routes: NavigationRoutes) async {
+        guard canPresentSuggestion else {
+            Diag.log("Routenvorschlag nicht in der großen Karte (Navigation, Vorschau oder Liste offen): \(suggestion.title)")
+            return
+        }
+        activeSuggestion = suggestion
+        presentedSuggestions.insert(suggestion.place.id)
+        pendingDestination = suggestion.place
+        // Auch hier Öffnungszeiten und Telefon in die Vorschau (vorher nur bei selbst gewählten Zielen)
+        previewStatus = suggestion.place.hours.map { OsmPlaces.status($0) }
+        previewPhone = nil
+        previewDetails = nil
+        let place = suggestion.place
+        await takeDetails(Task { await Self.placeDetails(place, eventTitle: Self.eventTitle(near: place.coordinate)) })
+        await manager.previewRoutes(for: routes)
+        Diag.log("Routenvorschlag als Vorschau gezeigt: \(suggestion.title)")
     }
 
     /// Vorschlag neu berechnet (man fährt ohne Navigation los) oder erledigt (angekommen): eine offene Vorschau des
     /// Vorschlags nachziehen bzw. schließen. Vorher blieb sie mit Startpunkt und Ankunftszeit vom Losfahren stehen.
     func suggestionUpdated() {
+        // Vorschlag kam erst nach dem Verbinden (oder der erste Versuch fand keinen): jetzt in der großen Karte zeigen.
+        // Vorher nur einmal 4 s nach dem Verbinden – kam er später, stand er nur im Dashboard und ließ sich nicht
+        // ablehnen (10.12.)
+        if activeSuggestion == nil, let current = RouteSuggestions.shared.current,
+           !presentedSuggestions.contains(current.place.id),
+           let routes = RouteSuggestions.shared.currentRoutes, canPresentSuggestion {
+            Task { await presentSuggestion(current, routes: routes) }
+            return
+        }
         guard let shown = activeSuggestion, manager.currentActivity == .previewing else { return }
         let suggestions = RouteSuggestions.shared
         if let current = suggestions.current, current.place.id == shown.place.id, let routes = suggestions.currentRoutes {

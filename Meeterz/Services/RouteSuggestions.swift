@@ -67,6 +67,8 @@ final class RouteSuggestions {
     /// Wann die gezeigte Vorschlagsroute berechnet wurde
     private var routesAt = Date.distantPast
     private var computing: Task<Suggestion?, Never>?
+    /// Wächst die Route zum Vorschlag? (Ort, letzte Länge, wie oft in Folge länger geworden)
+    private var growth: (place: String?, distance: CLLocationDistance?, count: Int) = (nil, nil, 0)
 
     // MARK: Einstellungen
 
@@ -104,6 +106,27 @@ final class RouteSuggestions {
         computing = nil
         computedAt = Date()
         let entry = result.flatMap { routeCache[Self.key($0.place.coordinate)] }
+        // Fährt man klar vom vorgeschlagenen Ort weg (Route dreimal in Folge je > 200 m länger), Vorschlag zurückziehen –
+        // so wie „Nein“, für diese Fahrt (10.12.)
+        if let result, let distance = entry?.routes.mainRoute.route.distance {
+            if result.place.id == growth.place, let previous = growth.distance {
+                if distance > previous + 200 { growth.count += 1 } else if distance < previous - 50 { growth.count = 0 }
+            } else {
+                growth = (result.place.id, nil, 0)
+            }
+            growth.distance = distance
+            if growth.count >= 3 {
+                dismissed[result.place.id] = Date().addingTimeInterval(3 * 3600)
+                growth = (nil, nil, 0)
+                Diag.log("Routenvorschlag zurückgezogen (man fährt weg, Route 3× länger geworden): \(result.title)")
+                current = nil
+                currentRoutes = nil
+                CarPlayDashboard.suggestionChanged()
+                CarPlayController.shared.suggestionUpdated()
+                WidgetSnapshotWriter.shared.update(force: true)
+                return nil
+            }
+        }
         // Auch bei gleichem Ziel: neu berechnete Route zeigen (vorher blieb die alte Linie stehen, wenn man anders fuhr)
         if result != current || (entry?.at ?? .distantPast) != routesAt {
             if result != current { Diag.log(result.map { "Routenvorschlag: \($0.title) – \($0.subtitle)" } ?? "Routenvorschlag: keiner") }

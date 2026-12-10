@@ -156,6 +156,26 @@ object RouteSuggestions {
         if (!force && System.currentTimeMillis() - computedAt < (if (moving) 2 else 5) * 60_000) return
         computedAt = System.currentTimeMillis()
         val result = if (de.koeven.meeterz.nav.NavigationController.guidance.value != null) null else compute()
+        // Fährt man klar vom vorgeschlagenen Ort weg (Fahrzeit dreimal in Folge je > 30 s länger): zurückziehen wie „Nein“
+        // (wie iOS, dort an der Routenlänge, 10.12.)
+        if (result != null) {
+            val g = growth
+            growth = if (g != null && g.first == result.id) {
+                val count = when {
+                    result.travelSeconds > g.second + 30 -> g.third + 1
+                    result.travelSeconds < g.second - 10 -> 0
+                    else -> g.third
+                }
+                Triple(result.id, result.travelSeconds, count)
+            } else Triple(result.id, result.travelSeconds, 0)
+            if ((growth?.third ?: 0) >= 3) {
+                dismissed[result.id] = System.currentTimeMillis() + 3 * 3_600_000
+                growth = null
+                Diag.log("Routenvorschlag zurückgezogen (man fährt weg, Fahrzeit 3× länger geworden): ${result.title}")
+                _current.value = null
+                return
+            }
+        }
         if (result?.id != _current.value?.id || (result != null && result.minutes != _current.value?.minutes)) {
             Diag.log(result?.let { "Routenvorschlag: ${it.title} – ${it.subtitle}" } ?: "Routenvorschlag: keiner")
             _current.value = result
@@ -163,6 +183,8 @@ object RouteSuggestions {
     }
 
     /** „Nein“: weg und dasselbe Ziel 3 Stunden nicht mehr vorschlagen */
+    private var growth: Triple<String, Double, Int>? = null
+
     fun dismissCurrent() {
         val c = _current.value ?: return
         dismissed[c.id] = System.currentTimeMillis() + 3 * 3_600_000

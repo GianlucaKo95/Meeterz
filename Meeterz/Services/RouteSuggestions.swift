@@ -24,13 +24,11 @@ final class RouteSuggestions {
         /// Woher der Termin kommt (Kalendername), damit man sieht, warum er vorgeschlagen wird (14.12.)
         var calendarName: String? = nil
 
-        /// Grund mit Herkunft: „Termin 11:30 · Familienkalender“ bzw. „Oft um diese Zeit“
-        var reasonText: String {
-            if case .calendar(_, let start) = reason {
-                let termin = String(localized: "Termin \(ActivityFormat.time(start))")
-                return [termin, calendarName].compactMap { $0 }.joined(separator: " · ")
-            }
-            return String(localized: "Oft um diese Zeit")
+        /// Beim Termin „Termin 11:30 · Familienkalender“, beim häufigen Ziel nichts („Oft um diese Zeit“ war überflüssig, 14.12.)
+        var reasonText: String? {
+            guard case .calendar(_, let start) = reason else { return nil }
+            let termin = String(localized: "Termin \(ActivityFormat.time(start))")
+            return [termin, calendarName].compactMap { $0 }.joined(separator: " · ")
         }
         var arrival: Date { Date().addingTimeInterval(travelTime) }
         var isCalendar: Bool { if case .calendar = reason { true } else { false } }
@@ -50,10 +48,10 @@ final class RouteSuggestions {
             }
             return place.address?.replacingOccurrences(of: "\n", with: ", ") ?? ""
         }
-        /// „Termin 09:00 · 24 Min. · an 08:41“ bzw. „Oft um diese Zeit · 24 Min. · an 08:12“
+        /// „Termin 09:00 · 24 Min. · an 08:41“ bzw. „24 Min. · an 08:12“
         var detailText: String {
             let minutes = String(localized: "\(max(1, Int((travelTime / 60).rounded()))) Min.")
-            return [reasonText, minutes, String(localized: "Ankunft \(ActivityFormat.time(arrival))")].joined(separator: " · ")
+            return [reasonText, minutes, String(localized: "Ankunft \(ActivityFormat.time(arrival))")].compactMap { $0 }.joined(separator: " · ")
         }
         /// „24 Min. · Termin 09:00“ bzw. „24 Min. · Ankunft 08:12“
         var subtitle: String {

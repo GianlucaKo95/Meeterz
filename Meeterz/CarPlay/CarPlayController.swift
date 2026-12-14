@@ -1463,12 +1463,12 @@ extension CarPlayController: CarPlayManagerDelegate {
             : MKPlacemark(coordinate: coordinate, addressDictionary: [CNPostalAddressStreetKey: line])
     }
 
-    /// Vorschlag: statt „Schnellste“ der Grund („Termin 09:00“ bzw. „Oft um diese Zeit“).
+    /// Vorschlag: beim Termin statt „Schnellste“ der Termin („Termin 09:00“), sonst die normale Beschriftung.
     /// Beim Termin steht oben der Termin, darunter einmal die Adresse (wie Apple Karten). Vorher war bei Terminen, deren
     /// Ort nur eine Adresse ist, der Zielname die Adresse – CarPlay zeigte sie dann dreimal (17.11.).
     private static func withSuggestionLabel(_ trip: CPTrip, _ suggestion: RouteSuggestions.Suggestion, status: String?, phone: String?) -> CPTrip {
-        let reason = suggestion.reasonText
         let choices = trip.routeChoices.map { choice -> CPRouteChoice in
+            guard let reason = suggestion.reasonText else { return choice }
             let copy = CPRouteChoice(summaryVariants: choice.summaryVariants,
                                      additionalInformationVariants: [reason],
                                      selectionSummaryVariants: [reason])
@@ -1897,8 +1897,7 @@ extension CarPlayController: CarPlayManagerDelegate {
             return CPMapPanelItem(listItem: item)
         }
         // Kopf: Name und was es ist / wo es liegt (beim Termin: Termin und Adresse)
-        var reason: String?
-        if let suggestion, suggestion.isCalendar { reason = suggestion.reasonText }
+        let reason = suggestion?.reasonText
         let name = suggestion?.title ?? destination?.name ?? trip.destination.name ?? ""
         let address = oneLine(destination?.address ?? suggestion?.place.address ?? "")
         let head = [reason, details?.category, address.isEmpty || address == name ? nil : address].compactMap { $0 }.joined(separator: " · ")

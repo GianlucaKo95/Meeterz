@@ -104,11 +104,10 @@ object RouteSuggestions {
                 else -> a ?: name
             }
         } else address?.replace("\n", ", ").orEmpty()
-        /** „Termin 09:00 · 24 Min. · Ankunft 08:41“ bzw. „Oft um diese Zeit · …“ */
-        val detailText get() = listOf(reasonText, tr("%@ Min.", minutes), tr("Ankunft %@", clock(arrival))).joinToString(" · ")
-        /** Grund mit Herkunft: „Termin 11:30 · Familienkalender“ bzw. „Oft um diese Zeit“ (wie iOS, 14.12.) */
-        val reasonText get() = calendarStart?.let { listOfNotNull(tr("Termin %@", clock(it)), calendarName?.ifEmpty { null }).joinToString(" · ") }
-            ?: tr("Oft um diese Zeit")
+        /** „Termin 09:00 · 24 Min. · Ankunft 08:41“ bzw. „24 Min. · Ankunft 08:12“ */
+        val detailText get() = listOfNotNull(reasonText, tr("%@ Min.", minutes), tr("Ankunft %@", clock(arrival))).joinToString(" · ")
+        /** Beim Termin „Termin 11:30 · Familienkalender“, beim häufigen Ziel nichts (wie iOS, 14.12.) */
+        val reasonText: String? get() = calendarStart?.let { listOfNotNull(tr("Termin %@", clock(it)), calendarName?.ifEmpty { null }).joinToString(" · ") }
         /** „24 Min. · Termin 09:00“ bzw. „24 Min. · Ankunft 08:12“ */
         val subtitle get() = tr("%@ Min. · ", minutes) + (calendarStart?.let { reasonText } ?: tr("Ankunft %@", clock(arrival)))
     }

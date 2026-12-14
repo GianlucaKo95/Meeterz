@@ -517,6 +517,7 @@ final class CarPlayController: NSObject {
         if AppModel.shared.navigation.isNavigating {
             beginNavigationIfConnected()
         } else {
+            RouteSuggestions.shared.navigatedThisDrive = false   // neue Fahrt (eine Navigation nur am iPhone davor zählt nicht)
             offerRouteSuggestion()
         }
     }

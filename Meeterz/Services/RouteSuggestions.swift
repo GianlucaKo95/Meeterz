@@ -102,6 +102,8 @@ final class RouteSuggestions {
         // Während einer Navigation kein Vorschlag nötig – sonst alle 5 Min. eine Routenanfrage (Diagnose 20.11.: „Zuhause –
         // 40 Min.“ mitten in der Fahrt zum Treffpunkt). Wie Android (dort während der Führung kein Vorschlag).
         if AppModel.shared.navigation.isNavigating { return current }
+        // Nach einer Navigation in dieser Fahrt kein Vorschlag mehr, erst wieder nach Trennen und Neuverbinden (14.12.)
+        if navigatedThisDrive { return nil }
         if !force, Date().timeIntervalSince(computedAt) < 5 * 60 { return current }
         if let computing { return await computing.value }
         // Beim Einsteigen (force) immer die jetzt schnellste Route mit aktueller Verkehrslage, keine bis zu 5 Min. alte
@@ -187,10 +189,13 @@ final class RouteSuggestions {
     }
 
     /// Fahrt vorbei (CarPlay getrennt): abgelehnte Vorschläge dürfen bei der nächsten Fahrt wieder kommen
-    func newDrive() { dismissed.removeAll() }
+    func newDrive() { dismissed.removeAll(); navigatedThisDrive = false }
+    /// In dieser Fahrt wurde navigiert: danach keine Vorschläge mehr bis zur nächsten Fahrt
+    var navigatedThisDrive = false
 
     /// Fahrt gestartet: Vorschlag ist erledigt
     func clearCurrent() {
+        navigatedThisDrive = true
         guard current != nil else { return }
         current = nil
         currentRoutes = nil

@@ -114,6 +114,8 @@ class MeeterzCarSession : Session() {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onCreate(owner: LifecycleOwner) {
                 NavigationController.carConnected = true
+                // Neue Fahrt; läuft schon eine Navigation (am Handy gestartet), setzt clearCurrent die Sperre gleich wieder (wie iOS)
+                if (NavigationController.guidance.value == null) de.koeven.meeterz.suggest.RouteSuggestions.navigatedThisDrive = false
                 MapboxNavigationApp.attach(owner)
                 carMap.setup(carContext, MapInitOptions(carContext))
                 carMap.registerObserver(mapLoader)

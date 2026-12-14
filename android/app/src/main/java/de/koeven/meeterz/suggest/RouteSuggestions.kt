@@ -156,6 +156,8 @@ object RouteSuggestions {
     /** Vorschlag für jetzt (alle 5 Minuten neu, unterwegs alle 2 – Fahrzeit ab hier wie iOS; nicht während einer Führung) */
     suspend fun refresh(force: Boolean = false) {
         val moving = (AppState.lastLocation?.speed ?: 0f) > 3f
+        // Nach einer Navigation in dieser Fahrt kein Vorschlag mehr, erst wieder nach Trennen und Neuverbinden (wie iOS, 14.12.)
+        if (navigatedThisDrive) { _current.value = null; return }
         if (!force && System.currentTimeMillis() - computedAt < (if (moving) 2 else 5) * 60_000) return
         computedAt = System.currentTimeMillis()
         val result = if (de.koeven.meeterz.nav.NavigationController.guidance.value != null) null else compute()
@@ -206,9 +208,11 @@ object RouteSuggestions {
 
     /** Fahrt gestartet: Vorschlag erledigt */
     /** Fahrt vorbei (Android Auto getrennt): abgelehnte Vorschläge dürfen bei der nächsten Fahrt wieder kommen (wie iOS) */
-    fun newDrive() = dismissed.clear()
+    fun newDrive() { dismissed.clear(); navigatedThisDrive = false }
+    /** In dieser Fahrt wurde navigiert: danach keine Vorschläge mehr bis zur nächsten Fahrt */
+    @Volatile var navigatedThisDrive = false
 
-    fun clearCurrent() { _current.value = null; computedAt = System.currentTimeMillis() }
+    fun clearCurrent() { navigatedThisDrive = true; _current.value = null; computedAt = System.currentTimeMillis() }
 
     private fun isDismissed(id: String) = (dismissed[id] ?: 0) > System.currentTimeMillis()
 

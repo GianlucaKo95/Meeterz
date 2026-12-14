@@ -284,13 +284,38 @@ object NavigationController : MapboxNavigationObserver {
         if (progress.distanceRemaining < 250 || d < 100) arrivalClosest = minOf(arrivalClosest, d)
         when {
             d <= 30 -> { Diag.log("Ziel erreicht (am Ziel, ${d.toInt()} m) – Navigation beendet"); stop() }
-            arrivalClosest <= 100 && d >= arrivalClosest + 40 -> {
+            // Nur wirklich vorbei (≤ 50 m) – nicht, wer die Seitenstraße zum Ziel verpasst hat (wie iOS, 14.12.)
+            arrivalClosest <= 50 && d >= arrivalClosest + 40 -> {
                 Diag.log("Ziel erreicht (vorbeigefahren, nächster Abstand ${arrivalClosest.toInt()} m) – Navigation beendet")
                 stop()   // hält die Sprachausgabe an – darum erst danach ansagen
                 speaker?.say(de.koeven.meeterz.tr("Du bist angekommen"))
             }
+            nearArrival != null -> {
+                // Kurz vor dem Ziel abgewichen: angekommen erst nach 15 s Stehen (geparkt); fährt man weiter weg, war es
+                // eine verpasste Abbiegung – Mapbox führt zurück (wie iOS, 14.12.)
+                val (since, start, stopped) = nearArrival!!
+                val now = System.currentTimeMillis()
+                val speed = here.speed ?: -1.0
+                when {
+                    d > maxOf(300.0, start + 150) || now - since > 180_000 -> {
+                        Diag.log("Doch nicht angekommen (${d.toInt()} m vom Ziel, fährt weiter) – Navigation läuft weiter")
+                        nearArrival = null
+                    }
+                    speed in 0.0..1.5 && d <= start + 50 -> {
+                        if (stopped == null) nearArrival = Triple(since, start, now)
+                        else if (now - stopped >= 15_000) {
+                            Diag.log("Ziel erreicht (kurz vor dem Ziel abgebogen und angehalten, ${d.toInt()} m entfernt) – Navigation beendet")
+                            stop()
+                            speaker?.say(de.koeven.meeterz.tr("Du bist angekommen"))
+                        }
+                    }
+                    else -> nearArrival = Triple(since, start, null)
+                }
+            }
         }
     }
+
+    private var nearArrival: Triple<Long, Double, Long?>? = null
 
     /**
      * Kurz vor dem Ziel abgebogen (wie iOS, 03.12.: in die Einfahrt zum Parkplatz an der Arbeit, 200 m vor dem
@@ -307,13 +332,13 @@ object NavigationController : MapboxNavigationObserver {
         val here = rawLocation ?: return@OffRouteObserver
         val d = FloatArray(1).also { android.location.Location.distanceBetween(here.latitude, here.longitude,
             g.destination.lat, g.destination.lng, it) }[0]
-        if (d >= 300) return@OffRouteObserver
-        Diag.log("Ziel erreicht (kurz vor dem Ziel abgebogen, ${d.toInt()} m entfernt) – Navigation beendet")
-        stop()   // hält die Sprachausgabe an – darum erst danach ansagen
-        speaker?.say(de.koeven.meeterz.tr("Du bist angekommen"))
+        if (d >= 300 || nearArrival != null) return@OffRouteObserver
+        Diag.log("Kurz vor dem Ziel von der Route abgewichen (${d.toInt()} m) – angekommen, sobald angehalten wird")
+        nearArrival = Triple(System.currentTimeMillis(), d.toDouble(), null)
     }
 
     fun stop() {
+        nearArrival = null
         arrivalDriven = false
         arrivalClosest = Double.MAX_VALUE
         if (_guidance.value != null) de.koeven.meeterz.data.ConvoyFeed.navigationEnded()

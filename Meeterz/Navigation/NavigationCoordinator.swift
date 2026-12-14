@@ -764,8 +764,30 @@ final class NavigationCoordinator: NSObject {
                     if progress.distanceRemaining < 250 || d < 100 { closest = min(closest, d) }
                     if d <= 30 {
                         self.arrived("am Ziel, \(Int(d)) m", speak: false)   // Mapbox hat die Ankunft schon angesagt
-                    } else if closest <= 100, d >= closest + 40 {
+                    } else if closest <= 50, d >= closest + 40 {
+                        // Am Ziel vorbei (z. B. Parkplatz suchen). Nur wenn man wirklich dran vorbeikam (≤ 50 m) – vorher
+                        // 100 m: Wer die Einfahrt in die Seitenstraße verpasste (Ziel 87 m entfernt), galt als angekommen (14.12.)
                         self.arrived("vorbeigefahren, nächster Abstand \(Int(closest)) m", speak: true)
+                    } else if let pending = self.nearArrival {
+                        // Kurz vor dem Ziel abgebogen: angekommen erst, wenn man dort auch anhält. Fährt man weiter weg,
+                        // war es eine verpasste Abbiegung – Mapbox führt einfach zurück (14.12.)
+                        if d > max(300, pending.distance + 150) || Date().timeIntervalSince(pending.since) > 180 {
+                            Diag.log("Doch nicht angekommen (\(Int(d)) m vom Ziel, fährt weiter) – Navigation läuft weiter")
+                            self.nearArrival = nil
+                        } else if state.location.speed >= 0, state.location.speed < 1.5, d <= pending.distance + 50 {
+                            // 15 s stehen, nicht weiter weg als beim Abweichen: geparkt – nicht nur an der Ampel nach
+                            // einer verpassten Abbiegung (die führt meist erst ein Stück weg)
+                            if let stopped = pending.stoppedSince {
+                                if Date().timeIntervalSince(stopped) >= 15 {
+                                    self.nearArrival = nil
+                                    self.arrived("kurz vor dem Ziel abgebogen und angehalten, \(Int(d)) m entfernt", speak: true)
+                                }
+                            } else {
+                                self.nearArrival?.stoppedSince = Date()
+                            }
+                        } else {
+                            self.nearArrival?.stoppedSince = nil
+                        }
                     }
                 }
             }
@@ -780,12 +802,19 @@ final class NavigationCoordinator: NSObject {
               let progress = core.navigation().currentRouteProgress?.routeProgress,
               progress.legIndex == progress.route.legs.count - 1, progress.distanceRemaining < 300 else { return }
         let d = here.distance(from: CLLocation(latitude: dest.latitude, longitude: dest.longitude))
-        guard d < 300 else { return }
-        arrived("kurz vor dem Ziel abgebogen, \(Int(d)) m entfernt", speak: true)
+        guard d < 300, nearArrival == nil else { return }
+        // Nicht sofort beenden: Ob man in die Einfahrt abgebogen ist (03.12.) oder die Abbiegung verpasst hat (14.12.,
+        // geradeaus weiter statt links hoch), zeigt erst, ob man anhält – siehe watchArrival
+        Diag.log("Kurz vor dem Ziel von der Route abgewichen (\(Int(d)) m) – angekommen, sobald angehalten wird")
+        nearArrival = (Date(), d, nil)
     }
+
+    /// Kurz vor dem Ziel abgewichen: wann, wie weit vom Ziel, seit wann man steht
+    @ObservationIgnored private var nearArrival: (since: Date, distance: CLLocationDistance, stoppedSince: Date?)?
 
     private func arrived(_ why: String, speak: Bool) {
         guard isNavigating else { return }
+        nearArrival = nil
         Diag.log("Ziel erreicht (\(why)) – Navigation beendet")
         MeeterzSpeechSynthesizer.shared.arrivedAt = Date()
         if speak { MeeterzSpeechSynthesizer.shared.announce(String(localized: "Du bist angekommen")) }
@@ -800,6 +829,7 @@ final class NavigationCoordinator: NSObject {
 
     private func beginTracking() {
         isNavigating = true
+        nearArrival = nil
         RouteSuggestions.shared.clearCurrent()   // Fahrt läuft: Vorschlag (und seine Vorschau im Dashboard) ist erledigt
         ChargeMonitor.shared.start()
         announceDeparture()

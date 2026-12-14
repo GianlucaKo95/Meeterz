@@ -1466,12 +1466,7 @@ extension CarPlayController: CarPlayManagerDelegate {
     /// Beim Termin steht oben der Termin, darunter einmal die Adresse (wie Apple Karten). Vorher war bei Terminen, deren
     /// Ort nur eine Adresse ist, der Zielname die Adresse – CarPlay zeigte sie dann dreimal (17.11.).
     private static func withSuggestionLabel(_ trip: CPTrip, _ suggestion: RouteSuggestions.Suggestion, status: String?, phone: String?) -> CPTrip {
-        let reason: String
-        if case .calendar(_, let start) = suggestion.reason {
-            reason = String(localized: "Termin \(ActivityFormat.time(start))")
-        } else {
-            reason = String(localized: "Oft um diese Zeit")
-        }
+        let reason = suggestion.reasonText
         let choices = trip.routeChoices.map { choice -> CPRouteChoice in
             let copy = CPRouteChoice(summaryVariants: choice.summaryVariants,
                                      additionalInformationVariants: [reason],
@@ -1902,7 +1897,7 @@ extension CarPlayController: CarPlayManagerDelegate {
         }
         // Kopf: Name und was es ist / wo es liegt (beim Termin: Termin und Adresse)
         var reason: String?
-        if let suggestion, case .calendar(_, let start) = suggestion.reason { reason = String(localized: "Termin \(ActivityFormat.time(start))") }
+        if let suggestion, suggestion.isCalendar { reason = suggestion.reasonText }
         let name = suggestion?.title ?? destination?.name ?? trip.destination.name ?? ""
         let address = oneLine(destination?.address ?? suggestion?.place.address ?? "")
         let head = [reason, details?.category, address.isEmpty || address == name ? nil : address].compactMap { $0 }.joined(separator: " · ")

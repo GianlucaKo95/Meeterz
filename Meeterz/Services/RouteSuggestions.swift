@@ -21,6 +21,17 @@ final class RouteSuggestions {
         let reason: Reason
         /// Fahrzeit jetzt (s)
         let travelTime: TimeInterval
+        /// Woher der Termin kommt (Kalendername), damit man sieht, warum er vorgeschlagen wird (14.12.)
+        var calendarName: String? = nil
+
+        /// Grund mit Herkunft: „Termin 11:30 · Familienkalender“ bzw. „Oft um diese Zeit“
+        var reasonText: String {
+            if case .calendar(_, let start) = reason {
+                let termin = String(localized: "Termin \(ActivityFormat.time(start))")
+                return [termin, calendarName].compactMap { $0 }.joined(separator: " · ")
+            }
+            return String(localized: "Oft um diese Zeit")
+        }
         var arrival: Date { Date().addingTimeInterval(travelTime) }
         var isCalendar: Bool { if case .calendar = reason { true } else { false } }
 
@@ -42,16 +53,13 @@ final class RouteSuggestions {
         /// „Termin 09:00 · 24 Min. · an 08:41“ bzw. „Oft um diese Zeit · 24 Min. · an 08:12“
         var detailText: String {
             let minutes = String(localized: "\(max(1, Int((travelTime / 60).rounded()))) Min.")
-            let reasonText: String
-            if case .calendar(_, let start) = reason { reasonText = String(localized: "Termin \(ActivityFormat.time(start))") }
-            else { reasonText = String(localized: "Oft um diese Zeit") }
             return [reasonText, minutes, String(localized: "Ankunft \(ActivityFormat.time(arrival))")].joined(separator: " · ")
         }
         /// „24 Min. · Termin 09:00“ bzw. „24 Min. · Ankunft 08:12“
         var subtitle: String {
             let minutes = String(localized: "\(max(1, Int((travelTime / 60).rounded()))) Min.")
             if case .calendar(_, let start) = reason {
-                return minutes + " · " + String(localized: "Termin \(ActivityFormat.time(start))")
+                return [minutes, String(localized: "Termin \(ActivityFormat.time(start))"), calendarName].compactMap { $0 }.joined(separator: " · ")
             }
             return minutes + " · " + String(localized: "Ankunft \(ActivityFormat.time(arrival))")
         }
@@ -268,7 +276,8 @@ final class RouteSuggestions {
             // Käme man über 15 Min. zu spät an, ist der Termin gelaufen (17.11.: „Reformer Balance“ noch 19:06 vorgeschlagen)
             guard now.addingTimeInterval(travel) <= event.startDate.addingTimeInterval(15 * 60) else { continue }
             Diag.log("Termin-Vorschlag „\(event.title ?? name)“ aus Kalender „\(event.calendar.title)“ (\(event.calendar.source.title))")
-            return Suggestion(place: place, reason: .calendar(title: event.title ?? name, start: event.startDate), travelTime: travel)
+            return Suggestion(place: place, reason: .calendar(title: event.title ?? name, start: event.startDate), travelTime: travel,
+                              calendarName: event.calendar.title)
         }
         return nil
     }

@@ -89,7 +89,8 @@ object TileTravelTimes {
  */
 object RouteSuggestions {
     data class Suggestion(val id: String, val name: String, val address: String?, val lat: Double, val lng: Double,
-                          val calendarTitle: String?, val calendarStart: Long?, val travelSeconds: Double) {
+                          val calendarTitle: String?, val calendarStart: Long?, val travelSeconds: Double,
+                          val calendarName: String? = null) {
         val arrival get() = System.currentTimeMillis() + (travelSeconds * 1000).toLong()
         val minutes get() = maxOf(1, Math.round(travelSeconds / 60).toInt())
         /** „Arbeit“ bzw. Termintitel */
@@ -104,9 +105,12 @@ object RouteSuggestions {
             }
         } else address?.replace("\n", ", ").orEmpty()
         /** „Termin 09:00 · 24 Min. · Ankunft 08:41“ bzw. „Oft um diese Zeit · …“ */
-        val detailText get() = listOf(calendarStart?.let { tr("Termin %@", clock(it)) } ?: tr("Oft um diese Zeit"), tr("%@ Min.", minutes), tr("Ankunft %@", clock(arrival))).joinToString(" · ")
+        val detailText get() = listOf(reasonText, tr("%@ Min.", minutes), tr("Ankunft %@", clock(arrival))).joinToString(" · ")
+        /** Grund mit Herkunft: „Termin 11:30 · Familienkalender“ bzw. „Oft um diese Zeit“ (wie iOS, 14.12.) */
+        val reasonText get() = calendarStart?.let { listOfNotNull(tr("Termin %@", clock(it)), calendarName?.ifEmpty { null }).joinToString(" · ") }
+            ?: tr("Oft um diese Zeit")
         /** „24 Min. · Termin 09:00“ bzw. „24 Min. · Ankunft 08:12“ */
-        val subtitle get() = tr("%@ Min. · ", minutes) + (calendarStart?.let { tr("Termin %@", clock(it)) } ?: tr("Ankunft %@", clock(arrival)))
+        val subtitle get() = tr("%@ Min. · ", minutes) + (calendarStart?.let { reasonText } ?: tr("Ankunft %@", clock(arrival)))
     }
 
     private val _current = MutableStateFlow<Suggestion?>(null)
@@ -278,7 +282,7 @@ object RouteSuggestions {
             if (now + (travel * 1000).toLong() > e.start + 15 * 60_000) continue   // käme über 15 Min. zu spät – vorbei (wie iOS)
             val name = e.location.substringBefore("\n").substringBefore(",")
             de.koeven.meeterz.Diag.log("Termin-Vorschlag „${e.title}“ aus Kalender „${e.calendar}“")
-            return Suggestion(id, name, e.location, eLat, eLng, e.title.ifEmpty { name }, e.start, travel)
+            return Suggestion(id, name, e.location, eLat, eLng, e.title.ifEmpty { name }, e.start, travel, e.calendar.ifEmpty { null })
         }
         return null
     }

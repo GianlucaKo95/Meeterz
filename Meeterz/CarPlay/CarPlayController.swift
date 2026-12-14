@@ -59,6 +59,7 @@ final class CarPlayController: NSObject {
     private var friendsVisible = true
     /// Bis wann keine Hinweise auf der Karte erscheinen (siehe alertTemplate)
     var alertsPausedUntil = Date.distantPast
+    var passengerBlockedLogAt = Date.distantPast
     /// Ende der letzten Routenführung (Mitfahrer-Frage erst mit Abstand dazu)
     var navigationEndedAt = Date.distantPast
     private var _lastMapInteraction = Date.distantPast

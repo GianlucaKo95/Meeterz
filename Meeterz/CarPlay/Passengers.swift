@@ -266,7 +266,16 @@ extension CarPlayController {
         // Dashboard-Betrieb nicht sieht (09.12.)
         CarPlayDashboard.shared.askPassenger(friend)
         guard let template = alertTemplate, template.currentNavigationAlert == nil else {
-            Diag.log("Mitfahrer-Frage (nur Dashboard): \(friend.displayName)")
+            // Warum nicht in der großen Karte? (14.12.: alle 10 s „nur Dashboard“, obwohl kein Dashboard da war –
+            // die Frage erschien nirgends). Nur einmal pro Minute protokollieren.
+            if Date().timeIntervalSince(passengerBlockedLogAt) > 60 {
+                passengerBlockedLogAt = Date()
+                let c = manager.interfaceController
+                let why = alertTemplate == nil
+                    ? "Karte verdeckt (oben: \(c?.topTemplate.map { String(describing: type(of: $0)) } ?? "–"), \(c?.templates.count ?? 0) Ansichten, Hinweis offen: \(c?.presentedTemplate != nil), Pause: \(Date() < alertsPausedUntil))"
+                    : "anderer Hinweis offen"
+                Diag.log("Mitfahrer-Frage \(friend.displayName): nicht in der großen Karte – \(why); Dashboard: \(CarPlayDashboard.shared.dashboardController != nil)")
+            }
             return CarPlayDashboard.shared.dashboardController != nil
         }
         _ = template

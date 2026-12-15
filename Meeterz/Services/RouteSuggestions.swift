@@ -422,7 +422,9 @@ final class FrequentPlaces {
     }
 
     /// Wahrscheinlichstes Ziel jetzt: Ankünfte der letzten 8 Wochen im Fenster „jetzt bis in 90 Minuten“,
-    /// gleicher Wochentag zählt voll, gleiche Art Tag (Werktag/Wochenende) halb. Mindestens 3 solche Ankünfte.
+    /// gleicher Wochentag zählt voll, gleiche Art Tag (Werktag/Wochenende) halb – Letzteres nur bei Orten, die man zu
+    /// dieser Zeit an mindestens 3 verschiedenen Wochentagen anfährt. Ein Ort, der nur montags dran ist, kommt dienstags
+    /// nicht (15.12.). Mindestens 3 solche Ankünfte.
     func likelyDestination(now: Date, from here: CLLocationCoordinate2D) -> Spot? {
         Self.likely(in: spots, now: now, from: here)
     }
@@ -434,15 +436,19 @@ final class FrequentPlaces {
         let nowMinutes = Self.minutes(now)
         var best: (spot: Spot, score: Double, count: Int)?
         for spot in spots where spot.coordinate.distance(to: here) > 500 {
-            var score = 0.0, count = 0
-            for arrival in spot.arrivals {
+            let inWindow = spot.arrivals.filter { arrival in
                 let age = now.timeIntervalSince(arrival)
-                guard age > 0, age < 56 * 86400 else { continue }
+                guard age > 0, age < 56 * 86400 else { return false }
                 var delta = Self.minutes(arrival) - nowMinutes
                 if delta < -12 * 60 { delta += 24 * 60 }
-                guard delta >= -15, delta <= 90 else { continue }
+                return delta >= -15 && delta <= 90
+            }
+            let days = Set(inWindow.filter { calendar.isDateInWeekend($0) == weekend }.map { calendar.component(.weekday, from: $0) })
+            var score = 0.0, count = 0
+            for arrival in inWindow {
+                let age = now.timeIntervalSince(arrival)
                 let sameDay = calendar.component(.weekday, from: arrival) == weekday
-                let sameKind = calendar.isDateInWeekend(arrival) == weekend
+                let sameKind = calendar.isDateInWeekend(arrival) == weekend && days.count >= 3
                 guard sameDay || sameKind else { continue }
                 score += (sameDay ? 1 : 0.5) * exp(-age / (30 * 86400))
                 count += 1

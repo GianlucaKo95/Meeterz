@@ -173,16 +173,22 @@ object FrequentPlaces {
         var best: Pair<Spot, Double>? = null
         for (spot in spots) {
             if (ChargePlanner.distance(spot.lat, spot.lng, lat, lng) <= 500) continue
-            var score = 0.0; var count = 0
-            for (arrival in spot.arrivals) {
+            val inWindow = spot.arrivals.filter { arrival ->
                 val age = nowMillis - arrival
-                if (age <= 0 || age >= 56L * 86_400_000) continue
-                val a = cal(arrival)
-                var delta = minutes(a) - minutes(now)
+                if (age <= 0 || age >= 56L * 86_400_000) return@filter false
+                var delta = minutes(cal(arrival)) - minutes(now)
                 if (delta < -12 * 60) delta += 24 * 60
-                if (delta < -15 || delta > 90) continue
+                delta in -15..90
+            }
+            // Andere Tage derselben Art zählen nur bei Orten, die man zu dieser Zeit an ≥ 3 verschiedenen Wochentagen
+            // anfährt – „montags Ort A“ kommt dienstags nicht (wie iOS, 15.12.)
+            val days = inWindow.map { cal(it) }.filter { weekend(it) == weekend(now) }.map { it.get(java.util.Calendar.DAY_OF_WEEK) }.toSet()
+            var score = 0.0; var count = 0
+            for (arrival in inWindow) {
+                val age = nowMillis - arrival
+                val a = cal(arrival)
                 val sameDay = a.get(java.util.Calendar.DAY_OF_WEEK) == now.get(java.util.Calendar.DAY_OF_WEEK)
-                if (!sameDay && weekend(a) != weekend(now)) continue
+                if (!sameDay && (weekend(a) != weekend(now) || days.size < 3)) continue
                 score += (if (sameDay) 1.0 else 0.5) * Math.exp(-age / (30.0 * 86_400_000))
                 count++
             }

@@ -143,6 +143,15 @@ final class FrequentPlacesTests: XCTestCase {
         // Schon dort: kein Vorschlag
         XCTAssertNil(FrequentPlaces.likely(in: [work], now: now, from: work.coordinate))
     }
+
+    func testWeeklyPlaceOnlyOnItsWeekday() {
+        let home = CLLocationCoordinate2D(latitude: 51.43, longitude: 6.76)
+        // Nur montags um 18:00 (vier Wochen)
+        let arrivals = ["2026-10-12 18:00", "2026-10-19 18:02", "2026-10-26 17:58", "2026-11-02 18:05"].map(date)
+        let club = FrequentPlaces.Spot(lat: 51.30, lng: 6.70, name: "Verein", arrivals: arrivals)
+        XCTAssertEqual(FrequentPlaces.likely(in: [club], now: date("2026-11-09 17:40"), from: home)?.name, "Verein")   // Montag
+        XCTAssertNil(FrequentPlaces.likely(in: [club], now: date("2026-11-10 17:40"), from: home))   // Dienstag
+    }
 }
 
 final class FinalTurnTests: XCTestCase {

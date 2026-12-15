@@ -344,7 +344,9 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
                 map.viewportPadding = UIEdgeInsets(top: top, left: 20, bottom: 20, right: 20)
                 map.show(routes, routeAnnotationKinds: [])
                 map.navigationCamera.stop()
-                map.showcase(routes, routeAnnotationKinds: [], animated: true, duration: 0.8)
+                // Sofort statt animiert: Im Hintergrund blieb die Kamerafahrt stehen, der Start (mein Pfeil) lag dann
+                // außerhalb unter dem Fenster (15.12.)
+                map.showcase(routes, routeAnnotationKinds: [], animated: false)
             } else if let map = mapView, let coords = routes.mainRoute.route.shape?.coordinates, coords.count > 1 {
                 drawRoute(coords)
                 var c = coords
@@ -689,7 +691,10 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
         // verdeckt (08.12.: Vorschlag „Arbeit“, Szene wurde 4 Min. später aktiv, Fenster weg)
         host.insertSubview(nav, at: 0)
         let before = nav.mapView.mapboxMap.cameraState.zoom
-        if !frameWhileParked() {
+        if showingSuggestion, let routes = RouteSuggestions.shared.currentRoutes {
+            // Neu einpassen: Die Karte hat jetzt ihre echte Größe, die Vorschau wurde evtl. im Hintergrund eingepasst
+            nav.showcase(routes, routeAnnotationKinds: [], animated: false)
+        } else if !frameWhileParked() {
             CameraCatchUp.jump(nav)   // nicht dem Standort hinterherfahren (zurück aus Musik, 24.11.)
         }
         Diag.log("\(name) aktiv: Kamera \(nav.navigationCamera.currentCameraState), Zoom \(String(format: "%.1f", before)) → \(String(format: "%.1f", nav.mapView.mapboxMap.cameraState.zoom))")

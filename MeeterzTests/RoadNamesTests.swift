@@ -178,3 +178,28 @@ final class StepAnnouncementsTests: XCTestCase {
         XCTAssertEqual(StepAnnouncements.withoutStreet("Rechts halten auf A 42.", name: nil, code: "A 42"), "Rechts halten auf A 42.")
     }
 }
+
+final class RouteViaTests: XCTestCase {
+    private func p(_ code: String?, _ km: Double, name: String? = nil) -> RouteVariety.RoadPiece {
+        RouteVariety.RoadPiece(codes: code.map { [$0] } ?? [], name: name, distance: km * 1000)
+    }
+
+    func testEachRouteGetsItsOwnRoad() {
+        let a59 = [p(nil, 1, name: "Hauptstraße"), p("A 59", 18), p("A 40", 6)]
+        let a3 = [p(nil, 1, name: "Hauptstraße"), p("A 3", 15), p("E 35", 2), p("A 40", 6)]
+        let land = [p(nil, 1, name: "Hauptstraße"), p("B 8", 14), p(nil, 4, name: "Ruhrorter Straße")]
+        XCTAssertEqual(RouteVariety.via([a59, a3, land]), ["A 59", "A 3", "B 8"])
+    }
+
+    func testNothingWhenRoutesShareTheirRoads() {
+        let one = [p("A 59", 18), p(nil, 2.5, name: "Ring")]
+        let two = [p("A 59", 17), p(nil, 0.5, name: "Allee")]
+        XCTAssertEqual(RouteVariety.via([one, two]), ["Ring", nil])
+    }
+
+    func testEuropeanCodeOnlyWithoutNational() {
+        let one = [RouteVariety.RoadPiece(codes: ["E 35", "A 3"], name: nil, distance: 20_000)]
+        let two = [p("A 59", 20)]
+        XCTAssertEqual(RouteVariety.via([one, two]), ["A 3", "A 59"])
+    }
+}

@@ -75,6 +75,46 @@ object RouteVariety {
 
     fun label(index: Int, all: List<NavigationRoute>) = kind(index, all).let { if (it == Kind.OTHER) tr("Alternative %lld", index) else it.label }
 
+    /** Ein befahrenes Stück: Straßennummern, Name, Länge (wie iOS) */
+    data class RoadPiece(val codes: List<String>, val name: String?, val distance: Double)
+
+    fun pieces(r: DirectionsRoute) = r.legs().orEmpty().flatMap { it.steps().orEmpty() }.map { s ->
+        RoadPiece(s.ref().orEmpty().split(";").map { it.trim() }.filter { it.isNotEmpty() }, s.name(), s.distance())
+    }
+
+    /** „Über A 59“ je Route (oder null) – woran sich die Routen unterscheiden (wie iOS, 15.12.) */
+    fun via(index: Int, all: List<NavigationRoute>): String? =
+        if (all.size < 2 || index !in all.indices) null else via(all.map { pieces(it.directionsRoute) })[index]?.let { tr("Über %@", it) }
+
+    /**
+     * Je Route die Straße, die sie von den anderen unterscheidet: die meisten Kilometer auf einer Straße, die die anderen
+     * Routen nicht oder kaum (unter 1 km bzw. 20 % davon) befahren. Autobahn vor Bundesstraße vor anderer Nummer vor
+     * Straßenname; mindestens 3 km (Name 2 km). Unklar → nichts.
+     */
+    fun via(routes: List<List<RoadPiece>>): List<String?> {
+        data class Road(val display: String, val rank: Int, var meters: Double)
+        val totals = routes.map { pieces ->
+            val roads = mutableMapOf<String, Road>()
+            for (piece in pieces) {
+                val codes = piece.codes.map { it.trim() }.filter { it.isNotEmpty() }
+                val code = codes.firstOrNull { it.startsWith("A") } ?: codes.firstOrNull { !it.startsWith("E") } ?: codes.firstOrNull()
+                val (display, rank) = when {
+                    code != null -> code to (if (code.startsWith("A") || code.startsWith("E")) 0 else if (code.startsWith("B")) 1 else 2)
+                    !piece.name.isNullOrBlank() -> piece.name.trim() to 3
+                    else -> continue
+                }
+                roads.getOrPut(display.replace(" ", "").lowercase()) { Road(display, rank, 0.0) }.meters += piece.distance
+            }
+            roads
+        }
+        return totals.indices.map { i ->
+            totals[i].filter { (key, road) ->
+                road.meters >= (if (road.rank == 3) 2000.0 else 3000.0) &&
+                    totals.indices.all { j -> j == i || (totals[j][key]?.meters ?: 0.0) < max(1000.0, road.meters * 0.2) }
+            }.values.minWithOrNull(compareBy<Road> { it.rank }.thenByDescending { it.meters })?.display
+        }
+    }
+
     /** Höchstens 25 % länger unterwegs, mindestens aber 15 Min. Spielraum */
     private fun reasonable(r: DirectionsRoute, fastest: DirectionsRoute) = r.duration() <= max(fastest.duration() * 1.25, fastest.duration() + 900)
 

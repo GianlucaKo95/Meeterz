@@ -1433,9 +1433,12 @@ extension CarPlayController: CarPlayManagerDelegate {
             let label = all.count == trip.routeChoices.count ? RouteVariety.label(for: index, in: all)
                 : (index == 0 ? String(localized: "Schnellste") : String(localized: "Alternative \(index)"))
             let detail = "\(Format.minutes(seconds: route.expectedTravelTime)) · \(ActivityFormat.distance(route.distance))"
+            // „Schnellste · Über A 59“ – woran sich die Routen unterscheiden (15.12.); kürzere Variante ohne
+            let via = all.count == trip.routeChoices.count ? RouteVariety.via(for: index, in: all) : nil
+            let labels = [via.map { "\(label) · \($0)" }, label].compactMap { $0 }
             let copy = CPRouteChoice(summaryVariants: [detail],
-                                     additionalInformationVariants: [label],
-                                     selectionSummaryVariants: [label])
+                                     additionalInformationVariants: labels,
+                                     selectionSummaryVariants: labels)
             copy.userInfo = choice.userInfo
             return copy
         }
@@ -1468,11 +1471,16 @@ extension CarPlayController: CarPlayManagerDelegate {
     /// Beim Termin steht oben der Termin, darunter einmal die Adresse (wie Apple Karten). Vorher war bei Terminen, deren
     /// Ort nur eine Adresse ist, der Zielname die Adresse – CarPlay zeigte sie dann dreimal (17.11.).
     private static func withSuggestionLabel(_ trip: CPTrip, _ suggestion: RouteSuggestions.Suggestion, status: String?, phone: String?) -> CPTrip {
-        let choices = trip.routeChoices.map { choice -> CPRouteChoice in
-            guard let reason = suggestion.reasonText else { return choice }
+        let all = trip.routeChoices.compactMap { mainRoute(in: $0.userInfo) }
+        let choices = trip.routeChoices.enumerated().map { index, choice -> CPRouteChoice in
+            guard case .calendar(_, let start) = suggestion.reason else { return choice }
+            // „Termin 11:30 · über A 59“ (statt Kalendername, sonst zu lang); ohne klare Straße „Termin 11:30 · Familienkalender“
+            let termin = String(localized: "Termin \(ActivityFormat.time(start))")
+            let road = all.count == trip.routeChoices.count ? RouteVariety.road(for: index, in: all) : nil
+            let reasons = [road.map { termin + " · " + String(localized: "über \($0)") } ?? suggestion.reasonText, termin].compactMap { $0 }
             let copy = CPRouteChoice(summaryVariants: choice.summaryVariants,
-                                     additionalInformationVariants: [reason],
-                                     selectionSummaryVariants: [reason])
+                                     additionalInformationVariants: reasons,
+                                     selectionSummaryVariants: reasons)
             copy.userInfo = choice.userInfo
             return copy
         }

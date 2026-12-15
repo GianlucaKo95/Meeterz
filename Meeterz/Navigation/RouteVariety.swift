@@ -109,6 +109,56 @@ enum RouteVariety {
         }
     }
 
+    // MARK: Woran sich die Routen unterscheiden („Über A 59“)
+
+    /// Ein befahrenes Stück: Straßennummern, Name, Länge
+    struct RoadPiece { let codes: [String]; let name: String?; let distance: Double }
+
+    static func pieces(_ route: Route) -> [RoadPiece] {
+        route.legs.flatMap(\.steps).map { RoadPiece(codes: $0.codes ?? [], name: $0.names?.first, distance: $0.distance) }
+    }
+
+    /// „Über A 59“ je Route (oder nil, wenn sich nichts Eindeutiges findet)
+    static func via(for index: Int, in all: [Route]) -> String? {
+        road(for: index, in: all).map { String(localized: "Über \($0)") }
+    }
+
+    /// Nur die Straße („A 59“)
+    static func road(for index: Int, in all: [Route]) -> String? {
+        guard all.count > 1, all.indices.contains(index) else { return nil }
+        return via(all.map(pieces))[index]
+    }
+
+    /// Je Route die Straße, die sie von den anderen unterscheidet: die meisten Kilometer auf einer Straße, die die anderen
+    /// Routen nicht oder kaum (unter 1 km bzw. 20 % davon) befahren. Autobahn vor Bundesstraße vor anderer Nummer vor
+    /// Straßenname; mindestens 3 km (Name 2 km). Unklar → nichts (15.12.).
+    static func via(_ routes: [[RoadPiece]]) -> [String?] {
+        typealias Road = (display: String, rank: Int, meters: Double)
+        let totals: [[String: Road]] = routes.map { pieces in
+            var roads: [String: Road] = [:]
+            for piece in pieces {
+                let codes = piece.codes.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                let display: String, rank: Int
+                if let code = codes.first(where: { $0.hasPrefix("A") }) ?? codes.first(where: { !$0.hasPrefix("E") }) ?? codes.first {
+                    display = code
+                    rank = code.hasPrefix("A") || code.hasPrefix("E") ? 0 : code.hasPrefix("B") ? 1 : 2
+                } else if let name = piece.name?.trimmingCharacters(in: .whitespaces), !name.isEmpty {
+                    display = name; rank = 3
+                } else { continue }
+                let key = display.replacingOccurrences(of: " ", with: "").lowercased()
+                roads[key, default: (display, rank, 0)].meters += piece.distance
+            }
+            return roads
+        }
+        return totals.indices.map { i in
+            totals[i].filter { key, road in
+                road.meters >= (road.rank == 3 ? 2000 : 3000) && totals.indices.allSatisfy { j in
+                    j == i || (totals[j][key]?.meters ?? 0) < max(1000, road.meters * 0.2)
+                }
+            }.values.min { ($0.rank, -$0.meters) < ($1.rank, -$1.meters) }?.display
+        }
+    }
+
     /// Anteil der Strecke auf Autobahnen (0…1)
     static func motorwayShare(_ route: Route) -> Double {
         guard route.distance > 0 else { return 0 }

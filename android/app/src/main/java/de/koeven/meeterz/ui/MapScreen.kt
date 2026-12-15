@@ -765,7 +765,11 @@ private fun PreviewCard(dest: NavigationController.Destination, routes: List<Nav
             if (routes.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 routes.forEachIndexed { i, route ->
                     FilterChip(selected = i == selected, onClick = { onSelect(i) }, label = {
-                        Text("${de.koeven.meeterz.nav.RouteVariety.label(i, routes)} · ${minutes(route.directionsRoute.duration())}")
+                        Column {
+                            Text("${de.koeven.meeterz.nav.RouteVariety.label(i, routes)} · ${minutes(route.directionsRoute.duration())}")
+                            // Woran sich die Routen unterscheiden („Über A 59“), wie iOS
+                            de.koeven.meeterz.nav.RouteVariety.via(i, routes)?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+                        }
                     })
                 }
             }

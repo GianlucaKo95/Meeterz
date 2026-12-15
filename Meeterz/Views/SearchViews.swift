@@ -460,6 +460,10 @@ struct RoutePreviewView: View {
                             .font(.footnote.weight(.semibold))
                         Text("\(Format.minutes(seconds: route.expectedTravelTime)) · \(ActivityFormat.distance(route.distance))")
                             .font(.footnote)
+                        // Woran sich die Routen unterscheiden („Über A 59“), 15.12.
+                        if let via = RouteVariety.via(for: index, in: current.options) {
+                            Text(via).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+                        }
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 8)
                     .background(RoundedRectangle(cornerRadius: 12).fill(index == selected ? Theme.accent : Theme.panel))

@@ -4,6 +4,7 @@ import Combine
 import CoreLocation
 import MapKit
 import MapboxMaps
+import MapboxDirections
 import MapboxNavigationCore
 import MapboxNavigationUIKit
 
@@ -606,6 +607,7 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
         // zeichnen lassen und beim Aktivwerden der Szene neu einhängen (dann erkennt Mapbox die Szene).
         nav.mapView.displayState = [.foregroundActive, .foregroundInactive, .background]
         nav.puckType = .puck2D(.navigationCarPlayDefault)
+        nav.delegate = self   // Startpunkt ohne weißen Kreis: er lag über dem Pfeil (Vorschlagsvorschau, 15.12.)
         nav.mapView.ornaments.options.compass.visibility = .hidden
         nav.mapView.ornaments.options.scaleBar.visibility = .hidden
         nav.isUserInteractionEnabled = false
@@ -929,3 +931,15 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
 
 /// Hält die Dashboard-Karte
 final class DashboardContainer: UIViewController {}
+
+/// Die Route beginnt bei mir: Mapbox zeichnet den Start als weißen Kreis über den Positionspfeil. Nur Zwischenziele und
+/// Ziel zeichnen (15.12.).
+extension CarPlayDashboard: NavigationMapViewDelegate {
+    func navigationMapView(_ navigationMapView: NavigationMapView, shapeFor waypoints: [Waypoint], legIndex: Int) -> FeatureCollection? {
+        FeatureCollection(features: waypoints.enumerated().dropFirst().map { index, waypoint in
+            var feature = Feature(geometry: .point(Point(waypoint.coordinate)))
+            feature.properties = ["waypointCompleted": .boolean(index <= legIndex)]
+            return feature
+        })
+    }
+}

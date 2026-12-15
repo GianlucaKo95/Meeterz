@@ -542,6 +542,8 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
     }
 
     func disconnect() {
+        parkedFrame?.cancel()
+        parkedFrame = nil
         speedLimitView?.removeFromSuperview()
         speedLimitView = nil
         mapboxOverlay?.stop()
@@ -628,6 +630,7 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
                 guard let self, !self.mapboxRendered else { return }
                 self.mapboxRendered = true
                 Diag.log("\(self.name) (Mapbox): Karte gezeichnet nach \(String(format: "%.1f", Date().timeIntervalSince(self.connectedAt))) s")
+                self.frameWhileParked()
             }
         }.store(in: &mapboxTokens)
         applyMapboxStyle()
@@ -684,9 +687,56 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
         // verdeckt (08.12.: Vorschlag „Arbeit“, Szene wurde 4 Min. später aktiv, Fenster weg)
         host.insertSubview(nav, at: 0)
         let before = nav.mapView.mapboxMap.cameraState.zoom
-        CameraCatchUp.jump(nav)   // nicht dem Standort hinterherfahren (zurück aus Musik, 24.11.)
+        if !frameWhileParked() {
+            CameraCatchUp.jump(nav)   // nicht dem Standort hinterherfahren (zurück aus Musik, 24.11.)
+        }
         Diag.log("\(name) aktiv: Kamera \(nav.navigationCamera.currentCameraState), Zoom \(String(format: "%.1f", before)) → \(String(format: "%.1f", nav.mapView.mapboxMap.cameraState.zoom))")
     }
+
+    /// Vor dem Losfahren wie die große Karte: mich und Freunde in der Nähe (bis 200 km) im Bild. Ab > 10 km/h folgt die
+    /// Karte wie gewohnt. Kommen die Freunde erst nach der Anmeldung, wird in den ersten 30 s einmal nachgerahmt (15.12.).
+    /// Sofort gesetzt statt animiert: Im Hintergrund blieb eine Kamerafahrt sonst auf der Weltansicht stehen.
+    @discardableResult
+    private func frameWhileParked() -> Bool {
+        guard let nav = mapbox, ownZoom == nil, !showingSuggestion, !AppModel.shared.navigation.isNavigating,
+              nav.mapView.mapboxMap.isStyleLoaded, let here = AppModel.shared.location.lastLocation,
+              here.horizontalAccuracy >= 0, here.speed <= 3 else { return false }
+        let me = here.coordinate
+        func friends() -> [CLLocationCoordinate2D] {
+            AppModel.shared.friendsOnMap.map(\.position.coordinate).filter { $0.distance(to: me) < 200_000 }
+        }
+        func frame(_ friends: [CLLocationCoordinate2D]) {
+            let zoom = min(CarPlayController.shared.browseZoom, Self.maxZoom)
+            let camera = friends.isEmpty ? nil : try? nav.mapView.mapboxMap.camera(
+                for: [me] + friends, camera: CameraOptions(bearing: 0, pitch: 0),
+                coordinatesPadding: UIEdgeInsets(top: 40, left: 40, bottom: 40, right: 40), maxZoom: zoom, offset: nil)
+            nav.navigationCamera.stop()
+            nav.mapView.camera.cancelAnimations()
+            nav.mapView.mapboxMap.setCamera(to: camera ?? CameraOptions(center: me, zoom: zoom, bearing: 0))
+            Diag.log("\(name): Karte zeigt mich\(friends.isEmpty ? "" : " und \(friends.count) Freunde") bis zum Losfahren")
+        }
+        var withFriends = !friends().isEmpty
+        frame(friends())
+        parkedFrame?.cancel()
+        let framedAt = Date()
+        parkedFrame = Task { @MainActor [weak self, weak nav] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, let nav, self.mapbox === nav, !self.showingSuggestion,
+                      nav.navigationCamera.currentCameraState == .idle else { return }   // Vorschau/Navigation übernimmt
+                if (AppModel.shared.location.lastLocation?.speed ?? 0) > 3 {
+                    nav.navigationCamera.update(cameraState: .following)
+                    return
+                }
+                if !withFriends, Date().timeIntervalSince(framedAt) < 30, !friends().isEmpty {
+                    withFriends = true
+                    frame(friends())
+                }
+            }
+        }
+        return true
+    }
+    private var parkedFrame: Task<Void, Never>?
 
     /// Derselbe Kartenstil wie die große Karte: dieselben Mapbox-Stile (Navigationskarte bzw. Satellit) und Tag/Nacht
     /// wie dort. Vorher nahm das Dashboard Mapbox' allgemeinen „Standard“-Stil (anderes Aussehen, lädt deutlich länger)

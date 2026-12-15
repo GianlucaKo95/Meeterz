@@ -750,7 +750,7 @@ struct RoutePreviewMap: View {
                 ForEach(drawOrder, id: \.self) { index in
                     let line = lines[index]
                     MapPolyline(coordinates: line)
-                        .stroke(index == selected ? Color.blue : Color.gray.opacity(0.7), lineWidth: index == selected ? 6 : 4)
+                        .stroke(index == selected ? Color.blue : Color.blue.opacity(0.35), lineWidth: index == selected ? 6 : 5)   // nicht gewählte: helles, durchsichtiges Blau (15.12.)
                 }
                 Marker(String(localized: "Ziel"), coordinate: destination)
             }

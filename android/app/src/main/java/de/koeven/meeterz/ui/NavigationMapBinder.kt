@@ -80,7 +80,11 @@ class NavigationMapBinder(private val mapView: MapView) : MapboxNavigationObserv
     private val locationProvider = NavigationLocationProvider()
     private var defaultProvider: LocationProvider? = null
     private val routeLineApi = MapboxRouteLineApi(MapboxRouteLineApiOptions.Builder().build())
-    private val routeLineView = MapboxRouteLineView(MapboxRouteLineViewOptions.Builder(mapView.context).build())
+    // Nicht gewählte Routen in hellem, durchsichtigem Blau statt Grau (wie iOS, 15.12.)
+    private val routeLineView = MapboxRouteLineView(MapboxRouteLineViewOptions.Builder(mapView.context)
+        .routeLineColorResources(com.mapbox.navigation.ui.maps.route.line.model.RouteLineColorResources.Builder()
+            .alternativeRouteDefaultColor(0x66378ADD).alternativeRouteCasingColor(0x33185FA5).build())
+        .build())
     private val viewport = MapboxNavigationViewportDataSource(mapView.mapboxMap).apply {
         options.followingFrameOptions.intersectionDensityCalculation.averageDistanceMultiplier = 3.5
         options.followingFrameOptions.minZoom = 11.5

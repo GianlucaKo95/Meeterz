@@ -2141,12 +2141,22 @@ private final class ForecastBox: @unchecked Sendable {
 /// Kamera ohne Animation auf den jetzigen Standort (nach einer Pause im Hintergrund)
 @MainActor
 enum CameraCatchUp {
+    /// Springt direkt auf die Folgekamera (Position, Zoom, Neigung). Vorher nur der Mittelpunkt und nur im Zustand
+    /// „folgt“: Im Hintergrund (Dashboard noch nicht aktiv) blieb die Kamerafahrt vom Startwert aus hängen – der Zustand
+    /// war noch „auf dem Weg zum Folgen“, und das Dashboard blieb auf der Weltansicht, Zoom 3,3 (15.12.).
     static func jump(_ map: NavigationMapView) {
+        let state = map.navigationCamera.currentCameraState
         guard let here = AppModel.shared.location.lastLocation, here.horizontalAccuracy >= 0,
-              map.navigationCamera.currentCameraState == .following else { return }
+              state == .following || state == .transitionToFollowing else { return }
         let camera = map.mapView.mapboxMap.cameraState
-        let bearing = !MapPreferences.northUp && here.course >= 0 && here.speed > 2 ? here.course : camera.bearing
+        var target = (map.navigationCamera.viewportDataSource as? CarPlayViewportDataSource)?
+            .currentNavigationCameraOptions.followingCamera ?? CameraOptions()
+        target.center = here.coordinate
+        target.bearing = !MapPreferences.northUp && here.course >= 0 && here.speed > 2 ? here.course : camera.bearing
+        if target.zoom == nil, camera.zoom < 10 { target.zoom = 15.5 }
+        target.anchor = nil
         map.mapView.camera.cancelAnimations()
-        map.mapView.mapboxMap.setCamera(to: CameraOptions(center: here.coordinate, bearing: bearing))
+        map.mapView.mapboxMap.setCamera(to: target)
+        if state == .transitionToFollowing { map.navigationCamera.follow() }
     }
 }

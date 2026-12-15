@@ -683,7 +683,9 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
         // Ganz nach unten: Vorher lag die neu eingehängte Karte über dem Infofenster des Vorschlags – es war da, aber
         // verdeckt (08.12.: Vorschlag „Arbeit“, Szene wurde 4 Min. später aktiv, Fenster weg)
         host.insertSubview(nav, at: 0)
+        let before = nav.mapView.mapboxMap.cameraState.zoom
         CameraCatchUp.jump(nav)   // nicht dem Standort hinterherfahren (zurück aus Musik, 24.11.)
+        Diag.log("\(name) aktiv: Kamera \(nav.navigationCamera.currentCameraState), Zoom \(String(format: "%.1f", before)) → \(String(format: "%.1f", nav.mapView.mapboxMap.cameraState.zoom))")
     }
 
     /// Derselbe Kartenstil wie die große Karte: dieselben Mapbox-Stile (Navigationskarte bzw. Satellit) und Tag/Nacht

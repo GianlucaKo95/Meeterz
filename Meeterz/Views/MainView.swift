@@ -514,15 +514,7 @@ struct MainView: View {
                     Button { MapPreferences.setThreeD(true) } label: { Label("3D", systemImage: threeD ? "checkmark" : "cube") }
                     Button { MapPreferences.setThreeD(false) } label: { Label("2D", systemImage: threeD ? "square" : "checkmark") }
                 }
-                // Wie Apple Karten: Fahrtrichtung oben oder Norden oben – in 2D und 3D gleich
-                Section("Ausrichtung") {
-                    Button { MapPreferences.setNorthUp(false) } label: {
-                        Label("Fahrtrichtung oben", systemImage: northUp ? "location.north.line" : "checkmark")
-                    }
-                    Button { MapPreferences.setNorthUp(true) } label: {
-                        Label("Norden oben", systemImage: northUp ? "checkmark" : "n.circle")
-                    }
-                }
+                // Keine Ausrichtung hier: die schaltet der Ortungspfeil (15.12.)
             } label: {
                 Image(systemName: "square.3.layers.3d")
                     .font(.system(size: 18, weight: .semibold))

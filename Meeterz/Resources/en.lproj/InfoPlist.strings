@@ -4,3 +4,4 @@
 "NSLocationWhenInUseUsageDescription" = "Meeterz shows your location on the map, navigates you and shares your location with friends you have approved.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "So friends can see you even when Meeterz is running in the background (e.g. while driving).";
 "LocationAccuracyAuthorizationDescription" = "Meeterz needs your precise location for navigation.";
+"NSContactsUsageDescription" = "Meeterz uses your contacts' addresses so you can search for them as a destination. Your contacts stay on your iPhone.";

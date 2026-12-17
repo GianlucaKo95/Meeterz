@@ -385,6 +385,7 @@ struct SearchView: View {
         guard !Task.isCancelled else { return }
         loading = true
         defer { loading = false }
+        await ContactPlaces.requestAccessIfNeeded()   // einmalig, damit Kontakte als Ziel auftauchen (17.12.)
         do {
             results = try await SearchService.search(q, near: app.location.lastLocation?.coordinate)
             errorText = results.isEmpty ? String(localized: "Nichts gefunden.") : nil

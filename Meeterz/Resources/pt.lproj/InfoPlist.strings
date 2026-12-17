@@ -4,3 +4,4 @@
 "NSLocationWhenInUseUsageDescription" = "O Meeterz mostra a tua localização no mapa, guia-te e partilha a tua localização com os amigos que autorizaste.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "Para que os teus amigos te vejam também quando o Meeterz está em segundo plano (por ex. durante a viagem).";
 "LocationAccuracyAuthorizationDescription" = "O Meeterz precisa da tua localização exata para a navegação.";
+"NSContactsUsageDescription" = "O Meeterz usa as moradas dos teus contactos para que as possas procurar como destino. Os teus contactos ficam no teu iPhone.";

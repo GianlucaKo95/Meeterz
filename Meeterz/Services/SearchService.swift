@@ -65,10 +65,11 @@ enum SearchService {
         var items = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "limit", value: "10")]
         if let near { items.append(proximity(near)) }
         async let apple = appleSearch(query, near: near)
+        async let contacts = ContactPlaces.search(query)   // Kontakte mit Adresse ganz oben (17.12.)
         let mapbox: [Place]
         do { mapbox = try await request(path: "forward", items: items) }
-        catch { let a = await apple; if a.isEmpty { throw error }; mapbox = [] }
-        return SearchRanking.merge(apple: await apple, mapbox: mapbox, query: query, near: near)
+        catch { let a = await apple, c = await contacts; if a.isEmpty && c.isEmpty { throw error }; mapbox = [] }
+        return await contacts + SearchRanking.merge(apple: await apple, mapbox: mapbox, query: query, near: near)
     }
 
     private static func appleSearch(_ query: String, near: CLLocationCoordinate2D?) async -> [Place] {

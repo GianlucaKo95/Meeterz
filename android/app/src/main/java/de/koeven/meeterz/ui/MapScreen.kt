@@ -334,8 +334,15 @@ fun MapScreen() {
         planTo(d.name, d.address, d.lat, d.lng)
     }
     var nearbyCategory by remember { mutableStateOf<PlaceSearch.Category?>(null) }
-    LaunchedEffect(query) {
+    var contactsAnswered by remember { mutableStateOf(0) }
+    val contactsPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { contactsAnswered++ }
+    LaunchedEffect(query, contactsAnswered) {
         if (query.isNotEmpty()) nearbyCategory = null else if (nearbyCategory != null) return@LaunchedEffect
+        // Einmalig nach den Kontakten fragen, damit sie als Ziel auftauchen (wie iOS, 17.12.)
+        if (query.length >= 3 && de.koeven.meeterz.nav.ContactPlaces.shouldAsk(context)) {
+            contactsPermission.launch(android.Manifest.permission.READ_CONTACTS); return@LaunchedEffect
+        }
         delay(300)   // erst suchen, wenn kurz nicht getippt wird
         val me = AppState.lastLocation
         results = PlaceSearch.search(query, me?.latitude, me?.longitude)

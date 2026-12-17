@@ -59,8 +59,9 @@ object PlaceSearch {
     suspend fun search(query: String, nearLat: Double?, nearLng: Double?): List<Place> = kotlinx.coroutines.coroutineScope {
         if (query.isBlank()) return@coroutineScope emptyList()
         val device = async(kotlinx.coroutines.Dispatchers.IO) { geocoder(query, nearLat, nearLng) }
+        val contacts = async { ContactPlaces.search(query) }   // Kontakte mit Adresse ganz oben (wie iOS, 17.12.)
         val mapbox = request("forward", query, nearLat, nearLng, 10)
-        SearchRanking.merge(device.await(), mapbox, query, nearLat, nearLng)
+        contacts.await() + SearchRanking.merge(device.await(), mapbox, query, nearLat, nearLng)
     }
 
     @Suppress("DEPRECATION")

@@ -1,0 +1,92 @@
+Commit: f805643392cb6d414ec39384f45bda00cce9a42e
+Zeit:   2026-12-17T17:16:27Z
+Ergebnis: success
+
+Xcode-Kandidat: /Applications/Xcode_27.3.0.app (27C47)
+Xcode 27.3
+Build version 27C47
+✔︎ Bottle xcodegen (2.49.1)
+[34m==>[0m [1mPouring xcodegen--2.49.1.arm64_golden_gate.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/xcodegen/2.49.1: 38 files, 10MB
+Entitlements: Meeterz/Meeterz-CarPlay.entitlements
+
+== Alte CI-Zertifikate aufräumen ==
+
+== Zertifikat und Profil erzeugen ==
+Zertifikat: Apple Distribution: Gianluca Köhni 2027-12-17T16:59:53.000+00:00
+Profil: Meeterz CI 107-1797527392 eda3b4f9-f50f-49f9-ac05-da53581c5d53
+Profil: Meeterz CI W107-1797527394 4a09b390-30d1-49c1-ad18-4ebacd070849
+1 identity imported.
+  1) 368148658B8A55BC573C8172C466F7A8819C9D35 "Apple Distribution: Gianluca Köhni (V47X62H4S2)"
+     1 valid identities found
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/runner/work/Meeterz/Meeterz/Meeterz.xcodeproj
+
+== Archivieren ==
+** ARCHIVE SUCCEEDED **
+
+== Signatur im Archiv ==
+Identifier=de.koeven.meeterz
+Signature size=4788
+Authority=Apple Distribution: Gianluca Köhni (V47X62H4S2)
+Authority=Apple Worldwide Developer Relations Certification Authority
+Authority=Apple Root CA
+TeamIdentifier=V47X62H4S2
+  1) 368148658B8A55BC573C8172C466F7A8819C9D35 "Apple Distribution: Gianluca Köhni (V47X62H4S2)"
+     1 valid identities found
+
+== Exportieren (lokal, Verteilungs-Signatur) ==
+** EXPORT SUCCEEDED **
+Exported Meeterz to: /Users/runner/work/Meeterz/Meeterz/build/export
+IPA: build/export/Meeterz.ipa
+Authority=Apple Distribution: Gianluca Köhni (V47X62H4S2)
+Authority=Apple Worldwide Developer Relations Certification Authority
+Authority=Apple Root CA
+TeamIdentifier=V47X62H4S2
+Authority=Apple Distribution: Gianluca Köhni (V47X62H4S2)
+Authority=Apple Worldwide Developer Relations Certification Authority
+Authority=Apple Root CA
+TeamIdentifier=V47X62H4S2
+build/ipa-check/Payload/Meeterz.app: valid on disk
+build/ipa-check/Payload/Meeterz.app: satisfies its Designated Requirement
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20400 size=41365 flags=0x0(none) hashes=1282+7 location=embedded
+CandidateCDHash sha256=6716b224af1cd9a1039581829fa02434d11186d4
+CandidateCDHashFull sha256=6716b224af1cd9a1039581829fa02434d11186d4cb93da5a1f9002224cff899c
+CDHash=6716b224af1cd9a1039581829fa02434d11186d4
+-- Provisioning-Profil im IPA --
+Name: Meeterz CI 107-1797527392
+TeamName: Gianluca Köhni
+CreationDate: Thu Dec 17 17:09:55 UTC 2026
+ExpirationDate: Fri Dec 17 16:59:53 UTC 2027
+ProvisionsAllDevices: Print: Entry, ":ProvisionsAllDevices", Does Not Exist
+Dict {
+    keychain-access-groups = Array {
+        V47X62H4S2.*
+        com.apple.token
+    }
+    get-task-allow = false
+    com.apple.developer.team-identifier = V47X62H4S2
+    com.apple.developer.applesignin = Array {
+        Default
+    }
+    application-identifier = V47X62H4S2.de.koeven.meeterz
+    beta-reports-active = true
+    com.apple.developer.carplay-maps = true
+    aps-environment = production
+}
+
+== Hochladen zu TestFlight (altool) ==
+Running altool at path '/Applications/Xcode_27.3_Release_Candidate.app/Contents/SharedFrameworks/ContentDelivery.framework/Resources/altool'...
+
+2026-12-17 17:16:27.161 ERROR: [ContentDelivery.Uploader.77E0C55600] Failed to create URL for 'CDUploaderStateInfoResumeFilePath'. The file doesn’t exist. (4) The file doesn’t exist.
+2026-12-17 17:16:27.166  INFO: [ContentDelivery.Uploader.77E0C55600] 
+==========================================
+UPLOAD SUCCEEDED with no errors
+Delivery UUID: b541074f-c975-40ed-b176-5b37fd79e5b0
+Transferred 32837303 bytes in 3.822 seconds (8.6MB/s, 68.738Mbps)
+==========================================
+No errors uploading archive at 'build/export/Meeterz.ipa'.
+Hochgeladen: Version 1.0 Build 107

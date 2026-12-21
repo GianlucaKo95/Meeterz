@@ -71,7 +71,7 @@ final class FriendOverlay {
 
         // Hinter dem Freund abgeschnitten; wo er auf meiner Route fährt, grün und breiter (deckt meine Linie ab)
         let pieces = FriendRouteRuns.pieces(model.routes.friendRoutes.values)
-        let sharedWidth = Self.ownRouteWidth(zoom: mapView?.mapboxMap.cameraState.zoom ?? 16)
+        let sharedWidth = Self.ownRouteWidth(zoom: Double(mapView?.mapboxMap.cameraState.zoom ?? 16))
         lines.annotations = pieces.flatMap { piece -> [PolylineAnnotation] in
             if piece.shared {
                 var line = PolylineAnnotation(id: "route-\(piece.id)", lineCoordinates: piece.coordinates)

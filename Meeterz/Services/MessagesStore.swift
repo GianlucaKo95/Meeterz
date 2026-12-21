@@ -76,6 +76,8 @@ final class MessagesStore {
     }
 
     private func deliver(_ m: Message) {
+        // Ankunft protokollieren: zeigt im Protokoll, ob eine Nachricht unterwegs live ankam (21.12., verspätete Pushes)
+        Diag.log("Nachricht von \(m.firstName) angekommen (\(Int(Date().timeIntervalSince(m.createdAt))) s nach dem Senden), CarPlay: \(CarPlayController.shared.isConnected)")
         AppModel.shared.show("\(m.firstName): \(m.body)", isError: false)
         CarPlayController.shared.messageReceived(m)
         // Automatische Verspätung: kam sie gerade schon als Moment „verspätet sich“, nicht noch einmal vorlesen

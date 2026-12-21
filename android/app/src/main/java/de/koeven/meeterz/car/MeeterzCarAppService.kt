@@ -197,6 +197,7 @@ class MeeterzCarSession : Session() {
         // Nachricht eines Freundes: kurz anzeigen und vorlesen (wie CarPlay)
         lifecycleScope.launch {
             AppState.messages.received.collect { m ->
+                de.koeven.meeterz.Diag.log("Nachricht von ${m.firstName} angekommen (Auto verbunden)")   // wie iOS, 21.12.
                 CarToast.makeText(carContext, "${m.firstName}: ${m.body}", CarToast.LENGTH_LONG).show()
                 // Automatische Verspätung: kam sie gerade schon als Moment „verspätet sich“, nicht noch einmal vorlesen
                 if (m.automatic) {

@@ -8,7 +8,7 @@ import MapboxDirections
 import MapboxNavigationCore
 import MapboxNavigationUIKit
 
-/// Ereignis „route_end“ im Standort-Kanal (Feldname nur gemeinsam mit Android ändern)
+/// Ereignisse „route_end“ und „route_new“ im Standort-Kanal (Feldname nur gemeinsam mit Android ändern)
 struct RouteEnd: Codable { let userId: UUID }
 
 /// Ein Navigationskern für iPhone und CarPlay (Vorgabe von Mapbox).
@@ -266,6 +266,7 @@ final class NavigationCoordinator: NSObject {
                     Self.installDriveButtons(on: controller)
                     self?.startAutoRecenter(controller)
                     NavigationZoom.closer(controller.navigationMapView)
+                    controller.navigationMapView?.showsAlternatives = false   // nur die eigene Route (wie CarPlay, 21.12.)
                     self?.phoneMap = controller.navigationMapView
                     if let mapView = controller.navigationMapView?.mapView {
                         Satellite3DBuildings.install(
@@ -867,15 +868,19 @@ final class NavigationCoordinator: NSObject {
             }
             .store(in: &subscriptions)
 
-        // Neue Route (Umleitung, Zwischenstopp): sofort teilen
-        core.tripSession().navigationRoutes
-            .compactMap { $0 }
+        // Neue Route (Umleitung, Zwischenstopp): sofort teilen – mit dem ersten Fortschritt der neuen Route. Vorher
+        // wurde direkt beim Routenwechsel geteilt, da war der Fortschritt noch der alten Route: Freunde sahen bis zu
+        // einer Minute die alte Strecke (21.12.). Danach Freunde live anstoßen, statt bis zu 30 s auf ihren Abgleich zu warten.
+        core.navigation().routeProgress
+            .compactMap { $0?.routeProgress }
+            .removeDuplicates { $0.navigationRoutes.mainRoute.routeId == $1.navigationRoutes.mainRoute.routeId }
             .dropFirst()
-            .sink { [weak self] _ in
+            .sink { [weak self] progress in
                 Task { @MainActor in
-                    guard let progress = navigationProvider.mapboxNavigation.navigation().currentRouteProgress?.routeProgress
-                    else { return }
                     await self?.share(progress)
+                    if let me = AppModel.shared.profile?.id {
+                        await AppModel.shared.hub.broadcast(event: "route_new", RouteEnd(userId: me))
+                    }
                 }
             }
             .store(in: &subscriptions)
@@ -1082,6 +1087,9 @@ extension UIApplication {
 /// Zoomstufe näher, ohne die Anpassung an die Straßenart zu verlieren (04.11.).
 enum NavigationZoom {
     static let lookaheadMultiplier = 3.5
+    /// Wie weit die Kamera schon zur kommenden Strecke dreht. Mapbox: bis 45° – mit dem weiten Vorausblick drehte sie
+    /// schon lange vor der Kurve (21.12.). 12° folgt der Fahrtrichtung, nimmt Kurven aber noch etwas mit.
+    static let maxBearingLead = 12.0
 
     /// iPhone-Navigation (CarPlay: CarPlayController.configureCamera)
     @MainActor static func closer(_ map: NavigationMapView?) {
@@ -1090,6 +1098,7 @@ enum NavigationZoom {
         var options = source.options
         options.followingCameraOptions.intersectionDensity.averageDistanceMultiplier = lookaheadMultiplier
         options.followingCameraOptions.pitchNearManeuver.triggerDistanceToManeuver = pitchTrigger
+        options.followingCameraOptions.bearingSmoothing.maximumBearingSmoothingAngle = maxBearingLead
         let range = options.followingCameraOptions.zoomRange
         options.followingCameraOptions.zoomRange = (range.lowerBound + 1)...(range.upperBound + 1)
         source.options = options

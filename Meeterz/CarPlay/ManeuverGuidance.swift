@@ -15,7 +15,7 @@ import MapboxNavigationUIKit
 ///
 /// 2. **Kein Heranzoomen vor Abbiegungen/Ausfahrten**: Mapbox' Folgekamera rahmt den Zoom nach Tempo und Strecke,
 ///    zoomt vor dem Manöver aber oft nicht nah genug. Nähert man sich einer Abbiegung oder Ausfahrt, zoomt Meeterz
-///    auf Zoom 16,5 (bei Ausfahrt) bzw. 17 – nur wenn die Karte nicht schon so nah ist – und gibt den
+///    auf Zoom 16 (bei Ausfahrt) bzw. 16,5 – nur wenn die Karte nicht schon so nah ist – und gibt den
 ///    Zoom nach dem Manöver an Mapbox zurück. Hat der Fahrer selbst gezoomt, bleibt sein Zoom.
 @MainActor
 final class ManeuverGuidance {
@@ -86,7 +86,8 @@ final class ManeuverGuidance {
         if turn, stepProgress.distanceRemaining < lead {
             // Bewusst nicht „eine Stufe näher“ wie die übrige Kamera: bei 18 lag die Abbiegung vor dem Manöver
             // außerhalb des Bildes, bis man sie erreichte (10.11.). Neigung: nur flacher, nicht 2D (NavigationZoom).
-            let target = exit ? 16.5 : 17.0
+            // 21.12.: eine halbe Stufe weiter weg – bei 17 sah man kaum in die Abbiegung hinein
+            let target = exit ? 16.0 : 16.5
             if zoomedFor != index {
                 zoomedFor = index
                 applyZoom?(target)   // setzt nur, wenn die Karte weiter weg ist (siehe CarPlayController)

@@ -38,6 +38,8 @@ class NavigationMapBinder(private val mapView: MapView) : MapboxNavigationObserv
         fun applyOrientation(viewport: com.mapbox.navigation.ui.maps.camera.data.MapboxNavigationViewportDataSource) {
             val north = UiPreferences.northUp.value
             viewport.followingBearingPropertyOverride(if (north) 0.0 else null)
+            // Kamera nicht schon lange vor der Kurve drehen: höchstens 12° zur kommenden Strecke (Mapbox: 45°, wie iOS 21.12.)
+            viewport.options.followingFrameOptions.bearingSmoothing.maxBearingAngleDiff = 12.0
             viewport.options.followingFrameOptions.focalPoint =
                 com.mapbox.navigation.ui.maps.camera.data.FollowingFrameOptions.FocalPoint(0.5, if (north) 0.5 else 1.0)
         }
@@ -72,7 +74,7 @@ class NavigationMapBinder(private val mapView: MapView) : MapboxNavigationObserv
             val lead = maxOf(speed * 12, if (exit) 600.0 else 250.0)
             val d = leg.currentStepProgress?.distanceRemaining?.toDouble() ?: return null
             if (d >= lead) return null
-            val target = if (exit) 16.5 else 17.0
+            val target = if (exit) 16.0 else 16.5   // halbe Stufe weiter weg: mehr von der Abbiegung sehen (wie iOS 21.12.)
             return target.takeIf { currentZoom <= target + 0.01 }
         }
     }
@@ -180,7 +182,8 @@ class NavigationMapBinder(private val mapView: MapView) : MapboxNavigationObserv
     }
 
     private val routesObserver = RoutesObserver { result ->
-        val routes: List<NavigationRoute> = result.navigationRoutes
+        // In der Führung nur die eigene Route – Alternativen irritierten (wie iOS, 21.12.)
+        val routes: List<NavigationRoute> = result.navigationRoutes.take(1)
         if (routes.isEmpty()) return@RoutesObserver
         lastRenderedRoutes = routes
         routeLineApi.setNavigationRoutes(routes) { value ->

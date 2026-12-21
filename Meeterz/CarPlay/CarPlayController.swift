@@ -188,6 +188,7 @@ final class CarPlayController: NSObject {
             options.followingCameraOptions.zoomRange = Self.navigationZoomRange
             options.followingCameraOptions.intersectionDensity.averageDistanceMultiplier = NavigationZoom.lookaheadMultiplier
             options.followingCameraOptions.pitchNearManeuver.triggerDistanceToManeuver = NavigationZoom.pitchTrigger
+            options.followingCameraOptions.bearingSmoothing.maximumBearingSmoothingAngle = NavigationZoom.maxBearingLead
             if let navZoom { current.followingCamera.zoom = navZoom }
         } else {
             options.followingCameraOptions.pitchUpdatesAllowed = false
@@ -1673,6 +1674,7 @@ extension CarPlayController: CarPlayManagerDelegate {
             overlay.start()
             navigationOverlay = overlay
             if let navMap = navigationViewController.navigationMapView {
+                navMap.showsAlternatives = false   // weiße Alternativroute in der Führung irritierte (21.12.)
                 navZoom = nil
                 overviewChosen = false
                 let transition = SmoothCameraTransition(navMap.mapView)

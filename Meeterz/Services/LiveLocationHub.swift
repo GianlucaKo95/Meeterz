@@ -129,6 +129,7 @@ final class LiveLocationHub {
         let pauseStream = ch.broadcastStream(event: "pause")
         let replyStream = ch.broadcastStream(event: "pause_reply")
         let routeEndStream = ch.broadcastStream(event: "route_end")
+        let routeNewStream = ch.broadcastStream(event: "route_new")   // Freund hat eine neue Route (21.12.)
         let hazardStream = ch.broadcastStream(event: "hazard")
         friendChannels[friendId] = ch
         do { try await ch.subscribeWithError() } catch { seenHidden.insert(friendId) }
@@ -158,6 +159,9 @@ final class LiveLocationHub {
                 }
                 group.addTask {
                     for await _ in routeEndStream { await AppModel.shared.routes.refresh() }
+                }
+                group.addTask {
+                    for await _ in routeNewStream { await AppModel.shared.routes.refresh() }
                 }
                 group.addTask {
                     // Gefahr, die ein Mitfahrender eben gemeldet hat (HazardStore.Shared)

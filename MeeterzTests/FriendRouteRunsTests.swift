@@ -14,6 +14,8 @@ final class FriendRouteRunsTests: XCTestCase {
         XCTAssertEqual(runs.map(\.shared), [false, true])
         XCTAssertEqual(runs[0].coordinates.first!.latitude, 51.4045, accuracy: 1e-4)
         XCTAssertEqual(runs[1].coordinates.last!.longitude, 6.7144, accuracy: 1e-6)
+        // Gemeinsames Stück liegt genau auf meiner Linie (11 m nördlich der Freundes-Linie)
+        XCTAssertTrue(runs[1].coordinates.allSatisfy { abs($0.latitude - 51.4091) < 1e-7 })
     }
 
     /// Nur eine Kreuzung gemeinsam: kein grünes Stück

@@ -63,7 +63,9 @@ object FriendRouteRuns {
         val out = mutableListOf<Run>()
         var start = 0
         for (k in 1..flags.size) if (k == flags.size || flags[k] != flags[start]) {
-            out += Run(c.subList(start, k + 1), flags[start]); start = k
+            // Gemeinsam: genau auf meiner Linie zeichnen statt ein paar Meter daneben (wie iOS, 21.12.)
+            val piece = c.subList(start, k + 1)
+            out += Run(if (flags[start]) mine.slice(piece.first(), piece.last()) else piece, flags[start]); start = k
         }
         return out
     }
@@ -103,7 +105,7 @@ object FriendRouteRuns {
     private fun mid(a: Pair<Double, Double>, b: Pair<Double, Double>) = (a.first + b.first) / 2 to (a.second + b.second) / 2
 
     /** Meine Route in 50-m-Zellen: Abstandsfrage schaut nur in die Nachbarzellen */
-    class Grid(shape: List<Pair<Double, Double>>) {
+    class Grid(private val shape: List<Pair<Double, Double>>) {
         private val frame = Frame(shape[0].second)
         private val points = shape.map(frame::xy)
         private val cells = HashMap<Long, MutableList<Int>>()
@@ -120,14 +122,34 @@ object FriendRouteRuns {
             }
         }
 
-        fun distance(c: Pair<Double, Double>): Double {
+        fun distance(c: Pair<Double, Double>): Double = locate(c).third
+
+        /** Nächster Abschnitt i, Anteil t, Abstand (nur Nachbarzellen; nichts in der Nähe: i = -1) */
+        private fun locate(c: Pair<Double, Double>): Triple<Int, Double, Double> {
             val q = frame.xy(c)
             val hx = floor(q.first / SIZE).toLong(); val hy = floor(q.second / SIZE).toLong()
-            var best = Double.MAX_VALUE
+            var best = Triple(-1, 0.0, Double.MAX_VALUE)
             for (dx in -1..1) for (dy in -1..1) cells[key(hx + dx, hy + dy)]?.forEach { i ->
-                best = min(best, project(q, points[i], points[i + 1]).second)
+                val (t, d) = project(q, points[i], points[i + 1])
+                if (d < best.third) best = Triple(i, t, d)
             }
             return best
+        }
+
+        private fun foot(i: Int, t: Double): Pair<Double, Double> {
+            val a = shape[i]; val b = shape[i + 1]
+            return (a.first + (b.first - a.first) * t) to (a.second + (b.second - a.second) * t)
+        }
+
+        /** Das Stück meiner Route zwischen den Lotfußpunkten von a und b */
+        fun slice(a: Pair<Double, Double>, b: Pair<Double, Double>): List<Pair<Double, Double>> {
+            var p = locate(a); var q = locate(b)
+            if (p.first < 0 || q.first < 0) return listOf(a, b)
+            val reversed = q.first < p.first || (q.first == p.first && q.second < p.second)
+            if (reversed) { val x = p; p = q; q = x }
+            val inner = if (p.first < q.first) shape.subList(p.first + 1, q.first + 1) else emptyList()
+            val out = listOf(foot(p.first, p.second)) + inner + listOf(foot(q.first, q.second))
+            return if (reversed) out.reversed() else out
         }
 
         private fun cell(x: Double, y: Double) = key(floor(x / SIZE).toLong(), floor(y / SIZE).toLong())

@@ -350,6 +350,7 @@ object NavigationController : MapboxNavigationObserver {
             AppState.myId?.let { me -> AppState.hub.broadcast("route_end", kotlinx.serialization.json.buildJsonObject { put("userId", kotlinx.serialization.json.JsonPrimitive(me)) }) }
         }
         lastShare = 0L
+        sharedRouteId = null
         navigation?.setNavigationRoutes(emptyList())
         speaker?.stop()
         deferred = null
@@ -443,6 +444,7 @@ object NavigationController : MapboxNavigationObserver {
     }
 
     private var lastShare = 0L
+    private var sharedRouteId: String? = null
 
     /** Fortbewegungsart der laufenden Führung (aus der Route; Android Auto: Auto) */
     val activeMode: TravelMode get() = navigation?.getNavigationRoutes()?.firstOrNull()?.directionsRoute?.routeOptions()?.profile()
@@ -451,7 +453,12 @@ object NavigationController : MapboxNavigationObserver {
     /** Eigene Route für Freunde (alle 60 s, wie iOS); nicht bei Inkognito oder verborgenen Routen */
     private fun share(progress: RouteProgress, destination: Destination) {
         val now = System.currentTimeMillis()
-        if (now - lastShare < 60_000) return
+        // Neue Route (Umleitung, Zwischenstopp): sofort teilen und Freunde live anstoßen (wie iOS, 21.12.) –
+        // vorher sahen sie bis zu einer Minute die alte Strecke
+        val routeId = progress.navigationRoute.id
+        val newRoute = sharedRouteId != null && sharedRouteId != routeId
+        sharedRouteId = routeId
+        if (!newRoute && now - lastShare < 60_000) return
         lastShare = now
         // Verspätung zum Treffpunkt automatisch melden (wie iOS: im Takt des Routen-Teilens)
         AppState.scope.launch { AppState.meetups.checkDelay(destination.lat, destination.lng, now / 1000 + (progress.durationRemaining + de.koeven.meeterz.ev.ChargingSession.remainingChargeTime(progress)).toLong()) }
@@ -468,7 +475,11 @@ object NavigationController : MapboxNavigationObserver {
             put("points", JsonArray(points.map { p -> JsonArray(p.map { JsonPrimitive(it) }) }))
             put("travel_mode", activeMode.key)
         }
-        AppState.scope.launch { runCatching { Backend.client.postgrest.rpc("set_active_route", params) } }
+        AppState.scope.launch {
+            runCatching { Backend.client.postgrest.rpc("set_active_route", params) }
+            // erst nach dem Speichern anstoßen, sonst laden die Freunde noch die alte Route
+            if (newRoute) AppState.myId?.let { me -> AppState.hub.broadcast("route_new", buildJsonObject { put("userId", JsonPrimitive(me)) }) }
+        }
     }
 
     private val progressObserver = RouteProgressObserver { progress ->

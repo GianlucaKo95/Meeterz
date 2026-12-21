@@ -93,7 +93,10 @@ Deno.serve(async (req) => {
       "apns-topic": apnsBundleId(),
       "apns-push-type": "alert",
       "apns-priority": "10",
-    }, { aps: { alert, sound: "default" }, kind });
+    }, { aps: { alert, sound: "default",
+      // Unterwegs-Nachrichten (losgefahren, „komme später“): Der Fokus „Fahren“ hielt sie bis zum Ende der Fahrt
+      // zurück (21.12.). „Zeitkritisch“ kommt durch, sofern der Fokus zeitkritische Mitteilungen erlaubt (Standard).
+      ...(kind === "meetup_departed" || kind === "message" ? { "interruption-level": "time-sensitive" } : {}) }, kind });
     console.log(`notify: APNs ${r.host} → ${r.status} ${r.reason} nach ${Date.now() - started} ms (${kind})`);
     if (r.status === 200) sent++;
     if (apnsTokenGone(r)) await admin.from("device_tokens").delete().eq("token", t.token);

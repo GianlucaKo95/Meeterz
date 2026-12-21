@@ -87,8 +87,10 @@ object FriendRouteLayers {
             val layers = listOf(
                 lineLayer(CASING, SOURCE) { filter(own); lineColor("#050A12"); lineOpacity(0.92); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) },
                 lineLayer(LINE, SOURCE) { filter(own); lineColor(get("color")); lineWidth(5.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) },
-                lineLayer(SHARED_CASING, SOURCE) { filter(shared); lineColor("#050A12"); lineOpacity(0.92); lineWidth(12.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) },
-                lineLayer(SHARED_LINE, SOURCE) { filter(shared); lineColor(get("color")); lineWidth(8.0); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) },
+                // Gemeinsam: meine Linie grün färben – gleiche Breite wie meine Route (Mapbox-Standard je Zoom), ohne
+                // dunklen Rand; vorher lag eine schmalere Linie mit Rand darüber (wie iOS, 21.12.)
+                lineLayer(SHARED_CASING, SOURCE) { filter(shared); lineOpacity(0.0); lineWidth(1.0) },
+                lineLayer(SHARED_LINE, SOURCE) { filter(shared); lineColor(get("color")); lineWidth(ownRouteWidth); lineCap(LineCap.ROUND); lineJoin(LineJoin.ROUND) },
             )
             // Unter die Freundes-Markierungen, falls schon da (Auto: eigene Ebene, Telefon: Punkt-Annotationen)
             val markers = FRIEND_DOTS.takeIf { style.styleLayerExists(it) }
@@ -96,6 +98,18 @@ object FriendRouteLayers {
             layers.forEach { if (markers != null) style.addLayerBelow(it, markers) else style.addLayer(it) }
             order(style)
         }
+    }
+
+    /** Breite von Mapbox' Routenlinie je Zoom (Standard der Navigation) */
+    private val ownRouteWidth = com.mapbox.maps.extension.style.expressions.dsl.generated.interpolate {
+        exponential { literal(1.5) }
+        zoom()
+        stop { literal(4.0); literal(3.0) }
+        stop { literal(10.0); literal(4.0) }
+        stop { literal(13.0); literal(6.0) }
+        stop { literal(16.0); literal(10.0) }
+        stop { literal(19.0); literal(14.0) }
+        stop { literal(22.0); literal(18.0) }
     }
 
     private fun order(style: Style) {
@@ -110,6 +124,13 @@ object FriendRouteLayers {
         }
         if (ids.indexOf(SHARED_CASING) < last) {
             style.moveStyleLayer(SHARED_CASING, LayerPosition(ids[last], null, null))
+            style.moveStyleLayer(SHARED_LINE, LayerPosition(SHARED_CASING, null, null))
+        }
+        // Unter meinen Pfeil (21.12.: die Linie lag über dem Pfeil)
+        val now = style.styleLayers.map { it.id }
+        val puck = now.indexOfFirst { it == "mapbox-location-indicator-layer" || it == "mapbox-location-model-layer" }
+        if (puck >= 0 && now.indexOf(SHARED_LINE) > puck) {
+            style.moveStyleLayer(SHARED_CASING, LayerPosition(null, now[puck], null))
             style.moveStyleLayer(SHARED_LINE, LayerPosition(SHARED_CASING, null, null))
         }
     }

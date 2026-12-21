@@ -47,6 +47,9 @@ final class Passengers {
     @ObservationIgnored
     /// Schon gefragt (Antwort „Nein“ oder offen) – nicht noch einmal
     private var asked: Set<UUID> = []
+    /// Beantwortet (egal wo): in dieser Fahrt nicht noch einmal fragen und offene Fenster schließen (21.12.)
+    func markAnswered(_ id: UUID) { asked.insert(id) }
+    func wasAnswered(_ id: UUID) -> Bool { asked.contains(id) }
     /// Zeitgleicher Abstand je Freund: Freundesposition gegen meine Position *zu ihrem Zeitstempel*
     struct Sample {
         let ts: TimeInterval
@@ -210,6 +213,7 @@ final class Passengers {
 
     func setRiding(_ id: UUID, _ riding: Bool) {
         if riding { ridingNow.insert(id) } else { ridingNow.remove(id) }
+        asked.insert(id)   // so oder so beantwortet: nicht wieder fragen
         Diag.log("Mitfahrer \(riding ? "dabei" : "nicht mehr dabei"): \(AppModel.shared.friend(id)?.displayName ?? "?")")
     }
 }

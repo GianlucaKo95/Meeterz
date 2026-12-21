@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import MapboxMaps
+import MapboxNavigationCore
 
 /// Freunde, ihre Routen und vereinbarte Treffpunkte auf einer UIKit-Karte
 /// (Navigationsansicht auf dem iPhone und auf CarPlay).
@@ -34,14 +35,30 @@ final class FriendOverlay {
         lines.annotations = []
     }
 
-    /// Freundes-Routen über die eigene Route legen (gemeinsame Stücke sind grün und sollen meine Linie überdecken):
-    /// Mapbox fügt seine Routenlinie erst beim Start hinzu, darum bei jeder Aktualisierung prüfen
+    /// Freundes-Routen über die eigene Route legen (gemeinsame Stücke sind grün und sollen meine Linie überdecken),
+    /// aber unter meinen Pfeil – vorher lag die Linie über dem Pfeil (21.12.). Mapbox fügt seine Routenlinie erst
+    /// beim Start hinzu, darum bei jeder Aktualisierung prüfen.
     private func keepAboveOwnRoute() {
         guard let map = mapView?.mapboxMap else { return }
         let ids = map.allLayerIdentifiers.map(\.id)
-        guard let own = ids.lastIndex(where: { $0.hasPrefix("com.mapbox.navigation.route_line") }),
-              let mine = ids.firstIndex(of: lines.layerId), mine < own else { return }
-        try? map.moveLayer(withId: lines.layerId, to: .above(ids[own]))
+        guard let mine = ids.firstIndex(of: lines.layerId) else { return }
+        if let puck = ids.firstIndex(where: { $0 == "puck" || $0 == "puck-model-layer" }), mine > puck {
+            try? map.moveLayer(withId: lines.layerId, to: .below(ids[puck]))
+        } else if let own = ids.lastIndex(where: { $0.hasPrefix("com.mapbox.navigation.route_line") }), mine < own {
+            try? map.moveLayer(withId: lines.layerId, to: .above(ids[own]))
+        }
+    }
+
+    /// Breite meiner Routenlinie bei diesem Zoom (Mapbox: RouteLineWidthByZoomLevel) – ein gemeinsames Stück färbt
+    /// genau sie grün, statt als schmalere Linie mit dunklem Rand darüberzuliegen (21.12.)
+    private static func ownRouteWidth(zoom: Double) -> Double {
+        let stops = RouteLineWidthByZoomLevel.sorted { $0.key < $1.key }
+        guard let first = stops.first, let last = stops.last else { return 11 }
+        if zoom <= first.key { return first.value }
+        if zoom >= last.key { return last.value }
+        let i = stops.firstIndex { $0.key > zoom }!
+        let a = stops[i - 1], b = stops[i]
+        return a.value + (b.value - a.value) * (zoom - a.key) / (b.key - a.key)
     }
 
     func refresh() {
@@ -54,13 +71,20 @@ final class FriendOverlay {
 
         // Hinter dem Freund abgeschnitten; wo er auf meiner Route fährt, grün und breiter (deckt meine Linie ab)
         let pieces = FriendRouteRuns.pieces(model.routes.friendRoutes.values)
-        lines.annotations = pieces.flatMap { piece in
+        let sharedWidth = Self.ownRouteWidth(zoom: mapView?.mapboxMap.cameraState.zoom ?? 16)
+        lines.annotations = pieces.flatMap { piece -> [PolylineAnnotation] in
+            if piece.shared {
+                var line = PolylineAnnotation(id: "route-\(piece.id)", lineCoordinates: piece.coordinates)
+                line.lineColor = StyleColor(piece.uiColor)
+                line.lineWidth = sharedWidth
+                return [line]
+            }
             var casing = PolylineAnnotation(id: "routecase-\(piece.id)", lineCoordinates: piece.coordinates)
             casing.lineColor = StyleColor(FriendPalette.routeCasing)
-            casing.lineWidth = piece.shared ? 15 : 10
+            casing.lineWidth = 10
             var line = PolylineAnnotation(id: "route-\(piece.id)", lineCoordinates: piece.coordinates)
             line.lineColor = StyleColor(piece.uiColor)
-            line.lineWidth = piece.shared ? 11 : 6
+            line.lineWidth = 6
             return [casing, line]
         }
         keepAboveOwnRoute()

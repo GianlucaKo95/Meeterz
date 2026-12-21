@@ -74,6 +74,13 @@ log "== Zertifikat und Profil erzeugen =="
 python3 ci/asc.py create "$WORK" de.koeven.meeterz "$PROFILE_NAME" 2>&1 | tee -a "$REPORT"
 [ -f "$WORK/ids.json" ] || { log "!! Zertifikat/Profil konnten nicht erzeugt werden"; exit 33; }
 PROFILE_UUID=$(python3 -c "import json;print(json.load(open('$WORK/ids.json'))['uuid'])")
+# Zeitkritische Mitteilungen nur aufnehmen, wenn das Profil sie erlaubt (sonst scheitert die Signatur)
+if security cms -D -i "$WORK/profile.mobileprovision" 2>/dev/null | grep -q "usernotifications.time-sensitive"; then
+  /usr/libexec/PlistBuddy -c "Add :com.apple.developer.usernotifications.time-sensitive bool true" "$ENT" 2>/dev/null
+  log "Zeitkritische Mitteilungen: an"
+else
+  log "Zeitkritische Mitteilungen: Profil ohne Berechtigung – ohne gebaut"
+fi
 # Widgets/Live-Aktivität: eigenes Profil mit demselben Zertifikat
 WIDGET_ID="de.koeven.meeterz.widgets"
 WIDGET_PROFILE_NAME="Meeterz CI W${GITHUB_RUN_NUMBER:-0}-$(date +%s)"

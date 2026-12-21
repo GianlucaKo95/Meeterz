@@ -342,6 +342,7 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
             if let map = mapbox {
                 if paddingBefore == nil { paddingBefore = map.viewportPadding }
                 map.viewportPadding = UIEdgeInsets(top: top, left: 20, bottom: 20, right: 20)
+                map.showsAlternatives = true
                 map.show(routes, routeAnnotationKinds: [])
                 map.navigationCamera.stop()
                 // Sofort statt animiert: Im Hintergrund blieb die Kamerafahrt stehen, der Start (mein Pfeil) lag dann
@@ -380,6 +381,8 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
     private var passengerCard: SuggestionCardView?
 
     func askPassenger(_ friend: FriendRow) {
+        // Schon beantwortet (große Karte, Knöpfe, iPhone): das Fenster nicht wieder öffnen – es blieb sonst stehen (21.12.)
+        guard !Passengers.shared.wasAnswered(friend.friendId) else { return }
         passengerQuestion = (friend, Date().addingTimeInterval(120))
         updateShortcuts()
         updatePassengerCard()
@@ -421,7 +424,8 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
 
     /// In der großen Karte oder hier beantwortet
     func passengerAnswered() {
-        guard passengerQuestion != nil else { return }
+        guard let question = passengerQuestion else { return }
+        Passengers.shared.markAnswered(question.friend.friendId)
         passengerQuestion = nil
         updateShortcuts()
         updatePassengerCard()
@@ -649,6 +653,8 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
             .sink { [weak self] routes in
                 MainActor.assumeIsolated {
                     guard let self, let map = self.mapbox else { return }
+                    // In der Führung nur die eigene Route – Alternativen als weiße Linie irritierten (21.12.)
+                    map.showsAlternatives = routes == nil
                     if let routes { map.show(routes, routeAnnotationKinds: []) } else if !self.showingSuggestion { map.removeRoutes() }
                     self.configureMapboxCamera()
                     if routes == nil { self.showingSuggestion = false; self.updateSuggestionPreview() }
@@ -716,7 +722,8 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
             let zoom = min(CarPlayController.shared.browseZoom, Self.maxZoom)
             let camera = friends.isEmpty ? nil : try? nav.mapView.mapboxMap.camera(
                 for: [me] + friends, camera: CameraOptions(bearing: 0, pitch: 0),
-                coordinatesPadding: UIEdgeInsets(top: 40, left: 40, bottom: 40, right: 40), maxZoom: zoom, offset: nil)
+                // oben/rechts Platz für das Tempo-Schild (50 pt + Rand), unten für die Namen (21.12.: Elia lag dahinter)
+                coordinatesPadding: UIEdgeInsets(top: 85, left: 40, bottom: 55, right: 85), maxZoom: zoom, offset: nil)
             nav.navigationCamera.stop()
             nav.mapView.camera.cancelAnimations()
             nav.mapView.mapboxMap.setCamera(to: camera ?? CameraOptions(center: me, zoom: zoom, bearing: 0))

@@ -12,6 +12,8 @@ class FriendRouteRunsTest {
         val runs = FriendRouteRuns.runs(friend, 6.7001 to 51.4045, mine)
         assertEquals(listOf(false, true), runs.map { it.shared })
         assertEquals(51.4045, runs[0].coordinates.first().second, 1e-4)
+        // gemeinsames Stück genau auf meiner Linie
+        assert(runs[1].coordinates.all { kotlin.math.abs(it.second - 51.4091) < 1e-7 })
     }
 
     @Test fun crossingStaysFriendColor() {

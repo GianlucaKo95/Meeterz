@@ -104,6 +104,14 @@ final class RouteSuggestions {
         if AppModel.shared.navigation.isNavigating { return current }
         // Nach einer Navigation in dieser Fahrt kein Vorschlag mehr, erst wieder nach Trennen und Neuverbinden (14.12.)
         if navigatedThisDrive { return nil }
+        // Vorschlag nur beim Losfahren: Ist man schon > 500 m vom Startpunkt weg und es gab keinen, kommt auch keiner
+        // mehr („Zuhause“ auf halber Strecke einer Besorgung, 21.12.). Ein schon gezeigter darf sich weiter aktualisieren.
+        if CarPlayController.shared.isConnected, let here = AppModel.shared.location.lastLocation,
+           Date().timeIntervalSince(here.timestamp) < 60 {   // nur frische Standorte als Startpunkt
+            let start = driveStart ?? here
+            driveStart = start
+            if current == nil, here.distance(from: start) > 500 { return nil }
+        }
         if !force, Date().timeIntervalSince(computedAt) < 5 * 60 { return current }
         if let computing { return await computing.value }
         // Beim Einsteigen (force) immer die jetzt schnellste Route mit aktueller Verkehrslage, keine bis zu 5 Min. alte
@@ -189,7 +197,9 @@ final class RouteSuggestions {
     }
 
     /// Fahrt vorbei (CarPlay getrennt): abgelehnte Vorschläge dürfen bei der nächsten Fahrt wieder kommen
-    func newDrive() { dismissed.removeAll(); navigatedThisDrive = false }
+    func newDrive() { dismissed.removeAll(); navigatedThisDrive = false; driveStart = nil }
+    /// Wo diese Fahrt begann (erster Standort mit verbundenem Auto)
+    var driveStart: CLLocation?
     /// In dieser Fahrt wurde navigiert: danach keine Vorschläge mehr bis zur nächsten Fahrt
     var navigatedThisDrive = false
 

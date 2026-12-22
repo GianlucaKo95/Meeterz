@@ -158,6 +158,14 @@ object RouteSuggestions {
         val moving = (AppState.lastLocation?.speed ?: 0f) > 3f
         // Nach einer Navigation in dieser Fahrt kein Vorschlag mehr, erst wieder nach Trennen und Neuverbinden (wie iOS, 14.12.)
         if (navigatedThisDrive) { _current.value = null; return }
+        // Vorschlag nur beim Losfahren: > 500 m vom Startpunkt weg und keiner da → auch keiner mehr (wie iOS, 21.12.)
+        if (de.koeven.meeterz.nav.NavigationController.carConnected) AppState.lastLocation
+            ?.takeIf { System.currentTimeMillis() - it.time < 60_000 }   // nur frische Standorte als Startpunkt
+            ?.let { here ->
+            val start = driveStart ?: here
+            driveStart = start
+            if (_current.value == null && here.distanceTo(start) > 500f) return
+        }
         if (!force && System.currentTimeMillis() - computedAt < (if (moving) 2 else 5) * 60_000) return
         computedAt = System.currentTimeMillis()
         val result = if (de.koeven.meeterz.nav.NavigationController.guidance.value != null) null else compute()
@@ -208,7 +216,9 @@ object RouteSuggestions {
 
     /** Fahrt gestartet: Vorschlag erledigt */
     /** Fahrt vorbei (Android Auto getrennt): abgelehnte Vorschläge dürfen bei der nächsten Fahrt wieder kommen (wie iOS) */
-    fun newDrive() { dismissed.clear(); navigatedThisDrive = false }
+    fun newDrive() { dismissed.clear(); navigatedThisDrive = false; driveStart = null }
+    /** Wo diese Fahrt begann (erster Standort mit verbundenem Auto) */
+    @Volatile var driveStart: android.location.Location? = null
     /** In dieser Fahrt wurde navigiert: danach keine Vorschläge mehr bis zur nächsten Fahrt */
     @Volatile var navigatedThisDrive = false
 

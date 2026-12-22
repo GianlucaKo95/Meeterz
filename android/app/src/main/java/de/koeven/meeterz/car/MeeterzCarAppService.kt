@@ -116,6 +116,7 @@ class MeeterzCarSession : Session() {
                 NavigationController.carConnected = true
                 de.koeven.meeterz.live.PushService.setInCar(true)   // Pushes zeigt jetzt das Auto (wie iOS, 22.12.)
                 // Neue Fahrt; läuft schon eine Navigation (am Handy gestartet), setzt clearCurrent die Sperre gleich wieder (wie iOS)
+                de.koeven.meeterz.suggest.RouteSuggestions.driveStart = null
                 if (NavigationController.guidance.value == null) de.koeven.meeterz.suggest.RouteSuggestions.navigatedThisDrive = false
                 MapboxNavigationApp.attach(owner)
                 carMap.setup(carContext, MapInitOptions(carContext))

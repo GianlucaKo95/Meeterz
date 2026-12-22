@@ -159,16 +159,24 @@ object RouteSuggestions {
         // Nach einer Navigation in dieser Fahrt kein Vorschlag mehr, erst wieder nach Trennen und Neuverbinden (wie iOS, 14.12.)
         if (navigatedThisDrive) { _current.value = null; return }
         // Vorschlag nur beim Losfahren: > 500 m vom Startpunkt weg und keiner da → auch keiner mehr (wie iOS, 21.12.)
+        var underway = false
         if (de.koeven.meeterz.nav.NavigationController.carConnected) AppState.lastLocation
             ?.takeIf { System.currentTimeMillis() - it.time < 60_000 }   // nur frische Standorte als Startpunkt
             ?.let { here ->
             val start = driveStart ?: here
             driveStart = start
-            if (_current.value == null && here.distanceTo(start) > 500f) return
+            underway = here.distanceTo(start) > 500f
+            if (_current.value == null && underway) return
         }
+        val shownBefore = _current.value
         if (!force && System.currentTimeMillis() - computedAt < (if (moving) 2 else 5) * 60_000) return
         computedAt = System.currentTimeMillis()
-        val result = if (de.koeven.meeterz.nav.NavigationController.guidance.value != null) null else compute()
+        var result = if (de.koeven.meeterz.nav.NavigationController.guidance.value != null) null else compute()
+        // Unterwegs nie auf ein anderes Ziel wechseln (wie iOS, 22.12.: aus „Zuhause“ wurde „Finca Köhni“) – dann ist er weg
+        if (underway && result != null && result.id != shownBefore?.id) {
+            Diag.log("Routenvorschlag unterwegs nicht gewechselt (${shownBefore?.title ?: "–"} → ${result.title}) – zurückgezogen")
+            result = null
+        }
         // Fährt man klar vom vorgeschlagenen Ort weg (Fahrzeit dreimal in Folge je > 30 s länger): zurückziehen wie „Nein“
         // (wie iOS, dort an der Routenlänge, 10.12.)
         if (result != null) {

@@ -106,21 +106,30 @@ final class RouteSuggestions {
         if navigatedThisDrive { return nil }
         // Vorschlag nur beim Losfahren: Ist man schon > 500 m vom Startpunkt weg und es gab keinen, kommt auch keiner
         // mehr („Zuhause“ auf halber Strecke einer Besorgung, 21.12.). Ein schon gezeigter darf sich weiter aktualisieren.
+        var underway = false
         if CarPlayController.shared.isConnected, let here = AppModel.shared.location.lastLocation,
            Date().timeIntervalSince(here.timestamp) < 60 {   // nur frische Standorte als Startpunkt
             let start = driveStart ?? here
             driveStart = start
-            if current == nil, here.distance(from: start) > 500 { return nil }
+            underway = here.distance(from: start) > 500
+            if current == nil, underway { return nil }
         }
+        let shownBefore = current
         if !force, Date().timeIntervalSince(computedAt) < 5 * 60 { return current }
         if let computing { return await computing.value }
         // Beim Einsteigen (force) immer die jetzt schnellste Route mit aktueller Verkehrslage, keine bis zu 5 Min. alte
         if force { routeCache.removeAll() }
         let task = Task { @MainActor in await self.compute() }
         computing = task
-        let result = await task.value
+        var result = await task.value
         computing = nil
         computedAt = Date()
+        // Unterwegs nie auf ein anderes Ziel wechseln: 22.12. wurde aus „Zuhause“ nach dem Losfahren „Finca Köhni“.
+        // Passt das beim Start gezeigte Ziel nicht mehr, ist der Vorschlag weg.
+        if underway, let new = result, new.place.id != shownBefore?.place.id {
+            Diag.log("Routenvorschlag unterwegs nicht gewechselt (\(shownBefore?.title ?? "–") → \(new.title)) – zurückgezogen")
+            result = nil
+        }
         let entry = result.flatMap { routeCache[Self.key($0.place.coordinate)] }
         // Fährt man klar vom vorgeschlagenen Ort weg (Route dreimal in Folge je > 200 m länger), Vorschlag zurückziehen –
         // so wie „Nein“, für diese Fahrt (10.12.)

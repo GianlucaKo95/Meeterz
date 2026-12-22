@@ -38,6 +38,7 @@ final class CarPlaySceneDelegate: NSObject, CPTemplateApplicationSceneDelegate {
             CarPlayController.shared.catchUpCamera()
             // Vom Dashboard aus der Mitfahrer-Frage geöffnet: Frage erneut zeigen (die erste ist nach 20 s weg)
             CarPlayDashboard.shared.reaskPassengerIfOpen()
+            CarPlayController.shared.resumeSuggestionIfHidden()
         }
     }
 
@@ -883,6 +884,18 @@ final class CarPlayController: NSObject {
         await takeDetails(Task { await Self.placeDetails(place, eventTitle: Self.eventTitle(near: place.coordinate)) })
         await manager.previewRoutes(for: routes)
         Diag.log("Routenvorschlag als Vorschau gezeigt: \(suggestion.title)")
+    }
+
+    /// Zurück auf der großen Karte: Ist ein Vorschlag noch offen (weder angenommen noch abgelehnt), seine Vorschau aber
+    /// weg, wieder zeigen. 22.12.: Mitfahrer-Frage im Dashboard beantwortet, danach war die Vorschau in der großen Karte
+    /// verschwunden, der Vorschlag stand aber weiter im Dashboard – ablehnen ging nicht mehr.
+    func resumeSuggestionIfHidden() {
+        guard isConnected, let current = RouteSuggestions.shared.current, let routes = RouteSuggestions.shared.currentRoutes,
+              manager.currentActivity != .previewing else { return }
+        activeSuggestion = nil   // Vorschau ist ohne Ablehnen verschwunden
+        guard canPresentSuggestion else { return }
+        Diag.log("Routenvorschlag wieder gezeigt (Vorschau war ohne Ablehnen weg): \(current.title)")
+        Task { await presentSuggestion(current, routes: routes) }
     }
 
     /// Vorschlag neu berechnet (man fährt ohne Navigation los) oder erledigt (angekommen): eine offene Vorschau des

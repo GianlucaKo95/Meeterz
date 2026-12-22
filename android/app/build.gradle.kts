@@ -23,7 +23,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (providers.environmentVariable("BUILD_NUMBER").orNull ?: "1").toInt()
-        versionName = "1.0"
+        versionName = "1.1"
 
         buildConfigField("String", "SUPABASE_URL", "\"https://jgtkyxlzroajtxboqgcn.supabase.co\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${config("SUPABASE_ANON_KEY")}\"")

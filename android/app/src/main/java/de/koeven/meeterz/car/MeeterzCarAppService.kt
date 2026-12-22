@@ -114,6 +114,7 @@ class MeeterzCarSession : Session() {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onCreate(owner: LifecycleOwner) {
                 NavigationController.carConnected = true
+                de.koeven.meeterz.live.PushService.setInCar(true)   // Pushes zeigt jetzt das Auto (wie iOS, 22.12.)
                 // Neue Fahrt; läuft schon eine Navigation (am Handy gestartet), setzt clearCurrent die Sperre gleich wieder (wie iOS)
                 if (NavigationController.guidance.value == null) de.koeven.meeterz.suggest.RouteSuggestions.navigatedThisDrive = false
                 MapboxNavigationApp.attach(owner)
@@ -129,6 +130,7 @@ class MeeterzCarSession : Session() {
 
             override fun onDestroy(owner: LifecycleOwner) {
                 NavigationController.carConnected = false
+                de.koeven.meeterz.live.PushService.setInCar(false)
                 de.koeven.meeterz.social.Passengers.reset()   // Mitfahrer gelten bis zum Trennen (wie CarPlay)
                 de.koeven.meeterz.suggest.RouteSuggestions.newDrive()
                 // Nur im Stand: Trennen während der Fahrt (Kabel, Funkloch) merkte sonst mitten auf der Straße einen

@@ -58,7 +58,29 @@ class PushService : FirebaseMessagingService() {
             runCatching { register(FirebaseMessaging.getInstance().token.await()) }
         }
 
+        private var lastToken: String? = null
+        private var inCarJob: kotlinx.coroutines.Job? = null
+
+        /**
+         * Im Auto: Nachrichten, „losgefahren“, Einladungen und Zusagen zeigt Android Auto selbst – der Server schickt sie
+         * dann nicht zusätzlich aufs Handy (wie iOS, 22.12.). Gilt 15 Min., alle 10 Min. erneuert, solange verbunden.
+         */
+        fun setInCar(inCar: Boolean) {
+            inCarJob?.cancel()
+            inCarJob = AppState.scope.launch {
+                val token = lastToken ?: runCatching { FirebaseMessaging.getInstance().token.await() }.getOrNull() ?: return@launch
+                do {
+                    runCatching {
+                        Backend.client.postgrest.rpc("set_in_car", buildJsonObject { put("device_token", token); put("in_car", inCar) })
+                    }
+                    if (!inCar) break
+                    kotlinx.coroutines.delay(600_000)
+                } while (true)
+            }
+        }
+
         private suspend fun register(token: String) {
+            lastToken = token
             if (AppState.auth.state.value !is AuthRepository.State.Ready) return
             runCatching {
                 Backend.client.postgrest.rpc("register_device", buildJsonObject {

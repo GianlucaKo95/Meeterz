@@ -79,17 +79,6 @@ def _profile(workdir, bundle_identifier, profile_name, cert):
     if not bundle:
         print("Bundle-ID nicht gefunden:", bundle_identifier, file=sys.stderr); raise SystemExit(41)
 
-    # Zeitkritische Mitteilungen (kommen durch den Fokus „Fahren“, 21.12.) – einmalig an der App-ID einschalten.
-    # Schlägt das fehl (schon an: 409), geht es ohne weiter; testflight.sh nimmt die Berechtigung nur auf, wenn das
-    # Profil sie enthält.
-    try:
-        api("POST", "/v1/bundleIdCapabilities", {"data": {"type": "bundleIdCapabilities",
-            "attributes": {"capabilityType": "USERNOTIFICATIONS_TIMESENSITIVE"},
-            "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle["id"]}}}}})
-        print("Fähigkeit eingeschaltet: zeitkritische Mitteilungen")
-    except SystemExit:
-        print("Fähigkeit zeitkritische Mitteilungen: nicht eingeschaltet (evtl. schon an)")
-
     prof = api("POST", "/v1/profiles", {"data": {"type": "profiles",
         "attributes": {"name": profile_name, "profileType": "IOS_APP_STORE"},
         "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle["id"]}},

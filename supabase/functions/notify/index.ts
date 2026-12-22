@@ -73,8 +73,13 @@ Deno.serve(async (req) => {
   }
   const alert = message(kind, name, placeName, text);
 
-  const { data: all } = await admin.from("device_tokens").select("token, environment, platform").eq("user_id", target);
-  if (!all?.length) return json({ sent: 0 });
+  const { data: tokensAll } = await admin.from("device_tokens").select("token, environment, platform, in_car_until").eq("user_id", target);
+  // Im Auto zeigt die App das selbst (CarPlay / Android Auto) – dann kein Push aufs Handy (22.12.)
+  const inCar = (t: { in_car_until: string | null }) => !!t.in_car_until && new Date(t.in_car_until).getTime() > Date.now();
+  const shownInCar = ["message", "meetup_departed", "meetup_proposed", "meetup_accepted"].includes(kind);
+  const all = (tokensAll ?? []).filter((t) => !(shownInCar && inCar(t)));
+  if (all.length < (tokensAll?.length ?? 0)) console.log(`notify: ${(tokensAll?.length ?? 0) - all.length} Gerät(e) im Auto – kein Push`);
+  if (!all.length) return json({ sent: 0 });
 
   let sent = 0;
   // Android (FCM): Texte kommen fertig auf Deutsch (title/body)
@@ -93,10 +98,7 @@ Deno.serve(async (req) => {
       "apns-topic": apnsBundleId(),
       "apns-push-type": "alert",
       "apns-priority": "10",
-    }, { aps: { alert, sound: "default",
-      // Unterwegs-Nachrichten (losgefahren, „komme später“): Der Fokus „Fahren“ hielt sie bis zum Ende der Fahrt
-      // zurück (21.12.). „Zeitkritisch“ kommt durch, sofern der Fokus zeitkritische Mitteilungen erlaubt (Standard).
-      ...(kind === "meetup_departed" || kind === "message" ? { "interruption-level": "time-sensitive" } : {}) }, kind });
+    }, { aps: { alert, sound: "default" }, kind });
     console.log(`notify: APNs ${r.host} → ${r.status} ${r.reason} nach ${Date.now() - started} ms (${kind})`);
     if (r.status === 200) sent++;
     if (apnsTokenGone(r)) await admin.from("device_tokens").delete().eq("token", t.token);

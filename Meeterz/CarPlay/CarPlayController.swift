@@ -504,6 +504,7 @@ final class CarPlayController: NSObject {
         }
         manager.templateApplicationScene(scene, didConnect: interfaceController, to: window)
         isConnected = true
+        AppModel.shared.push.setInCar(true)   // Pushes zeigt jetzt CarPlay (22.12.)
         let config = CPSessionConfiguration(delegate: self)
         session = config
         Diag.log("CarPlay verbunden, vom Auto gesperrt: \(Self.describe(config.limitedUserInterfaces)), Standort präzise: \(CLLocationManager().accuracyAuthorization == .fullAccuracy), letzte Genauigkeit: \(Int(AppModel.shared.location.lastLocation?.horizontalAccuracy ?? -1)) m")
@@ -525,6 +526,7 @@ final class CarPlayController: NSObject {
 
     func disconnect(scene: CPTemplateApplicationScene, interfaceController: CPInterfaceController, window: CPWindow) {
         presentedSuggestions = []
+        AppModel.shared.push.setInCar(false)   // wieder Pushes aufs Handy
         DriveHealth.shared.stop()
         Passengers.shared.reset()   // Fahrt vorbei: Mitfahrer wieder sichtbar
         RouteSuggestions.shared.newDrive()

@@ -20,9 +20,28 @@ final class PushService {
     private var client: SupabaseClient { Backend.client }
 
     func store(token: String) async {
+        UserDefaults.standard.set(token, forKey: "push.token")
         struct Params: Encodable { let device_token: String; let env: String }
         _ = try? await client.rpc("register_device",
                                   params: Params(device_token: token, env: AppConfig.pushEnvironment)).execute()
+    }
+
+    /// Im Auto: Nachrichten, „losgefahren“, Einladungen und Zusagen zeigt CarPlay selbst – der Server schickt sie dann
+    /// nicht zusätzlich aufs Handy (22.12.). Gilt 15 Min. und wird alle 10 Min. erneuert, solange CarPlay verbunden ist;
+    /// meldet die App das Trennen nicht mehr, läuft es von selbst ab.
+    private var inCarRefresh: Task<Void, Never>?
+    func setInCar(_ inCar: Bool) {
+        inCarRefresh?.cancel()
+        guard let token = UserDefaults.standard.string(forKey: "push.token") else { return }
+        struct Params: Encodable { let device_token: String; let in_car: Bool }
+        let client = client
+        inCarRefresh = Task {
+            repeat {
+                _ = try? await client.rpc("set_in_car", params: Params(device_token: token, in_car: inCar)).execute()
+                guard inCar else { return }
+                try? await Task.sleep(for: .seconds(600))
+            } while !Task.isCancelled
+        }
     }
 
     /// Bittet Freunde, kurz ihren Standort zu senden (stiller Push). Fehler sind egal – es klappt beim nächsten Mal.

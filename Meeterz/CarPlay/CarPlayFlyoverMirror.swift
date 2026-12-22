@@ -314,18 +314,52 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
         let dy = Double(state.padding.top - state.padding.bottom) / 2
         if abs(dy) > 1 { target = Self.offset(center, bearing: state.bearing, meters: dy * metersPerPoint) }
 
-        let distance = Self.distance(zoom: state.zoom, latitude: center.latitude, height: Double(size.height))
-        let camera = MKMapCamera(
-            lookingAtCenter: target,
-            fromDistance: distance,
-            pitch: CGFloat(min(max(state.pitch, 0), 75)),
-            heading: state.bearing
-        )
+        let pitch = CGFloat(min(max(state.pitch, 0), 75))
+        var distance = Self.distance(zoom: state.zoom, latitude: center.latitude, height: Double(size.height))
+        var camera = MKMapCamera(lookingAtCenter: target, fromDistance: distance, pitch: pitch, heading: state.bearing)
         mapView.setCamera(camera, animated: false)
+        // Maßstab genau wie Mapbox: 50 m quer zur Blickrichtung messen und den Abstand einmal nachstellen. Die feste
+        // Formel traf ihn nur ungefähr – Flyover war mal näher, mal weiter weg als die Satellitenkarte (22.12.).
+        let a = mapView.convert(target, toPointTo: mapView)
+        let b = mapView.convert(Self.offset(target, bearing: state.bearing + 90, meters: 50), toPointTo: mapView)
+        let points = hypot(b.x - a.x, b.y - a.y)
+        if points.isFinite, points > 5 {
+            let ratio = Double(points) * metersPerPoint / 50   // > 1: MapKit zu nah
+            if abs(ratio - 1) > 0.02 {
+                distance = min(max(distance * min(max(ratio, 0.5), 2), 80), 80_000)
+                camera = MKMapCamera(lookingAtCenter: target, fromDistance: distance, pitch: pitch, heading: state.bearing)
+                mapView.setCamera(camera, animated: false)
+            }
+        }
+        updateElevationShift()
         alignPuck(camera: camera, size: size)
+        updateElevationShift()
         cameraHeading = state.bearing
         updateArrow()
         updateTopLayer()
+    }
+
+    /// Höhenversatz: `convert` rechnet auf Meereshöhe, Flyover zeigt das Gelände aber in 3D – Route und Pfeil lagen
+    /// darum neben der Straße, je geneigter, desto mehr (22.12.). Die Kameramitte zeichnet MapKit auf dem Gelände genau
+    /// in Bildmitte; der Unterschied zu `convert` ist der Versatz und gilt in der Nähe für alle Punkte.
+    private var elevationShift = CGPoint.zero
+    private var shiftLoggedAt = Date.distantPast
+    private func updateElevationShift() {
+        let c = mapView.convert(mapView.camera.centerCoordinate, toPointTo: mapView)
+        guard c.x.isFinite, c.y.isFinite else { elevationShift = .zero; return }
+        let shift = CGPoint(x: mapView.bounds.midX - c.x, y: mapView.bounds.midY - c.y)
+        // Unplausibel groß: lieber nicht korrigieren
+        elevationShift = hypot(shift.x, shift.y) < 250 ? shift : .zero
+        if Date().timeIntervalSince(shiftLoggedAt) > 60, hypot(shift.x, shift.y) > 3 {
+            shiftLoggedAt = Date()
+            Diag.log("Flyover: Höhenversatz \(Int(shift.x))/\(Int(shift.y)) pt ausgeglichen")
+        }
+    }
+
+    /// Bildpunkt eines Bodenpunkts, wie Flyover ihn wirklich zeigt (mit Höhenversatz)
+    private func project(_ c: CLLocationCoordinate2D, to view: UIView) -> CGPoint {
+        let p = mapView.convert(c, toPointTo: view)
+        return CGPoint(x: p.x + elevationShift.x, y: p.y + elevationShift.y)
     }
 
     /// MapKit-Kameraabstand, bei dem der Maßstab in Bildmitte etwa dem einer Mapbox-Karte mit diesem Zoom entspricht
@@ -347,14 +381,14 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
         // In 3D nur eingreifen, wenn der Pfeil sonst unter dem Straßenschild oder aus dem Bild landet (nah
         // herangezoomt hält MapKit einen größeren Mindestabstand als Mapbox – der Pfeil rutscht nach unten).
         if camera.pitch >= 10 {
-            let p = mapView.convert(coord, toPointTo: mapView)
+            let p = project(coord, to: mapView)
             let visible = p.x.isFinite && p.y.isFinite && p.x > 20 && p.x < size.width - 20 && p.y > 40 && p.y < labelZone
             if visible { return }
         }
         let target = mapboxMap.point(for: coord)
         guard target.x >= 0, target.y >= 0, target.x <= size.width, target.y <= size.height else { return }
         let wanted = CGPoint(x: target.x, y: min(target.y, labelZone))
-        let now = mapView.convert(coord, toPointTo: mapView)
+        let now = project(coord, to: mapView)
         let dx = now.x - wanted.x, dy = now.y - wanted.y
         guard abs(dx) > 1.5 || abs(dy) > 1.5, now.x.isFinite, now.y.isFinite else { return }
         let newCenter = mapView.convert(CGPoint(x: size.width / 2 + dx, y: size.height / 2 + dy), toCoordinateFrom: mapView)
@@ -404,7 +438,7 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
             // Vorher galt „vor dem Bodenpunkt unter der Kamera“ – in 2D (senkrecht) fiel so die untere Bildhälfte weg.
             let inFront = l.ahead * sin(pitchRad) + height * cos(pitchRad)
             guard inFront > 0.05 * (l.dist * l.dist + height * height).squareRoot(), l.dist < reach else { return nil }
-            let p = mapView.convert(c, toPointTo: routeView)
+            let p = project(c, to: routeView)
             guard p.x.isFinite, p.y.isFinite, abs(p.x) < 10_000, abs(p.y) < 10_000 else { return nil }
             return p
         }
@@ -442,7 +476,7 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
         CATransaction.setDisableActions(true)
         let raw = mapView.userLocation.location ?? AppModel.shared.location.lastLocation
         if let coordinate = puck?.coordinate ?? raw?.coordinate {
-            let p = mapView.convert(coordinate, toPointTo: routeView)
+            let p = project(coordinate, to: routeView)
             arrowLayer.isHidden = !(p.x.isFinite && p.y.isFinite)
             arrowLayer.position = p
             let rawCourse = raw.map { $0.course >= 0 ? $0.course : cameraHeading } ?? cameraHeading

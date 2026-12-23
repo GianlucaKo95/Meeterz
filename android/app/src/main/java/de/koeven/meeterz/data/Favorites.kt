@@ -25,6 +25,8 @@ class FavoritesStore(context: Context) {
     private var userId: String? = null
     private val _items = MutableStateFlow<List<Favorite>>(emptyList())
     val items: StateFlow<List<Favorite>> = _items
+    /** Erst nach dem Anmelden geladen – vorher sind die Favoriten nur scheinbar leer */
+    val isLoaded get() = userId != null
 
     fun load(userId: String) {
         this.userId = userId

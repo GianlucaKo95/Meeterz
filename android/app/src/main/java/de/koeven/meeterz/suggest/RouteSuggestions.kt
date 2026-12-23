@@ -241,6 +241,9 @@ object RouteSuggestions {
         if (calendarEnabled) calendar(here.latitude, here.longitude)?.let { return it }
         if (frequentEnabled) {
             val spot = FrequentPlaces.likely(System.currentTimeMillis(), here.latitude, here.longitude) ?: return null
+            // Favoriten erst nach dem Anmelden – sonst wurde aus „Zuhause“ das Geschäft gegenüber (wie iOS, 23.12.)
+            repeat(20) { if (!AppState.favorites.isLoaded) kotlinx.coroutines.delay(500) }
+            if (!AppState.favorites.isLoaded) { Diag.log("Routenvorschlag: Favoriten noch nicht geladen – kein Vorschlag aus häufigen Orten"); return null }
             // Gelernter Ort = wo das Handy den Tag verbringt (bei der Arbeit am Schreibtisch im Gebäude). Ist es ein
             // Favorit (Zuhause, Arbeit …), dessen Adresse ansteuern – wie iOS (24.11.)
             val fav = AppState.favorites.items.value

@@ -31,6 +31,8 @@ final class FavoritesStore {
     private(set) var items: [Favorite] = []
     @ObservationIgnored private var userId: UUID?
 
+    /// Erst nach dem Anmelden geladen – vorher sind die Favoriten nur scheinbar leer
+    var isLoaded: Bool { userId != nil }
     var home: Favorite? { items.first { $0.kind == .home } }
     var work: Favorite? { items.first { $0.kind == .work } }
     var others: [Favorite] { items.filter { $0.kind == .other } }

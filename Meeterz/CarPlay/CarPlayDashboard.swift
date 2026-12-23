@@ -703,7 +703,15 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
         } else if !frameWhileParked() {
             CameraCatchUp.jump(nav)   // nicht dem Standort hinterherfahren (zurück aus Musik, 24.11.)
         }
-        Diag.log("\(name) aktiv: Kamera \(nav.navigationCamera.currentCameraState), Zoom \(String(format: "%.1f", before)) → \(String(format: "%.1f", nav.mapView.mapboxMap.cameraState.zoom))")
+        // Pfeil fehlte mitten in der Fahrt (23.12.): Puck-Ebene mitprotokollieren (da? sichtbar? über der Route?)
+        let map = nav.mapView.mapboxMap
+        let ids = map.allLayerIdentifiers.map(\.id)
+        let puckId = ["puck", "puck-model-layer"].first { ids.contains($0) }
+        let puckInfo = puckId.map { id in
+            let visible = (map.layerProperty(for: id, property: "visibility").value as? String) ?? "?"
+            return "\(id) \(visible), Ebene \(ids.firstIndex(of: id) ?? -1)/\(ids.count)"
+        } ?? "keine Puck-Ebene"
+        Diag.log("\(name) aktiv: Kamera \(nav.navigationCamera.currentCameraState), Zoom \(String(format: "%.1f", before)) → \(String(format: "%.1f", map.cameraState.zoom)), Pfeil: \(puckInfo)")
     }
 
     /// Vor dem Losfahren wie die große Karte: mich und Freunde in der Nähe (bis 200 km) im Bild. Ab > 10 km/h folgt die

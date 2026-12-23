@@ -320,6 +320,13 @@ final class RouteSuggestions {
 
     private func frequentSuggestion(from here: CLLocation) async -> Suggestion? {
         guard let spot = FrequentPlaces.shared.likelyDestination(now: Date(), from: here.coordinate) else { return nil }
+        // Favoriten erst nach dem Anmelden: Start im Hintergrund rechnete vorher ohne sie – aus „Zuhause“ wurde das
+        // Geschäft gegenüber („Maler und Lackierer Björn Duwe“, 23.12.). Kurz warten, sonst kein Vorschlag.
+        for _ in 0..<20 where !AppModel.shared.favorites.isLoaded { try? await Task.sleep(for: .milliseconds(500)) }
+        guard AppModel.shared.favorites.isLoaded else {
+            Diag.log("Routenvorschlag: Favoriten noch nicht geladen – kein Vorschlag aus häufigen Orten")
+            return nil
+        }
         var place = Self.favoritePlace(near: spot.coordinate) ?? spot.place
         if place.id == spot.place.id, let poi = await poi(near: spot) { place = poi }
         guard !isDismissed(place) else { return nil }

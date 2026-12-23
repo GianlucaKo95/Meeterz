@@ -3,6 +3,7 @@ import CoreLocation
 import MapboxMaps
 import MapboxCommon
 import MapboxNavigationCore
+import Turf
 
 /// Offline-Karten: Karte und Navigationsdaten aufs Gerät laden, damit Führung und Neuberechnung ohne Netz weiterlaufen.
 /// – Umgebung von Zuhause und Arbeit (25 km) automatisch, nur über WLAN, höchstens alle 30 Tage
@@ -74,7 +75,7 @@ final class OfflineMaps {
 
     // MARK: Laden
 
-    private func load(id: String, geometry: Geometry, maxZoom: UInt8, wifiOnly: Bool, done: ((Bool) -> Void)? = nil) {
+    private func load(id: String, geometry: Turf.Geometry, maxZoom: UInt8, wifiOnly: Bool, done: ((Bool) -> Void)? = nil) {
         tasks[id]?.cancel()
         let style = styleURI
         // Stil (Schriften, Symbole) einmal; Kacheln: Kartenstil bis maxZoom und Navigationsdaten

@@ -52,6 +52,22 @@ extension CarPlayController {
         CarPlayUI.shared.alert(alert, priority: .low)
     }
 
+    // MARK: Gemeldete Gefahr – noch da?
+
+    /// Nach dem Vorbeifahren: „Unfall noch da?“ mit „Noch da“ / „Weg“ (wie Waze). Ohne Antwort zählt nichts.
+    /// Gibt zurück, ob die Frage erschien.
+    func askStillThere(title: String, symbol: String, answer: @escaping (Bool) -> Void) -> Bool {
+        guard let template = alertTemplate, template.currentNavigationAlert == nil, fasterRouteAnswer == nil else { return false }
+        let alert = CPNavigationAlert(
+            titleVariants: [String(localized: "\(title) noch da?")],
+            subtitleVariants: [String(localized: "Deine Antwort hilft anderen Fahrern")],
+            image: UIImage(systemName: symbol),
+            primaryAction: CPAlertAction(title: String(localized: "Noch da"), style: .default) { _ in answer(true) },
+            secondaryAction: CPAlertAction(title: String(localized: "Weg"), style: .cancel) { _ in answer(false) },
+            duration: 12)
+        return CarPlayUI.shared.alert(alert, priority: .low)
+    }
+
     // MARK: Schnellere Route (wie Google Maps: fragen statt still wechseln)
 
     /// Wird von Mapbox gefragt, ob auf eine gefundene schnellere Route gewechselt werden soll.

@@ -291,6 +291,38 @@ class MeeterzCarSession : Session() {
                 showRouteSuggestion(s)
             }
         }
+        // Nach dem Vorbeifahren an einer gemeldeten Gefahr: „Noch da?“ (wie CarPlay askStillThere)
+        lifecycleScope.launch {
+            de.koeven.meeterz.data.HazardStore.stillThere.collect { (id, kind) ->
+                if (carContext.carAppApiLevel < CarAppApiLevels.LEVEL_5) return@collect
+                val manager = carContext.getCarService(AppManager::class.java)
+                manager.showAlert(Alert.Builder(4, CarText.create(tr("%@ noch da?", kind.title)), 12_000)
+                    .setSubtitle(CarText.create(tr("Deine Antwort hilft anderen Fahrern")))
+                    .addAction(Action.Builder().setTitle(tr("Noch da")).setOnClickListener {
+                        manager.dismissAlert(4); AppState.scope.launch { de.koeven.meeterz.data.HazardStore.confirm(id, true) }
+                    }.build())
+                    .addAction(Action.Builder().setTitle(tr("Weg")).setOnClickListener {
+                        manager.dismissAlert(4); AppState.scope.launch { de.koeven.meeterz.data.HazardStore.confirm(id, false) }
+                    }.build())
+                    .build())
+            }
+        }
+        // Kurz vor dem Ziel: „Parken in der Nähe von X?“ – „Zeigen“ öffnet die Liste (wie CarPlay offerParking)
+        lifecycleScope.launch {
+            de.koeven.meeterz.nav.ParkingOffer.offers.collect { (lots, destination) ->
+                if (carContext.carAppApiLevel < CarAppApiLevels.LEVEL_5) return@collect
+                val manager = carContext.getCarService(AppManager::class.java)
+                manager.showAlert(Alert.Builder(5, CarText.create(tr("Parken in der Nähe von %@?", destination.name)), 15_000)
+                    .setSubtitle(CarText.create(tr("%lld Parkmöglichkeiten in der Nähe", lots.size)))
+                    .addAction(Action.Builder().setTitle(tr("Zeigen")).setOnClickListener {
+                        manager.dismissAlert(5)
+                        carContext.getCarService(androidx.car.app.ScreenManager::class.java)
+                            .push(de.koeven.meeterz.car.CarParkingScreen(carContext, lots, destination))
+                    }.build())
+                    .addAction(Action.Builder().setTitle(tr("Nein")).setOnClickListener { manager.dismissAlert(5) }.build())
+                    .build())
+            }
+        }
         // Neuer Ladeplan unterwegs: Hinweis mit „Übernehmen“ (CarPlay: Navigationshinweis)
         lifecycleScope.launch {
             ChargeMonitor.suggestions.collect { sg -> showSuggestion(sg) }

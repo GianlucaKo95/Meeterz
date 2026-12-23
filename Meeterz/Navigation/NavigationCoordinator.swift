@@ -77,7 +77,7 @@ final class NavigationCoordinator: NSObject {
     /// hängen, und die nächste lange Strecke scheiterte mit einem Fehler.
     var travelMode: TravelMode = .car
     /// Art der laufenden Navigation (für das Teilen der Route)
-    @ObservationIgnored private var activeMode: TravelMode = .car
+    @ObservationIgnored private(set) var activeMode: TravelMode = .car
     /// Selbst gewählte Zwischenstopps (Treffpunkt, Konvoi-Pause): bleiben, wenn ein neuer Ladeplan übernommen wird
     @ObservationIgnored private(set) var fixedStops: [Place] = []
 
@@ -484,6 +484,18 @@ final class NavigationCoordinator: NSObject {
         Diag.log("Zwischenstopp \(stop.name) eingefügt (\(via.count) Stopps)")
         AppModel.shared.show(String(localized: "\(stop.name) als Zwischenstopp hinzugefügt."), isError: false)
         return true
+    }
+
+    /// Parkhaus statt Ziel ansteuern (ParkingOffer); das eigentliche Ziel bleibt für den Fußweg danach (WalkOn)
+    func parkInstead(_ lot: ParkingOffer.Lot, destination original: Place) async {
+        let place = Place(id: "parking-\(lot.coordinate.latitude),\(lot.coordinate.longitude)", name: lot.name,
+                          address: nil, coordinate: lot.coordinate, symbol: "parkingsign")
+        guard isNavigating, let routes = await calculate(to: place, via: remainingStops(), mode: .car, silent: true) else { return }
+        CarPlayController.shared.pauseAlerts()
+        core.tripSession().startActiveGuidance(with: routes, startLegIndex: 0)
+        destination = place
+        WalkOn.driving(to: original)
+        Diag.log("Parken am Ziel: \(lot.name) statt \(original.name)")
     }
 
     /// Ladeplan übernehmen: Ladestopps neu, selbst gewählte Stopps bleiben (in Reihenfolge entlang der Route)
@@ -910,6 +922,7 @@ final class NavigationCoordinator: NSObject {
         // Unfälle, Sperrungen, schwere Staus voraus (einmal je Ereignis)
         IncidentWatcher.shared.reset()
         HazardStore.shared.reset()
+        ParkingOffer.shared.reset()
         core.navigation().routeProgress
             .compactMap { $0?.routeProgress }
             .throttle(for: .seconds(5), scheduler: RunLoop.main, latest: true)
@@ -917,6 +930,7 @@ final class NavigationCoordinator: NSObject {
                 Task { @MainActor in
                     IncidentWatcher.shared.check(progress)
                     HazardStore.shared.check(progress)   // von Fahrern gemeldete Gefahren
+                    ParkingOffer.shared.check(progress)  // kurz vor dem Ziel: Parkhaus anbieten
                 }
             }
             .store(in: &subscriptions)

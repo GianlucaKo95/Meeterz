@@ -89,10 +89,14 @@ object HazardStore {
     private var loadedAt = 0L
     private var loading = false
     private val announced = mutableSetOf<String>()
+    /** Schon nach „Noch da?“ gefragt */
+    private val asked = mutableSetOf<String>()
+    /** Frage „Noch da?“ an Android Auto (wie iOS askStillThere): Meldungs-ID und Art */
+    val stillThere = kotlinx.coroutines.flow.MutableSharedFlow<Pair<String, Kind>>(extraBufferCapacity = 1)
     /** Letzter Fortschritt der Navigation – um eine Konvoi-Meldung sofort einzuordnen */
     private var lastProgress: RouteProgress? = null
 
-    fun reset() { items = emptyList(); loadedAt = 0; lastCheck = 0; announced.clear(); lastProgress = null }
+    fun reset() { items = emptyList(); loadedAt = 0; lastCheck = 0; announced.clear(); asked.clear(); lastProgress = null }
 
     suspend fun report(kind: Kind) {
         val loc = AppState.lastLocation ?: run { toast(tr("Standort unbekannt")); return }
@@ -128,6 +132,15 @@ object HazardStore {
             loading = true
             CoroutineScope(Dispatchers.IO).launch { load(coords); loading = false }
         }
+        // Gerade vorbeigefahren: einmal „Noch da?“ fragen (nur im Auto, wie iOS)
+        if (NavigationController.carConnected) for (h in items) {
+            if (h.id !in announced || h.id in asked) continue
+            val kind = Kind.entries.firstOrNull { it.key == h.kind } ?: continue
+            val ahead = ahead(h, coords, progress) ?: continue
+            if (ahead >= -40 || ahead <= -400) continue
+            asked += h.id
+            if (stillThere.tryEmit(h.id to kind)) return
+        }
         for (h in items) {
             if (h.id in announced) continue
             val kind = Kind.entries.firstOrNull { it.key == h.kind } ?: continue
@@ -141,6 +154,16 @@ object HazardStore {
 
     private fun coords(progress: RouteProgress) = progress.navigationRoute.directionsRoute.geometry()
         ?.let { com.mapbox.geojson.LineString.fromPolyline(it, 6).coordinates() }?.takeIf { it.size > 1 }
+
+    /** Antwort auf „Noch da?“: „Ja“ verlängert die Meldung, zwei „Weg“ beenden sie (confirm_hazard, wie iOS) */
+    suspend fun confirm(id: String, still: Boolean) {
+        runCatching {
+            Backend.client.postgrest.rpc("confirm_hazard", buildJsonObject { put("hazard_id", id); put("still", still) })
+        }.onSuccess {
+            Diag.log("Gefahr bestätigt: " + if (still) "noch da" else "weg")
+            if (!still) items = items.filter { it.id != id }
+        }.onFailure { Diag.log("Gefahr bestätigen fehlgeschlagen: ${it.message}") }
+    }
 
     /** Strecke bis zur Meldung auf der eigenen Route; null = nicht auf der Route oder Gegenrichtung. Negativ = vorbei. */
     private fun ahead(h: Hazard, coords: List<com.mapbox.geojson.Point>, progress: RouteProgress): Double? {

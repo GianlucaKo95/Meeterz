@@ -258,6 +258,22 @@ object NavigationController : MapboxNavigationObserver {
         return true
     }
 
+    /** Parkhaus statt Ziel ansteuern (ParkingOffer); das eigentliche Ziel bleibt für den Fußweg danach (WalkOn, wie iOS) */
+    suspend fun parkInstead(context: Context, lot: ParkingOffer.Lot, original: Destination): Boolean {
+        val g = _guidance.value ?: return false
+        val here = AppState.lastLocation?.let { Point.fromLngLat(it.longitude, it.latitude) } ?: return false
+        val dest = Destination(lot.name, lot.lat, lot.lng)
+        val routes = plan(context, here, dest, remainingStops())
+        if (routes.isEmpty() || _guidance.value == null) return false
+        announcer = Announcer()
+        deferred = null
+        navigation?.setNavigationRoutes(routes)
+        _guidance.value = g.copy(destination = dest)
+        WalkOn.driving(original.name, original.lat, original.lng)
+        Diag.log("Parken am Ziel: ${lot.name} statt ${original.name}")
+        return true
+    }
+
     /** Laufende Führung ab hier neu über diese Zwischenziele (z. B. neuer Ladeplan unterwegs) */
     suspend fun reroute(context: Context, via: List<Point>): Boolean {
         val g = _guidance.value ?: return false
@@ -362,6 +378,7 @@ object NavigationController : MapboxNavigationObserver {
         AppState.meetups.navigationEnded()
         IncidentWatcher.reset()
         de.koeven.meeterz.data.HazardStore.reset()
+        ParkingOffer.reset()
         RightOfWaySigns.clear()
         _guidance.value = null
         _progress.value = null
@@ -499,6 +516,7 @@ object NavigationController : MapboxNavigationObserver {
         )
         IncidentWatcher.check(progress)
         de.koeven.meeterz.data.HazardStore.check(progress)   // von Fahrern gemeldete Gefahren
+        ParkingOffer.check(progress, g.destination)          // kurz vor dem Ziel: Parkhaus anbieten
         RightOfWaySigns.update(progress)
         if (progress.currentState == RouteProgressState.COMPLETE) stop()
         else checkArrival(progress, g)

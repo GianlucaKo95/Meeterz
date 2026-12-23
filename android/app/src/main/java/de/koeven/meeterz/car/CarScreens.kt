@@ -364,6 +364,25 @@ class CarQuickRepliesScreen(carContext: CarContext, private val to: List<FriendR
     }
 }
 
+/** Parkmöglichkeiten am Ziel; Antippen macht sie zum neuen Ziel (wie CarPlay showParking) */
+class CarParkingScreen(carContext: CarContext, private val lots: List<de.koeven.meeterz.nav.ParkingOffer.Lot>,
+                       private val destination: NavigationController.Destination) : Screen(carContext) {
+    override fun onGetTemplate(): Template {
+        val list = ItemList.Builder()
+        lots.forEach { lot ->
+            val km = if (lot.toDestination < 1000) "${Math.round(lot.toDestination / 10) * 10} m" else String.format(java.util.Locale.getDefault(), "%.1f km", lot.toDestination / 1000)
+            val detail = listOfNotNull(lot.kind, tr("%@ zum Ziel", km), lot.fee?.let { if (it) tr("kostenpflichtig") else tr("kostenlos") })
+            list.addItem(Row.Builder().setTitle(lot.name).addText(detail.joinToString(" · ")).setOnClickListener {
+                lifecycleScope.launch {
+                    NavigationController.parkInstead(carContext, lot, destination)
+                    screenManager.pop()
+                }
+            }.build())
+        }
+        return ListTemplate.Builder().setTitle(tr("Parken")).setHeaderAction(Action.BACK).setSingleList(list.build()).build()
+    }
+}
+
 /** Freunde mit Standort; Antippen fährt zu ihnen (CarPlay: FriendsMenu) */
 class CarFriendsScreen(carContext: CarContext) : Screen(carContext) {
     init {

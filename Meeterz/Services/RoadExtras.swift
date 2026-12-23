@@ -106,10 +106,12 @@ final class HazardStore {
     private var loadedAt = Date.distantPast
     private var loading = false
     private var announced: Set<UUID> = []
+    /// Schon nach „Noch da?“ gefragt
+    private var asked: Set<UUID> = []
     /// Letzter Fortschritt der Navigation – um eine Konvoi-Meldung sofort einzuordnen
     private var lastProgress: RouteProgress?
 
-    func reset() { items = []; loadedAt = .distantPast; announced = []; lastProgress = nil }
+    func reset() { items = []; loadedAt = .distantPast; announced = []; asked = []; lastProgress = nil }
 
     /// Melden an der aktuellen Position (mit Fahrtrichtung, damit die Gegenfahrbahn nicht gewarnt wird)
     func report(_ kind: Kind) async {
@@ -142,6 +144,15 @@ final class HazardStore {
         lastProgress = progress
         guard let shape = progress.route.shape, shape.coordinates.count > 1 else { return }
         if Date().timeIntervalSince(loadedAt) > 300, !loading { Task { await load(shape.coordinates) } }
+        // Gerade vorbeigefahren: einmal „Noch da?“ fragen (nur im Auto – auf dem Handy nicht während der Fahrt)
+        for h in items where announced.contains(h.id) && !asked.contains(h.id) {
+            guard let type = h.type, let ahead = Self.ahead(h, progress), ahead < -40, ahead > -400 else { continue }
+            asked.insert(h.id)
+            let id = h.id
+            if CarPlayController.shared.askStillThere(title: type.title, symbol: type.symbol, answer: { still in
+                Task { await HazardStore.shared.confirm(id, still: still) }
+            }) { return }
+        }
         for h in items where !announced.contains(h.id) {
             guard h.type != nil, let ahead = Self.ahead(h, progress) else { continue }
             guard ahead > 150, ahead < 2_000 else {
@@ -153,6 +164,18 @@ final class HazardStore {
             let source = h.by_friend ? String(localized: "von einem Freund gemeldet") : String(localized: "von Meeterz-Fahrern gemeldet")
             IncidentWatcher.shared.announceReported(title: type.title, subtitle: source, symbol: type.symbol, distance: ahead)
             return
+        }
+    }
+
+    /// Antwort auf „Noch da?“: „Ja“ verlängert die Meldung, zwei „Weg“ beenden sie (confirm_hazard)
+    func confirm(_ id: UUID, still: Bool) async {
+        struct Params: Encodable { let hazard_id: UUID; let still: Bool }
+        do {
+            try await Backend.client.rpc("confirm_hazard", params: Params(hazard_id: id, still: still)).execute()
+            Diag.log("Gefahr bestätigt: \(still ? "noch da" : "weg")")
+            if !still { items.removeAll { $0.id == id } }
+        } catch {
+            Diag.log("Gefahr bestätigen fehlgeschlagen: \(error.localizedDescription)")
         }
     }
 

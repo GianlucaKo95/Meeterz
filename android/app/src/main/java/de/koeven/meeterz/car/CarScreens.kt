@@ -56,20 +56,20 @@ private suspend fun origin(): Point? {
  * Route planen und gleich losfahren (Android Auto erlaubt während der Fahrt keine lange Auswahl).
  * E-Auto: reicht der Akku nicht, kommen die Ladestopps gleich als Zwischenziele in die Route.
  */
-private fun Screen.navigateTo(name: String, lat: Double, lng: Double) = carNavigateTo(carContext, name, lat, lng)
+private fun Screen.navigateTo(name: String, lat: Double, lng: Double, address: String? = null) = carNavigateTo(carContext, name, lat, lng, address)
 
-internal fun carNavigateTo(carContext: CarContext, name: String, lat: Double, lng: Double) {
+internal fun carNavigateTo(carContext: CarContext, name: String, lat: Double, lng: Double, address: String? = null) {
     // E-Auto ohne Live-Daten: zuerst den Akkustand abfragen, dann mit diesem Wert planen (wie CarPlay)
     if (EvSettings.needsBatteryInput) {
         carContext.getCarService(androidx.car.app.ScreenManager::class.java).push(CarBatteryScreen(carContext) {
-            carNavigateTo(carContext, name, lat, lng)
+            carNavigateTo(carContext, name, lat, lng, address)
         })
         return
     }
     // Nicht im Bildschirm-Lebenszyklus: der Bildschirm wird gleich nach dem Antippen geschlossen
     AppState.scope.launch {
         val from = origin() ?: return@launch
-        val dest = NavigationController.Destination(name, lat, lng)
+        val dest = NavigationController.Destination(name, lat, lng, address)
         var routes = NavigationController.plan(carContext, from, dest)
         when (val o = routes.firstOrNull()?.let { EvSettings.plan(it) }) {
             is ChargePlanner.Outcome.Planned -> {
@@ -464,7 +464,7 @@ class CarPlaceScreen(carContext: CarContext, private val place: PlaceSearch.Plac
             ?: d?.hoursText?.let { row(tr("Öffnungszeiten"), it) }
         d?.phone?.let { row(tr("Telefon"), it) }
         pane.addAction(Action.Builder().setTitle(tr("Losfahren")).setOnClickListener {
-            navigateTo(place.name, place.lat, place.lng); screenManager.popToRoot()
+            navigateTo(place.name, place.lat, place.lng, d?.address ?: place.address); screenManager.popToRoot()
         }.build())
         d?.phone?.let { phone ->
             pane.addAction(Action.Builder().setTitle(tr("Anrufen")).setOnClickListener {

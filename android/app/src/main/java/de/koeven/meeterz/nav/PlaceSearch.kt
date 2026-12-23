@@ -306,4 +306,34 @@ object SearchRanking {
         val anyMatch = out.any { match(it.name, it.address, query) > 0 }
         return out.filter { !anyMatch || match(it.name, it.address, query) > 0 }.sortedByDescending { score(it) }.take(10)
     }
+
+    /**
+     * Zufahrt zu einer Adresse (wie iOS Entrances): Mapbox routet sonst zur nächstgelegenen Straße – bei Gebäuden im
+     * Hinterhof oft die Straße dahinter ohne Zugang (23.12.). Nur mit Adresse; Treffpunkte bleiben genau.
+     */
+    private val accessCache = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<com.mapbox.geojson.Point>>()
+
+    suspend fun access(lat: Double, lng: Double, address: String?): com.mapbox.geojson.Point? {
+        if (address.isNullOrBlank()) return null
+        val key = "$address|${"%.4f".format(java.util.Locale.US, lat)},${"%.4f".format(java.util.Locale.US, lng)}"
+        accessCache[key]?.let { return it.orElse(null) }
+        val result = runCatching {
+            kotlinx.coroutines.withTimeout(2_500) {
+                val body = http.get("https://api.mapbox.com/search/geocode/v6/forward") {
+                    parameter("q", address); parameter("types", "address"); parameter("limit", 1)
+                    parameter("proximity", "$lng,$lat"); parameter("access_token", MapboxOptions.accessToken)
+                }.bodyAsText()
+                val co = json.parseToJsonElement(body).jsonObject["features"]?.jsonArray?.firstOrNull()
+                    ?.jsonObject?.get("properties")?.jsonObject?.get("coordinates")?.jsonObject
+                val p = co?.get("routable_points")?.jsonArray?.firstOrNull()?.jsonObject ?: return@withTimeout null
+                val aLat = p["latitude"]?.jsonPrimitive?.double ?: return@withTimeout null
+                val aLng = p["longitude"]?.jsonPrimitive?.double ?: return@withTimeout null
+                val d = distance(lat, lng, aLat, aLng)
+                de.koeven.meeterz.Diag.log("Ziel: Zufahrt ${d.toInt()} m vom Zielpunkt" + if (d < 250) "" else " – zu weit, nicht genutzt")
+                if (d < 250) com.mapbox.geojson.Point.fromLngLat(aLng, aLat) else null
+            }
+        }.getOrNull()
+        accessCache[key] = java.util.Optional.ofNullable(result)
+        return result
+    }
 }

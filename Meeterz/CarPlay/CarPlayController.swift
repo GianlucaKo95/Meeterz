@@ -746,6 +746,10 @@ final class CarPlayController: NSObject {
         previewTask = Task { @MainActor [weak self] in
             guard let self else { return }
             let provider = navigationProvider.mapboxNavigation.routingProvider()
+            // Hinterhof: zur Zufahrt an der Straße der Adresse, nicht zur nächstgelegenen Straße (23.12.)
+            if let access = await Entrances.access(for: coordinate, address: address) {
+                options.waypoints[options.waypoints.count - 1] = Waypoint(coordinate: access, name: name)
+            }
             guard let routes = try? await provider.calculateRoutes(options: options).value else {
                 guard self.previewStillWanted(generation, origin: origin, fromMap: fromMap) else { completion(); return }
                 self.manager.previewRoutes(for: options, completionHandler: completion)

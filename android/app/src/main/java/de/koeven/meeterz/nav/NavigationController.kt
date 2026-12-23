@@ -117,7 +117,9 @@ object NavigationController : MapboxNavigationObserver {
      */
     suspend fun plan(context: Context, from: Point, to: Destination, via: List<Point> = emptyList(),
                      mode: TravelMode = TravelMode.CAR): List<NavigationRoute> {
-        val coords = listOf(from) + via + Point.fromLngLat(to.lng, to.lat)
+        // Hinterhof: zur Zufahrt an der Straße der Adresse statt zur nächstgelegenen Straße (wie iOS, 23.12.)
+        val target = PlaceSearch.access(to.lat, to.lng, to.address) ?: Point.fromLngLat(to.lng, to.lat)
+        val coords = listOf(from) + via + target
         // Namen der Zwischenstopps mitgeben (Ansage „Sie haben … erreicht“, bleiben beim Neuberechnen erhalten)
         val names = listOf("") + via.map { stopName(it) } + to.name
         if (mode != TravelMode.CAR) {
@@ -132,7 +134,7 @@ object NavigationController : MapboxNavigationObserver {
         }
         val fastest = routes.firstOrNull() ?: return routes
         if (via.isNotEmpty() || !RouteVariety.shouldWiden(fastest.directionsRoute)) return routes
-        val extra = request(context, listOf(from, Point.fromLngLat(to.lng, to.lat)), alternatives = false,
+        val extra = request(context, listOf(from, target), alternatives = false,
             listOfNotNull(RoutePreferences.exclude, "motorway").joinToString(",")).firstOrNull()
         return RouteVariety.pick(routes, extra)
     }

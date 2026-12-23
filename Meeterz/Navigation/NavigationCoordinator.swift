@@ -119,9 +119,10 @@ final class NavigationCoordinator: NSObject {
         isCalculating = true
         defer { isCalculating = false }
 
+        let target = await Entrances.access(for: place.coordinate, address: place.address) ?? place.coordinate
         let waypoints = [Waypoint(coordinate: origin)]
             + stops.map { Waypoint(coordinate: $0.coordinate, name: $0.name) }
-            + [Waypoint(coordinate: place.coordinate, name: place.name)]
+            + [Waypoint(coordinate: target, name: place.name)]
         let options = NavigationRouteOptions(waypoints: waypoints, profileIdentifier: mode.profile,
                                              locale: Locale.navigation, distanceUnit: .kilometer)
         RoutePreferences.apply(to: options)

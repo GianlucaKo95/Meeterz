@@ -428,3 +428,39 @@ enum SearchRanking {
         return ranked.filter { !anyMatch || $0.1 > 0 }.sorted { $0.2 > $1.2 }.prefix(10).map(\.0)
     }
 }
+
+/// Zufahrt zu einer Adresse. Mapbox routet sonst zur nächstgelegenen Straße – bei Gebäuden im Hinterhof oft die
+/// Straße dahinter, ohne Zugang (23.12.). Die Adresssuche kennt den Zufahrtspunkt an der Straße der Adresse
+/// (`routable_points`). Nur mit Adresse: bei Treffpunkten oder Freunden zählt die genaue Stelle.
+@MainActor
+enum Entrances {
+    private static var cache: [String: CLLocationCoordinate2D?] = [:]
+
+    static func access(for c: CLLocationCoordinate2D, address: String?) async -> CLLocationCoordinate2D? {
+        guard let address, !address.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        let key = address + String(format: "|%.4f,%.4f", c.latitude, c.longitude)
+        if let hit = cache[key] { return hit }
+        var comps = URLComponents(string: "https://api.mapbox.com/search/geocode/v6/forward")!
+        comps.queryItems = [
+            URLQueryItem(name: "q", value: address), URLQueryItem(name: "types", value: "address"),
+            URLQueryItem(name: "limit", value: "1"), URLQueryItem(name: "proximity", value: "\(c.longitude),\(c.latitude)"),
+            URLQueryItem(name: "access_token", value: AppConfig.mapboxToken),
+        ]
+        var request = URLRequest(url: comps.url!)
+        request.timeoutInterval = 2.5   // die Route geht vor
+        var result: CLLocationCoordinate2D?
+        if let (data, _) = try? await URLSession.shared.data(for: request),
+           let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let co = ((root["features"] as? [[String: Any]])?.first?["properties"] as? [String: Any])?["coordinates"] as? [String: Any],
+           let point = (co["routable_points"] as? [[String: Any]])?.first,
+           let lat = point["latitude"] as? Double, let lng = point["longitude"] as? Double {
+            let access = CLLocationCoordinate2D(latitude: lat, longitude: lng)
+            let d = access.distance(to: c)
+            // Andere Adresse gefunden (weit weg): lieber das Ziel selbst
+            if d < 250 { result = access }
+            Diag.log("Ziel: Zufahrt \(Int(d)) m vom Zielpunkt\(d < 250 ? "" : " – zu weit, nicht genutzt")")
+        }
+        cache[key] = result
+        return result
+    }
+}

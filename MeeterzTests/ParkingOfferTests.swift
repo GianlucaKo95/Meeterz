@@ -15,7 +15,10 @@ final class ParkingOfferTests: XCTestCase {
             ["lat": 51.4305, "lon": 6.7600, "tags": ["amenity": "parking", "name": "Mitarbeiter", "access": "private"]],
         ]
         let lots = ParkingOffer.parse(elements, destination: dest)
-        XCTAssertEqual(lots.map(\.name), ["Tiefgarage", "P2 City"])
+        // Ohne Namen heißt die Tiefgarage nach ihrer Art (übersetzt – der Simulator läuft auf Englisch)
+        XCTAssertEqual(lots.count, 2)
+        XCTAssertEqual(lots[0].name, lots[0].kind)
+        XCTAssertEqual(lots[1].name, "P2 City")
         XCTAssertEqual(lots[1].fee, true)
         XCTAssertNil(lots[0].fee)
     }

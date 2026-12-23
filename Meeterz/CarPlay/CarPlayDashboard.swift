@@ -704,7 +704,7 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
             CameraCatchUp.jump(nav)   // nicht dem Standort hinterherfahren (zurück aus Musik, 24.11.)
         }
         // Pfeil fehlte mitten in der Fahrt (23.12.): Puck-Ebene mitprotokollieren (da? sichtbar? über der Route?)
-        let map = nav.mapView.mapboxMap
+        let map: MapboxMap = nav.mapView.mapboxMap
         let ids = map.allLayerIdentifiers.map(\.id)
         let puckId = ["puck", "puck-model-layer"].first { ids.contains($0) }
         let puckInfo = puckId.map { id in

@@ -345,20 +345,27 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
         updateTopLayer()
     }
 
-    /// Höhenversatz: `convert` rechnet auf Meereshöhe, Flyover zeigt das Gelände aber in 3D – Route und Pfeil lagen
-    /// darum neben der Straße, je geneigter, desto mehr (22.12.). Die Kameramitte zeichnet MapKit auf dem Gelände genau
-    /// in Bildmitte; der Unterschied zu `convert` ist der Versatz und gilt in der Nähe für alle Punkte.
+    /// Versatz zwischen `convert` und dem, was Flyover wirklich zeigt. `convert` rechnet auf Meereshöhe ohne 3D-Gelände –
+    /// Route und Pfeil lagen darum neben der Straße, am 23.12. sogar über 100 pt mitten in den Gärten. Die Schätzung
+    /// über die Bildmitte (22.12.) traf das nicht. Jetzt gemessen: MapKit setzt den (unsichtbaren) Standortpunkt selbst
+    /// genau dorthin, wo der Standort im Bild liegt – der Unterschied zu `convert` gilt in der Nähe für alle Punkte.
     private var elevationShift = CGPoint.zero
     private var shiftLoggedAt = Date.distantPast
     private func updateElevationShift() {
-        let c = mapView.convert(mapView.camera.centerCoordinate, toPointTo: mapView)
-        guard c.x.isFinite, c.y.isFinite else { elevationShift = .zero; return }
-        let shift = CGPoint(x: mapView.bounds.midX - c.x, y: mapView.bounds.midY - c.y)
+        // Flach stimmt `convert`; der Standortpunkt kann dann (Vorschau, Übersicht) auch weit außerhalb liegen
+        guard mapView.camera.pitch >= 10,
+              let view = mapView.view(for: mapView.userLocation), let parent = view.superview,
+              let coord = mapView.userLocation.location?.coordinate else { elevationShift = .zero; return }
+        let shown = parent.convert(view.center, to: mapView)
+        let computed = mapView.convert(coord, toPointTo: mapView)
+        guard shown.x.isFinite, shown.y.isFinite, computed.x.isFinite, computed.y.isFinite,
+              mapView.bounds.insetBy(dx: -40, dy: -40).contains(shown) else { elevationShift = .zero; return }
+        let shift = CGPoint(x: shown.x - computed.x, y: shown.y - computed.y)
         // Unplausibel groß: lieber nicht korrigieren
-        elevationShift = hypot(shift.x, shift.y) < 250 ? shift : .zero
+        elevationShift = hypot(shift.x, shift.y) < 400 ? shift : .zero
         if Date().timeIntervalSince(shiftLoggedAt) > 60, hypot(shift.x, shift.y) > 3 {
             shiftLoggedAt = Date()
-            Diag.log("Flyover: Höhenversatz \(Int(shift.x))/\(Int(shift.y)) pt ausgeglichen")
+            Diag.log("Flyover: Versatz \(Int(shift.x))/\(Int(shift.y)) pt ausgeglichen (am Standortpunkt von MapKit gemessen, Neigung \(Int(mapView.camera.pitch))°)")
         }
     }
 

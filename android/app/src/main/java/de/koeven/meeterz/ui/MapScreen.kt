@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Switch
@@ -331,7 +332,9 @@ fun MapScreen() {
     LaunchedEffect(openPlace) {
         val d = openPlace ?: return@LaunchedEffect
         AppState.openPlace.value = null
-        planTo(d.name, d.address, d.lat, d.lng)
+        val mode = AppState.openMode.value ?: travelMode
+        AppState.openMode.value = null
+        planTo(d.name, d.address, d.lat, d.lng, mode)
     }
     var nearbyCategory by remember { mutableStateOf<PlaceSearch.Category?>(null) }
     var contactsAnswered by remember { mutableStateOf(0) }
@@ -718,6 +721,7 @@ private fun PreviewCard(dest: NavigationController.Destination, routes: List<Nav
     if (arriveBy) ArriveByDialog(dest.name, dest.address, dest.lat, dest.lng, onDismiss = { arriveBy = false })
     if (saveToList) SaveToListDialog(dest.name, dest.address, dest.lat, dest.lng, onDismiss = { saveToList = false })
     val r = routes.getOrElse(selected) { routes.first() }.directionsRoute
+    val context = LocalContext.current
     Surface(modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), shape = RoundedCornerShape(20.dp), shadowElevation = 6.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Auto / Fahrrad / Zu Fuß (wie iOS; in Android Auto immer Auto)
@@ -747,7 +751,6 @@ private fun PreviewCard(dest: NavigationController.Destination, routes: List<Nav
                 value = de.koeven.meeterz.nav.PlaceSearch.detailsForDestination(dest.name, dest.lat, dest.lng)
             }
             info?.let { d ->
-                val context = androidx.compose.ui.platform.LocalContext.current
                 val status = d.hours?.let { de.koeven.meeterz.nav.OsmPlaces.status(it) } ?: d.hoursText
                 val arrival = java.util.Calendar.getInstance().apply { add(java.util.Calendar.SECOND, (r.duration() + chargeSeconds).toInt()) }
                 val closedOnArrival = d.openNow(arrival) == false
@@ -778,6 +781,20 @@ private fun PreviewCard(dest: NavigationController.Destination, routes: List<Nav
                             de.koeven.meeterz.nav.RouteVariety.via(i, routes)?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
                         }
                     })
+                }
+            }
+            // Vignette / Maut im Ausland, mit Link zum offiziellen Shop (wie iOS)
+            if (mode == de.koeven.meeterz.nav.TravelMode.CAR) de.koeven.meeterz.nav.TollInfo.summary(r)?.let { toll ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(de.koeven.meeterz.nav.TollInfo.text(toll), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                    toll.vignettes.forEach { code ->
+                        de.koeven.meeterz.nav.TollInfo.vignetteShops[code]?.let { url ->
+                            TextButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } },
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                                Text(tr("Vignette %@ kaufen", de.koeven.meeterz.nav.TollInfo.countryName(code)), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                 }
             }
             de.koeven.meeterz.nav.RoutePreferences.summary?.let { Text(tr("Route %@", it), style = MaterialTheme.typography.bodySmall) }
@@ -1309,8 +1326,11 @@ private fun PinCard(pin: DroppedPin, onNavigate: () -> Unit, onRemove: () -> Uni
         if (de.koeven.meeterz.data.FuelPrices.isGasStation(d?.category, pin.name))
             fuel = de.koeven.meeterz.data.FuelPrices.prices(listOf(pin.lat to pin.lng)).firstOrNull()
     }
+    // Straßenbild am Ziel (Mapillary; iOS: Look Around)
+    var street by remember(pin.lat, pin.lng) { mutableStateOf<de.koeven.meeterz.nav.StreetImages.Image?>(null) }
+    LaunchedEffect(pin.lat, pin.lng) { street = de.koeven.meeterz.nav.StreetImages.near(pin.lat, pin.lng, d?.address ?: pin.address) }
     // Zwei Höhen wie ein Fenster: klein (Name, Status, Hinfahren) und groß (alle Details, scrollbar) – wie iOS (02.12.)
-    val hasMore = d?.hours != null || d?.hoursText != null || d?.phone != null || d?.website != null || d?.osm == true
+    val hasMore = street != null || d?.hours != null || d?.hoursText != null || d?.phone != null || d?.website != null || d?.osm == true
     Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
         .pointerInput(hasMore) {
             var dy = 0f
@@ -1352,6 +1372,16 @@ private fun PinCard(pin: DroppedPin, onNavigate: () -> Unit, onRemove: () -> Uni
             }
             if (week) Column(Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.4f).dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                street?.let { img ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        androidx.compose.foundation.Image(img.bitmap.asImageBitmap(), tr("Straßenansicht"),
+                            Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(12.dp)).clickable {
+                                runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://www.mapillary.com/app/?pKey=${img.id}"))) }
+                            }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        Text("© Mapillary (CC BY-SA)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 d?.hours?.let { hours ->
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         val names = java.text.DateFormatSymbols.getInstance().shortWeekdays // 1 = Sonntag

@@ -79,6 +79,8 @@ class MainActivity : ComponentActivity() {
             return
         }
         val name = intent?.getStringExtra("plan_name") ?: return
+        AppState.openMode.value = intent.getStringExtra("plan_mode")?.let { k -> de.koeven.meeterz.nav.TravelMode.entries.firstOrNull { it.key == k } }
+        intent.removeExtra("plan_mode")
         AppState.openPlace.value = NavigationController.Destination(name, intent.getDoubleExtra("plan_lat", 0.0), intent.getDoubleExtra("plan_lng", 0.0))
         intent.removeExtra("plan_name")
     }

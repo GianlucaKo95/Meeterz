@@ -66,6 +66,7 @@ final class ParkingStore {
         spot = Spot(lat: location.coordinate.latitude, lng: location.coordinate.longitude, date: Date())
         persist()
         Diag.log("Parkplatz gemerkt (\(source))")
+        WalkOn.parked(at: location.coordinate)
     }
 
     func clear() {

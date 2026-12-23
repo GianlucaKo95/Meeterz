@@ -67,6 +67,7 @@ object Parking {
         _spot.value = Spot(loc.latitude, loc.longitude, now)
         prefs()?.edit()?.putString("parking.spot", json.encodeToString(_spot.value))?.apply()
         Diag.log("Parkplatz gemerkt ($source)")
+        de.koeven.meeterz.nav.WalkOn.parked(loc.latitude, loc.longitude)
     }
 
     fun clear() { _spot.value = null; prefs()?.edit()?.remove("parking.spot")?.apply() }

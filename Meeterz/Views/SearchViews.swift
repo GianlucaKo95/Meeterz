@@ -554,6 +554,18 @@ struct RoutePreviewView: View {
           ScrollView {
             VStack(alignment: .leading, spacing: 16) {
             if current.options.count > 1 { routeChoices }
+            // Vignette / Maut im Ausland, mit Link zum offiziellen Shop
+            if current.mode == .car, let toll = TollInfo.summary(for: shown) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(TollInfo.text(toll), systemImage: "eurosign.circle")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
+                    ForEach(toll.vignettes, id: \.self) { code in
+                        if let url = TollInfo.vignetteShops[code].flatMap(URL.init(string:)) {
+                            Link(String(localized: "Vignette \(TollInfo.countryName(code)) kaufen"), destination: url).font(.footnote)
+                        }
+                    }
+                }
+            }
             if current.mode == .car, let avoid = RoutePreferences.summary {
                 Label("Route \(avoid)", systemImage: "slider.horizontal.3")
                     .font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)

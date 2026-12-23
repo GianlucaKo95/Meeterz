@@ -28,6 +28,8 @@ android {
         buildConfigField("String", "SUPABASE_URL", "\"https://jgtkyxlzroajtxboqgcn.supabase.co\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${config("SUPABASE_ANON_KEY")}\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${config("GOOGLE_WEB_CLIENT_ID")}\"")
+        // Straßenbilder am Ziel (Mapillary Client-Token, öffentlich wie das Mapbox-Token); leer = keine Bilder
+        buildConfigField("String", "MAPILLARY_TOKEN", "\"${config("MAPILLARY_TOKEN")}\"")
         resValue("string", "mapbox_access_token", config("MAPBOX_PUBLIC_TOKEN"))
     }
 

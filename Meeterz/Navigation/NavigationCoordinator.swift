@@ -207,6 +207,7 @@ final class NavigationCoordinator: NSObject {
         activeMode = preview.mode
         destination = preview.destination
         AppModel.shared.recents.record(preview.destination)
+        if preview.mode == .car { WalkOn.driving(to: preview.destination) }
         remaining = (preview.distance, preview.routes.mainRoute.route.expectedTravelTime)
 
         navigationProvider.apply(coreConfig: meeterzCoreConfig(
@@ -439,7 +440,7 @@ final class NavigationCoordinator: NSObject {
 
     /// Navigation wurde auf CarPlay gestartet (ohne iPhone-Oberfläche)
     func didBeginOnCarPlay(destination place: Place?) {
-        if let place { destination = place; AppModel.shared.recents.record(place) }
+        if let place { destination = place; AppModel.shared.recents.record(place); WalkOn.driving(to: place) }
         activeMode = .car
         beginTracking()
         // Auch auf dem iPhone die laufende Fahrt zeigen (offene Sheets wie die Vorschau vorher schließen)

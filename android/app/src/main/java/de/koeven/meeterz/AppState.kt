@@ -55,6 +55,8 @@ object AppState {
     @Volatile var lastLocation: android.location.Location? = null
     /** Von außen angefragtes Ziel (Mitteilung, Widget): die Karte zeigt die Route */
     val openPlace = MutableStateFlow<de.koeven.meeterz.nav.NavigationController.Destination?>(null)
+    /** Verkehrsmittel für openPlace (z. B. zu Fuß nach dem Parken); null = das zuletzt gewählte */
+    val openMode = MutableStateFlow<de.koeven.meeterz.nav.TravelMode?>(null)
 
     private val _friends = MutableStateFlow<List<FriendRow>>(emptyList())
     val friends: StateFlow<List<FriendRow>> = _friends

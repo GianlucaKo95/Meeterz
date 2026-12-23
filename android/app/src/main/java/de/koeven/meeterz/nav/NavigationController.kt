@@ -186,6 +186,8 @@ object NavigationController : MapboxNavigationObserver {
         AppState.meetups.announceDeparture(destination.lat, destination.lng)
         de.koeven.meeterz.suggest.Recents.record(destination.name, destination.address, destination.lat, destination.lng)
         de.koeven.meeterz.suggest.RouteSuggestions.clearCurrent()
+        // Fußweg nach dem Parken anbieten können (nur Autofahrten)
+        if (main.routeOptions.profile().contains("driving")) WalkOn.driving(destination.name, destination.lat, destination.lng)
     }
 
     /**

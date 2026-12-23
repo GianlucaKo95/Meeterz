@@ -700,8 +700,10 @@ struct PinCard: View {
     /// Zwei Höhen wie ein Fenster bei Apple Karten: klein (Name, Status, Hinfahren) und groß (alle Details, scrollbar).
     /// Vorher wuchs die Karte mit Wochenzeiten, Spritpreis und Knöpfen über die halbe Karte (02.12.)
     @State private var expanded = false
+    /// Straßenansicht (Look Around) vorhanden
+    @State private var lookAround = false
     private var hasMore: Bool {
-        details?.hours != nil || details?.hoursText != nil || details?.phone != nil || details?.website != nil || details?.osm == true
+        lookAround || details?.hours != nil || details?.hoursText != nil || details?.phone != nil || details?.website != nil || details?.osm == true
     }
 
     var body: some View {
@@ -755,6 +757,7 @@ struct PinCard: View {
             if expanded {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
+                        if lookAround { LookAroundCard(coordinate: pin.coordinate) }
                         if let hours = details?.hours {
                             VStack(alignment: .leading, spacing: 2) {
                                 let names = Calendar.current.shortWeekdaySymbols // 0 = Sonntag
@@ -793,6 +796,10 @@ struct PinCard: View {
             withAnimation(.snappy) { expanded = g.translation.height < 0 }
         })
         .sheet(isPresented: $saving) { SaveToListSheet(place: pin).presentationDetents([.medium, .large]) }
+        .task(id: pin.id) {
+            lookAround = false
+            lookAround = await LookAround.load(at: pin.coordinate, address: details?.address ?? pin.address)
+        }
         .task(id: "\(pin.id)|\(details?.category ?? "")") {
             fuel = nil
             guard FuelPrices.isGasStation(category: details?.category, name: pin.name) else { return }

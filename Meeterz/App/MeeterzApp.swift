@@ -135,5 +135,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         if info["type"] as? String == "depart", let id = info["meetup"] as? String {
             await DepartureReminder.shared.open(meetupId: id)
         }
+        if info["type"] as? String == "walk" { await WalkOn.open(info) }
     }
 }

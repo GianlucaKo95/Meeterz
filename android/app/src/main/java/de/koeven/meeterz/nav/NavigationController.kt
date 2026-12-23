@@ -87,6 +87,18 @@ object NavigationController : MapboxNavigationObserver {
     private var deferredLate = false
     private var navigation: MapboxNavigation? = null
 
+    /**
+     * Kreuzungsbild an Autobahnkreuzen und -ausfahrten (Mapbox Junction Views; braucht ein dafür freigeschaltetes
+     * Konto). iPhone, CarPlay und Android Auto zeigen es über die Mapbox-Bausteine von selbst – das Handy hier selbst.
+     */
+    private val _junction = MutableStateFlow<android.graphics.Bitmap?>(null)
+    val junction: StateFlow<android.graphics.Bitmap?> = _junction
+    private val junctionApi by lazy { com.mapbox.navigation.ui.maps.guidance.junction.api.MapboxJunctionApi() }
+    private val bannerObserver = com.mapbox.navigation.core.trip.session.BannerInstructionsObserver { banner ->
+        junctionApi.cancelAll()
+        junctionApi.generateJunction(banner) { result -> _junction.value = result.value?.bitmap }
+    }
+
     fun init(context: Context) {
         appContext = context.applicationContext
         if (speaker == null) { speaker = Speaker(context.applicationContext).also { it.mode = savedVoiceMode(context) }; NavigationNotification.start(context) }
@@ -100,6 +112,7 @@ object NavigationController : MapboxNavigationObserver {
         mapboxNavigation.registerLocationObserver(locationObserver)
         mapboxNavigation.registerOffRouteObserver(offRouteObserver)
         mapboxNavigation.registerRoutesObserver(routesObserver)
+        mapboxNavigation.registerBannerInstructionsObserver(bannerObserver)
     }
 
     override fun onDetached(mapboxNavigation: MapboxNavigation) {
@@ -108,6 +121,9 @@ object NavigationController : MapboxNavigationObserver {
         mapboxNavigation.unregisterLocationObserver(locationObserver)
         mapboxNavigation.unregisterOffRouteObserver(offRouteObserver)
         mapboxNavigation.unregisterRoutesObserver(routesObserver)
+        mapboxNavigation.unregisterBannerInstructionsObserver(bannerObserver)
+        junctionApi.cancelAll()
+        _junction.value = null
         navigation = null
     }
 
@@ -363,6 +379,7 @@ object NavigationController : MapboxNavigationObserver {
 
     fun stop() {
         nearArrival = null
+        _junction.value = null
         arrivalDriven = false
         arrivalClosest = Double.MAX_VALUE
         if (_guidance.value != null) de.koeven.meeterz.data.ConvoyFeed.navigationEnded()

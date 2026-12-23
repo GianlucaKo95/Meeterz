@@ -820,7 +820,14 @@ private fun PreviewCard(dest: NavigationController.Destination, routes: List<Nav
 @Composable
 private fun GuidanceBanner(g: NavigationController.Guidance) {
     val sign by de.koeven.meeterz.nav.RightOfWaySigns.sign.collectAsState()
+    val junction by NavigationController.junction.collectAsState()
     Column(Modifier.statusBarsPadding().padding(12.dp)) {
+        // Kreuzungsbild (Autobahnkreuz/-ausfahrt) über der Abbiegeanzeige, wie im iPhone-Banner von Mapbox
+        junction?.let { bmp ->
+            androidx.compose.foundation.Image(bmp.asImageBitmap(), tr("Kreuzungsbild"),
+                Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(16.dp)),
+                contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
+        }
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
             color = MeeterzColors.petrol, contentColor = Color.White, shadowElevation = 6.dp) {
             Column(Modifier.padding(16.dp)) {

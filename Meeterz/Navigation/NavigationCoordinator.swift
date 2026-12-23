@@ -844,6 +844,12 @@ final class NavigationCoordinator: NSObject {
 
     private func beginTracking() {
         isNavigating = true
+        // Kacheln entlang der Route aufs Gerät (ohne Netz weiter navigieren)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard let self, self.isNavigating, self.activeMode == .car else { return }
+            OfflineMaps.shared.route(self.core.tripSession().currentNavigationRoutes?.mainRoute.route.shape)
+        }
         nearArrival = nil
         RouteSuggestions.shared.clearCurrent()   // Fahrt läuft: Vorschlag (und seine Vorschau im Dashboard) ist erledigt
         ChargeMonitor.shared.start()

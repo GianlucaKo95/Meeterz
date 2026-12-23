@@ -56,6 +56,7 @@ final class AppModel {
         sessionUser = profile.id
         favorites.load(userId: profile.id)
         recents.load(userId: profile.id)
+        OfflineMaps.shared.refreshFavorites()   // Umgebung Zuhause/Arbeit offline (nur WLAN, alle 30 Tage)
 
         location.onUpdate = { [weak self] loc in
             Task { await self?.onLocation(loc) }

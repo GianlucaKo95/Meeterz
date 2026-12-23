@@ -598,6 +598,10 @@ struct FriendsView: View {
         }
         .listRowBackground(Theme.panel)
         Section {
+            NavigationLink("Offline-Karten") { OfflineMapsView() }
+        }
+        .listRowBackground(Theme.panel)
+        Section {
             Toggle("Geparktes Auto merken", isOn: Binding(get: { parkingEnabled }, set: { on in
                 parkingEnabled = on
                 ParkingStore.enabled = on

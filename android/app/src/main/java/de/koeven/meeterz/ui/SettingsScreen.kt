@@ -76,7 +76,7 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-private enum class SettingsPage { HOME, SHARING, SOUND, MAP, VOICE, EV, VEHICLE, CUSTOM_VEHICLE, LIVE, NETWORKS, SUGGESTIONS, PRIVACY, DEVELOPER, FAVORITES }
+private enum class SettingsPage { HOME, SHARING, SOUND, MAP, VOICE, EV, VEHICLE, CUSTOM_VEHICLE, LIVE, NETWORKS, SUGGESTIONS, PRIVACY, DEVELOPER, FAVORITES, OFFLINE }
 
 /**
  * Einstellungen wie iOS (FriendsView → Zahnrad): oben Standort teilen und Sound-Pack, dann „App“ mit Unterseiten,
@@ -160,7 +160,7 @@ fun SettingsScreen(onClose: () -> Unit) {
         SettingsPage.MAP -> tr("Karte & Navigation"); SettingsPage.VOICE -> tr("Sprachansagen"); SettingsPage.EV -> tr("E-Auto")
         SettingsPage.VEHICLE -> tr("Fahrzeug"); SettingsPage.CUSTOM_VEHICLE -> tr("Andere"); SettingsPage.LIVE -> tr("Live-Daten"); SettingsPage.NETWORKS -> tr("Ladenetze")
         SettingsPage.SUGGESTIONS -> tr("Routenvorschläge"); SettingsPage.PRIVACY -> tr("Datenschutz")
-        SettingsPage.DEVELOPER -> tr("Für Entwickler"); SettingsPage.FAVORITES -> tr("Gespeicherte Orte")
+        SettingsPage.DEVELOPER -> tr("Für Entwickler"); SettingsPage.FAVORITES -> tr("Gespeicherte Orte"); SettingsPage.OFFLINE -> tr("Offline-Karten")
     }
 
     GroupedPage(title, onBack = { back() }) {
@@ -238,8 +238,30 @@ fun SettingsScreen(onClose: () -> Unit) {
                         ToggleRow(option.title, checked) { checked = it; RoutePreferences.set(option, it) }
                     }
                 }
+                Group { NavRow(tr("Offline-Karten")) { open(SettingsPage.OFFLINE) } }
                 Group {
                     ToggleRow(tr("Geparktes Auto merken"), parking) { parking = it; de.koeven.meeterz.suggest.Parking.enabled = it }
+                }
+            }
+            SettingsPage.OFFLINE -> {
+                val regions by de.koeven.meeterz.nav.OfflineMaps.regions.collectAsState()
+                val loading by de.koeven.meeterz.nav.OfflineMaps.loading.collectAsState()
+                LaunchedEffect(Unit) { de.koeven.meeterz.nav.OfflineMaps.refresh() }
+                Group(footer = tr("Die Umgebung von Zuhause und Arbeit lädt Meeterz automatisch über WLAN, die Route beim Losfahren. Ohne Netz laufen Karte, Führung und Neuberechnung dann weiter.")) {
+                    val ids = (regions.map { it.id } + loading.keys).distinct()
+                    if (ids.isEmpty()) ValueRow(tr("Noch nichts geladen"), "")
+                    ids.forEachIndexed { i, id ->
+                        if (i > 0) GroupDivider()
+                        val r = regions.firstOrNull { it.id == id }
+                        val value = loading[id]?.let { "${Math.round(it * 100)} %" }
+                            ?: r?.let { android.text.format.Formatter.formatShortFileSize(context, it.bytes) + if (it.complete) "" else " · " + tr("unvollständig") } ?: ""
+                        NavRow(de.koeven.meeterz.nav.OfflineMaps.title(id), value) { de.koeven.meeterz.nav.OfflineMaps.remove(id) }
+                    }
+                }
+                Group(footer = tr("Antippen eines Bereichs löscht ihn.")) {
+                    NavRow(tr("Umgebung laden (50 km)")) {
+                        AppState.lastLocation?.let { de.koeven.meeterz.nav.OfflineMaps.loadAround(it.latitude, it.longitude) }
+                    }
                 }
             }
             SettingsPage.VOICE -> Group(footer = tr("Die Stimmen kommen von der Sprachausgabe deines Android-Geräts. Eine natürlichere Stimme lädst du dort unter „Sprachdaten installieren“.")) {

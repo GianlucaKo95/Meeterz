@@ -74,6 +74,7 @@ object AppState {
     fun startSession(userId: String) {
         if (session?.isActive == true) return
         favorites.load(userId)
+        de.koeven.meeterz.nav.OfflineMaps.refreshFavorites()   // Umgebung Zuhause/Arbeit offline (nur WLAN, alle 30 Tage)
         de.koeven.meeterz.suggest.Recents.load(userId)
         session = scope.launch {
             hub.startPublishing(userId)

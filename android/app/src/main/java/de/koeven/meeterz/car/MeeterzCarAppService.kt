@@ -174,11 +174,10 @@ class MeeterzCarSession : Session() {
 
     private fun stopCategory(query: String): de.koeven.meeterz.nav.PlaceSearch.Category? {
         val q = query.lowercase()
-        val C = de.koeven.meeterz.nav.PlaceSearch.Category
         return when {
-            listOf("tankstelle", "tanken", "gas station", "station-service", "gasolinera", "benzinlik", "distributore").any { q.contains(it) } -> C.GAS
-            listOf("ladesäule", "ladestation", "ladepunkt", "charging", "borne de recharge", "punto de carga", "şarj", "ricarica").any { q.contains(it) } -> C.CHARGING
-            listOf("raststätte", "rastplatz", "rest area", "aire de repos", "área de servicio", "dinlenme", "area di servizio").any { q.contains(it) } -> C.REST_AREA
+            listOf("tankstelle", "tanken", "gas station", "station-service", "gasolinera", "benzinlik", "distributore").any { q.contains(it) } -> de.koeven.meeterz.nav.PlaceSearch.Category.GAS
+            listOf("ladesäule", "ladestation", "ladepunkt", "charging", "borne de recharge", "punto de carga", "şarj", "ricarica").any { q.contains(it) } -> de.koeven.meeterz.nav.PlaceSearch.Category.CHARGING
+            listOf("raststätte", "rastplatz", "rest area", "aire de repos", "área de servicio", "dinlenme", "area di servizio").any { q.contains(it) } -> de.koeven.meeterz.nav.PlaceSearch.Category.REST_AREA
             else -> null
         }
     }

@@ -234,6 +234,91 @@ struct StartForCarPlayIntent: AppIntent {
     }
 }
 
+// MARK: Während der Fahrt (Siri im Auto)
+
+/// „Wie lange noch?“ – Restzeit, Ankunft und Strecke der laufenden Führung
+struct RemainingTimeIntent: AppIntent {
+    static var title: LocalizedStringResource = "Wie lange noch?"
+    static var description = IntentDescription("Sagt Restzeit, Ankunft und Strecke bis zum Ziel.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let nav = AppModel.shared.navigation
+        guard nav.isNavigating, let left = nav.remaining else { return .result(dialog: "Gerade läuft keine Navigation.") }
+        let eta = ActivityFormat.time(Date().addingTimeInterval(left.duration))
+        let target = nav.destination.map { String(localized: " bis \($0.name)") } ?? ""
+        return .result(dialog: "Noch \(Format.minutes(seconds: left.duration))\(target), Ankunft \(eta), \(ActivityFormat.distance(left.distance)).")
+    }
+}
+
+enum HazardKindOption: String, AppEnum {
+    case accident, jam, object, breakdown, ice
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Gefahr"
+    static var caseDisplayRepresentations: [HazardKindOption: DisplayRepresentation] = [
+        .accident: "Unfall", .jam: "Stau", .object: "Gegenstand auf der Fahrbahn", .breakdown: "Pannenfahrzeug", .ice: "Glätte",
+    ]
+}
+
+/// „Unfall melden“ – Gefahr an der aktuellen Position melden (wie der Knopf in CarPlay)
+struct ReportHazardIntent: AppIntent {
+    static var title: LocalizedStringResource = "Gefahr melden"
+    static var description = IntentDescription("Meldet Unfall, Stau, Gegenstand, Panne oder Glätte an deiner Position.")
+
+    @Parameter(title: "Gefahr") var kind: HazardKindOption
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let type = HazardStore.Kind(rawValue: kind.rawValue) else { return .result(dialog: "Das kenne ich nicht.") }
+        await HazardStore.shared.report(type)
+        return .result(dialog: "\(type.title) gemeldet. Danke!")
+    }
+}
+
+/// „Sag Annika, wann ich da bin“ – Nachricht mit der Ankunftszeit (ohne Navigation: „Bin unterwegs“)
+struct SendArrivalIntent: AppIntent {
+    static var title: LocalizedStringResource = "Ankunft schreiben"
+    static var description = IntentDescription("Schreibt einem Freund, wann du ankommst.")
+
+    @Parameter(title: "Freund") var friend: FriendEntity
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let id = friend.id
+        let nav = AppModel.shared.navigation
+        let text = nav.isNavigating && nav.remaining != nil
+            ? String(localized: "Bin um \(ActivityFormat.time(Date().addingTimeInterval(nav.remaining!.duration))) da")
+            : String(localized: "Bin unterwegs")
+        let first = friend.name.split(separator: " ").first.map(String.init) ?? friend.name
+        guard await AppModel.shared.messages.send(text, to: [id]) > 0 else { return .result(dialog: "Nachricht an \(first) ging nicht raus.") }
+        return .result(dialog: "\(first) weiß Bescheid: „\(text)“.")
+    }
+}
+
+enum StopKindOption: String, AppEnum {
+    case gas, charging, parking, food, coffee
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Halt"
+    static var caseDisplayRepresentations: [StopKindOption: DisplayRepresentation] = [
+        .gas: "Tankstelle", .charging: "Ladesäule", .parking: "Parkplatz", .food: "Essen", .coffee: "Café",
+    ]
+}
+
+/// „Tankstelle auf dem Weg“ – Liste in CarPlay entlang der Route (Antippen = Zwischenstopp)
+struct FindStopIntent: AppIntent {
+    static var title: LocalizedStringResource = "Halt auf dem Weg"
+    static var description = IntentDescription("Zeigt Tankstellen, Ladesäulen, Parkplätze, Essen oder Cafés entlang der Route in CarPlay.")
+
+    @Parameter(title: "Was") var kind: StopKindOption
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard CarPlayController.shared.isConnected, let stop = SearchService.Stopover(rawValue: kind.rawValue) else {
+            return .result(dialog: "Das geht nur mit CarPlay.")
+        }
+        CarPlayController.shared.showStopovers(stop)
+        return .result(dialog: "Hier ist, was auf dem Weg liegt.")
+    }
+}
+
 // MARK: Sätze für Siri
 
 struct MeeterzShortcuts: AppShortcutsProvider {
@@ -265,6 +350,30 @@ struct MeeterzShortcuts: AppShortcutsProvider {
             "\(.applicationName) Teilen pausieren",
             "Teilen in \(.applicationName) pausieren",
         ], shortTitle: "Teilen pausieren", systemImageName: "pause.circle")
+
+        AppShortcut(intent: RemainingTimeIntent(), phrases: [
+            "Wie lange noch mit \(.applicationName)",
+            "\(.applicationName) wie lange noch",
+            "Wann bin ich da mit \(.applicationName)",
+        ], shortTitle: "Wie lange noch?", systemImageName: "clock")
+
+        AppShortcut(intent: ReportHazardIntent(), phrases: [
+            "\(\.$kind) melden mit \(.applicationName)",
+            "\(.applicationName) \(\.$kind) melden",
+            "Gefahr melden mit \(.applicationName)",
+        ], shortTitle: "Gefahr melden", systemImageName: "exclamationmark.triangle")
+
+        AppShortcut(intent: SendArrivalIntent(), phrases: [
+            "Sag \(\.$friend) mit \(.applicationName) wann ich da bin",
+            "\(.applicationName) sag \(\.$friend) wann ich da bin",
+            "Schreib \(\.$friend) mit \(.applicationName) meine Ankunft",
+        ], shortTitle: "Ankunft schreiben", systemImageName: "message")
+
+        AppShortcut(intent: FindStopIntent(), phrases: [
+            "\(\.$kind) auf dem Weg mit \(.applicationName)",
+            "\(.applicationName) \(\.$kind) auf dem Weg",
+            "Halt auf dem Weg mit \(.applicationName)",
+        ], shortTitle: "Halt auf dem Weg", systemImageName: "fuelpump")
 
         AppShortcut(intent: IncognitoIntent(), phrases: [
             "\(.applicationName) Inkognito",

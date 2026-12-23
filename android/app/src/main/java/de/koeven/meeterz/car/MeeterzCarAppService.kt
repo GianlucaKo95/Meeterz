@@ -159,10 +159,27 @@ class MeeterzCarSession : Session() {
         val query = uri.getQueryParameter("q")?.trim().orEmpty()
         val coords = uri.schemeSpecificPart.substringBefore("?").split(",").mapNotNull { it.trim().toDoubleOrNull() }
         Diag.log("Sprachbefehl Navigation: ${query.ifEmpty { coords.joinToString() }}")
+        // „Navigiere zur Tankstelle / Ladesäule / zum Café“: Liste entlang der Route statt irgendeines Treffers
+        // (wie iOS „Tankstelle auf dem Weg mit Meeterz“; eigene Sätze erlaubt Android Auto nicht)
+        stopCategory(query)?.let { category ->
+            carContext.getCarService(ScreenManager::class.java).push(CarStopScreen(carContext, category))
+            return
+        }
         lifecycleScope.launch {
             val target = resolveVoiceTarget(query, coords)
             if (target == null) { CarToast.makeText(carContext, tr("Nichts gefunden: %@", query), CarToast.LENGTH_LONG).show(); return@launch }
             carNavigateTo(carContext, target.first, target.second, target.third)
+        }
+    }
+
+    private fun stopCategory(query: String): de.koeven.meeterz.nav.PlaceSearch.Category? {
+        val q = query.lowercase()
+        val C = de.koeven.meeterz.nav.PlaceSearch.Category
+        return when {
+            listOf("tankstelle", "tanken", "gas station", "station-service", "gasolinera", "benzinlik", "distributore").any { q.contains(it) } -> C.GAS
+            listOf("ladesäule", "ladestation", "ladepunkt", "charging", "borne de recharge", "punto de carga", "şarj", "ricarica").any { q.contains(it) } -> C.CHARGING
+            listOf("raststätte", "rastplatz", "rest area", "aire de repos", "área de servicio", "dinlenme", "area di servizio").any { q.contains(it) } -> C.REST_AREA
+            else -> null
         }
     }
 

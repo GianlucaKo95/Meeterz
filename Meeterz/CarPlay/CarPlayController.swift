@@ -396,7 +396,7 @@ final class CarPlayController: NSObject {
                     try? await Task.sleep(for: .milliseconds(100))
                 }
             }
-            guard let self, let map, let me = here?.coordinate, !Task.isCancelled,
+            guard let self, let map, let me = here?.coordinate, !Task.isCancelled, previewRoutes == nil,
                   manager.currentActivity == nil || manager.currentActivity == .browsing else { return }
             @MainActor func nearbyFriends() -> [CLLocationCoordinate2D] {
                 friendsShown ? AppModel.shared.friendsOnMap.map(\.position.coordinate).filter { $0.distance(to: me) < 200_000 } : []
@@ -419,7 +419,9 @@ final class CarPlayController: NSObject {
             refreshFollowButton(force: true)
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
-                guard manager.currentActivity == nil || manager.currentActivity == .browsing else { return }
+                // Auch nicht bei offener Routenvorschau (iOS 27: eigenes Fenster, CarPlay meldet dabei weiter „browsing“) –
+                // sonst rahmte das Nachrahmen mit Freunden die Vorschau weit heraus (23.12.)
+                guard manager.currentActivity == nil || manager.currentActivity == .browsing, previewRoutes == nil else { return }
                 // Start im Hintergrund: Freunde kommen erst ein paar Sekunden nach der Anmeldung (Diagnose 21.11.:
                 // „Sitzung nach 1.6 s, 0 Freunde“) – dann einmal mit ihnen nachrahmen, solange niemand die Karte bewegt hat
                 if !withFriends, Date().timeIntervalSince(framedAt) < 30, lastMapInteraction < framedAt, !nearbyFriends().isEmpty {

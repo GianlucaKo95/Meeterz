@@ -292,7 +292,7 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
 
     /// Mapbox-Kamera übernehmen, wenn sie sich geändert hat
     private func syncCamera() {
-        guard !framingPreview, let s = mapbox?.mapView.mapboxMap?.cameraState else { return }
+        guard let s = mapbox?.mapView.mapboxMap?.cameraState else { return }
         let now = CameraKey(lat: s.center.latitude, lng: s.center.longitude, zoom: s.zoom, bearing: s.bearing,
                             pitch: s.pitch, top: Double(s.padding.top), bottom: Double(s.padding.bottom))
         guard now != lastCamera else { return }
@@ -313,6 +313,12 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
         // MapKit zentriert auf die Bildmitte – also um den halben Randunterschied nach vorne verschieben.
         let dy = Double(state.padding.top - state.padding.bottom) / 2
         if abs(dy) > 1 { target = Self.offset(center, bearing: state.bearing, meters: dy * metersPerPoint) }
+        // Flach (Vorschau, Übersicht, 2D): genau den Punkt nehmen, den Mapbox in Bildmitte zeigt – das deckt auch den
+        // seitlichen Rand fürs Fenster links ab. So folgt Flyover auch der Vorschau samt Verschieben und Zoomen (23.12.).
+        if state.pitch < 5, let mb = mapbox?.mapView, mb.bounds.width > 1 {
+            let mid = mb.mapboxMap.coordinate(for: CGPoint(x: mb.bounds.midX, y: mb.bounds.midY))
+            if CLLocationCoordinate2DIsValid(mid) { target = mid }
+        }
 
         let pitch = CGFloat(min(max(state.pitch, 0), 75))
         var distance = Self.distance(zoom: state.zoom, latitude: center.latitude, height: Double(size.height))
@@ -326,7 +332,7 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
         if points.isFinite, points > 5 {
             let ratio = Double(points) * metersPerPoint / 50   // > 1: MapKit zu nah
             if abs(ratio - 1) > 0.02 {
-                distance = min(max(distance * min(max(ratio, 0.5), 2), 80), 80_000)
+                distance = min(max(distance * min(max(ratio, 0.5), 2), 80), 3_000_000)
                 camera = MKMapCamera(lookingAtCenter: target, fromDistance: distance, pitch: pitch, heading: state.bearing)
                 mapView.setCamera(camera, animated: false)
             }
@@ -366,7 +372,8 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
     /// (auch für die Dashboard-Karte, damit sie bei Flyover genauso nah ist wie die große Karte)
     static func distance(zoom: Double, latitude: Double, height: Double) -> CLLocationDistance {
         let metersPerPoint = 40_075_016.686 * cos(latitude * .pi / 180) / (512 * pow(2, zoom))
-        return min(max(1.5 * height * metersPerPoint * 1.2, 80), 80_000)
+        // Obergrenze hoch genug für die Übersicht langer Routen – bei 80 km fehlte das Ziel (23.12.)
+        return min(max(1.5 * height * metersPerPoint * 1.2, 80), 3_000_000)
     }
 
     /// Den Standortpfeil genau dorthin legen, wo Mapbox ihn zeigt – Maßstab und Rand der beiden Karten
@@ -598,19 +605,11 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
         previewRoutes = routes
         if routes == nil { lastCamera = nil }   // danach wieder der Mapbox-Kamera folgen
         redrawRoutes()
-        // Vorschau selbst einrahmen statt der Mapbox-Kamera zu folgen: deren seitlichen Rand fürs Fenster links kennt die
-        // Umrechnung nicht – die Route lag rechts außerhalb des Bildes, gezeigt wurde Venlo statt Duisburg (01.12.)
-        guard activeRoutes == nil, let shape = routes?.mainRoute.route.shape?.coordinates, shape.count > 1 else { return }
-        let line = MKPolyline(coordinates: shape, count: shape.count)
-        mapView.setCamera(MKMapCamera(lookingAtCenter: mapView.camera.centerCoordinate,
-                                      fromDistance: mapView.camera.centerCoordinateDistance, pitch: 0,
-                                      heading: 0), animated: false)
-        mapView.setVisibleMapRect(line.boundingMapRect, edgePadding: padding, animated: true)
+        // Die Vorschau folgt jetzt der Mapbox-Kamera (Bildmitte genau übernommen, Maßstab gemessen): Vorher rahmte
+        // Flyover selbst ein – das Ziel fehlte, und Verschieben/Zoomen in der Vorschau ging nicht (23.12.)
+        lastCamera = nil
         updateTopLayer()
     }
-
-    /// Während der Vorschau steht die eigene Rahmung – nicht von der Mapbox-Kamera überschreiben lassen
-    private var framingPreview: Bool { previewRoutes != nil && activeRoutes == nil }
 
     /// Was gerade gezeichnet ist – neu gezeichnet wird nur, wenn sich daran etwas ändert
     private var drawnRouteKey: String?

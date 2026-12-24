@@ -424,8 +424,9 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
 
     /// In der großen Karte oder hier beantwortet
     func passengerAnswered() {
-        guard let question = passengerQuestion else { return }
-        Passengers.shared.markAnswered(question.friend.friendId)
+        // Kein guard auf die Frage: „fährt mit“ trägt zuerst ein, updateShortcuts räumt die Frage dabei schon ab –
+        // das Fenster blieb dann stehen (24.12.). Fenster und Knöpfe immer nachziehen.
+        if let question = passengerQuestion { Passengers.shared.markAnswered(question.friend.friendId) }
         passengerQuestion = nil
         updateShortcuts()
         updatePassengerCard()
@@ -463,7 +464,11 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
             ]
             return
         }
-        passengerQuestion = nil
+        // Frage erledigt (beantwortet, Mitfahrt eingetragen oder abgelaufen): das Fenster mit schließen
+        if passengerQuestion != nil {
+            passengerQuestion = nil
+            updatePassengerCard()
+        }
         let me = app.location.lastLocation?.coordinate
         let friends = app.friendsOnMap
             .sorted { a, b in

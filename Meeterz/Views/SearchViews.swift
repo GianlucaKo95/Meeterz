@@ -517,8 +517,16 @@ struct RoutePreviewView: View {
         VStack(spacing: 12) {
           // Karte außerhalb der Liste: Verschieben und Zoomen gehen an die Karte statt ans Scrollen (17.11.)
           if !CarPlayController.shared.isConnected { modePicker }
-            RoutePreviewMap(lines: current.lines, selected: selected, destination: current.destination.coordinate,
-                            onSelect: { index in if index != selected { select(index) } })
+            Group {
+                // Gleiche Darstellung wie die große Karte: Flyover ist eine Apple-Karte, sonst Mapbox (25.12.)
+                if UserDefaults.standard.string(forKey: "map.style") == "flyover" {
+                    RoutePreviewMap(lines: current.lines, selected: selected, destination: current.destination.coordinate,
+                                    onSelect: { index in if index != selected { select(index) } })
+                } else {
+                    MapboxRoutePreviewMap(lines: current.lines, selected: selected, destination: current.destination.coordinate,
+                                          onSelect: { index in if index != selected { select(index) } })
+                }
+            }
                 .id(current.mode)
                 .frame(height: 260)
                 .clipShape(RoundedRectangle(cornerRadius: 20))
@@ -767,7 +775,7 @@ struct RoutePreviewMap: View {
                 }
                 Marker(String(localized: "Ziel"), coordinate: destination)
             }
-            .mapStyle(.standard)
+            .mapStyle(.hybrid(elevation: .realistic))   // nur noch für Flyover – wie die große Karte
             .onAppear { fit() }
             // Andere Route gewählt: zurück zur Gesamtübersicht (nach eigenem Verschieben/Zoomen)
             .onChange(of: selected) { fit() }

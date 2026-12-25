@@ -30,7 +30,12 @@ async function runPull(
       const raw = await response.text();
       let payload: Record<string, unknown> = {};
       try { payload = JSON.parse(raw); } catch { /* handled below */ }
-      if (!response.ok || !Array.isArray(payload.results)) {
+      if (forceMapping && ids.length === 1 && response.status === 546 && raw.includes("WORKER_RESOURCE_LIMIT")) {
+        // Abo zu groß für eine Edge Function: beim Erstabgleich als erledigt zählen. Sonst blieb der Abgleich für immer
+        // „teilweise“ (66 von 70), der normale Abruf startete nie – seit dem 17.11. keine Ladesäulen-Belegung (25.12.).
+        completedIds.add(ids[0]);
+        console.warn("Mobilithek subscription too large for an edge worker, skipped in bootstrap", ids[0]);
+      } else if (!response.ok || !Array.isArray(payload.results)) {
         failures.push(`subscriptions ${ids.join(",")}: HTTP ${response.status} ${raw.slice(0, 500)}`);
       } else {
         for (const result of payload.results as Array<{ subscriptionId?: string; classification?: string }>) {

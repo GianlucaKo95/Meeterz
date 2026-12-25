@@ -321,25 +321,23 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
         }
 
         let pitch = CGFloat(min(max(state.pitch, 0), 75))
-        var distance = Self.distance(zoom: state.zoom, latitude: center.latitude, height: Double(size.height))
-        var camera = MKMapCamera(lookingAtCenter: target, fromDistance: distance, pitch: pitch, heading: state.bearing)
+        let base = Self.distance(zoom: state.zoom, latitude: center.latitude, height: Double(size.height))
+        let distance = min(max(base * scaleFactor, 80), 3_000_000)
+        let camera = MKMapCamera(lookingAtCenter: target, fromDistance: distance, pitch: pitch, heading: state.bearing)
         mapView.setCamera(camera, animated: false)
-        // Maßstab genau wie Mapbox: 50 m quer zur Blickrichtung messen und den Abstand einmal nachstellen. Die feste
-        // Formel traf ihn nur ungefähr – Flyover war mal näher, mal weiter weg als die Satellitenkarte (22.12.).
+        // Maßstab wie Mapbox: 50 m quer zur Blickrichtung messen und den Faktor für die NÄCHSTEN Bilder sanft nachführen.
+        // Vorher wurde im selben Bild ein zweites Mal gesetzt – MapKit ändert mit dem Abstand selbst die Neigung, der
+        // gemessene Maßstab sprang mit, und Bild für Bild kämpften beide Werte gegeneinander: Flackern wie ein
+        // Stroboskop (25.12.). Jetzt eine Kamera je Bild, der Faktor wandert über einige Bilder zum richtigen Wert.
         let a = mapView.convert(target, toPointTo: mapView)
         let b = mapView.convert(Self.offset(target, bearing: state.bearing + 90, meters: 50), toPointTo: mapView)
         let points = hypot(b.x - a.x, b.y - a.y)
         if points.isFinite, points > 5 {
-            let ratio = Double(points) * metersPerPoint / 50   // > 1: MapKit zu nah
-            if abs(ratio - 1) > 0.02 {
-                distance = min(max(distance * min(max(ratio, 0.5), 2), 80), 3_000_000)
-                camera = MKMapCamera(lookingAtCenter: target, fromDistance: distance, pitch: pitch, heading: state.bearing)
-                mapView.setCamera(camera, animated: false)
-            }
+            let ratio = min(max(Double(points) * metersPerPoint / 50, 0.5), 2)   // > 1: MapKit zu nah
+            if abs(ratio - 1) > 0.02 { scaleFactor = min(max(scaleFactor * (1 + 0.15 * (ratio - 1)), 0.5), 2) }
         }
         updateElevationShift()
         alignPuck(camera: camera, size: size)
-        updateElevationShift()
         cameraHeading = state.bearing
         updateArrow()
         updateTopLayer()
@@ -351,18 +349,26 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
     /// genau dorthin, wo der Standort im Bild liegt – der Unterschied zu `convert` gilt in der Nähe für alle Punkte.
     private var elevationShift = CGPoint.zero
     private var shiftLoggedAt = Date.distantPast
+    /// Maßstabsfaktor auf den Formel-Abstand, über mehrere Bilder geglättet (siehe apply)
+    private var scaleFactor = 1.0
     private func updateElevationShift() {
         // Flach stimmt `convert`; der Standortpunkt kann dann (Vorschau, Übersicht) auch weit außerhalb liegen
-        guard mapView.camera.pitch >= 10,
-              let view = mapView.view(for: mapView.userLocation), let parent = view.superview,
-              let coord = mapView.userLocation.location?.coordinate else { elevationShift = .zero; return }
+        guard mapView.camera.pitch >= 10 else { elevationShift = .zero; return }
+        // Keine gültige Messung (Punkt außerhalb, noch nicht gezeichnet): letzten Wert behalten statt auf 0 zu springen
+        guard let view = mapView.view(for: mapView.userLocation), let parent = view.superview,
+              let coord = mapView.userLocation.location?.coordinate else { return }
         let shown = parent.convert(view.center, to: mapView)
         let computed = mapView.convert(coord, toPointTo: mapView)
         guard shown.x.isFinite, shown.y.isFinite, computed.x.isFinite, computed.y.isFinite,
-              mapView.bounds.insetBy(dx: -40, dy: -40).contains(shown) else { elevationShift = .zero; return }
+              mapView.bounds.insetBy(dx: -40, dy: -40).contains(shown) else { return }
         let shift = CGPoint(x: shown.x - computed.x, y: shown.y - computed.y)
-        // Unplausibel groß: lieber nicht korrigieren
-        elevationShift = hypot(shift.x, shift.y) < 400 ? shift : .zero
+        // Unplausibel groß: nicht übernehmen
+        guard hypot(shift.x, shift.y) < 400 else { return }
+        // Geglättet: der Standortpunkt hinkt der Kamera ein Bild hinterher – voll übernommen sprang der Versatz Bild für
+        // Bild hin und her (Flackern, 25.12.). So wandert er ruhig zum gemessenen Wert.
+        let k: CGFloat = 0.15
+        elevationShift = CGPoint(x: elevationShift.x + k * (shift.x - elevationShift.x),
+                                 y: elevationShift.y + k * (shift.y - elevationShift.y))
         if Date().timeIntervalSince(shiftLoggedAt) > 60, hypot(shift.x, shift.y) > 3 {
             shiftLoggedAt = Date()
             Diag.log("Flyover: Versatz \(Int(shift.x))/\(Int(shift.y)) pt ausgeglichen (am Standortpunkt von MapKit gemessen, Neigung \(Int(mapView.camera.pitch))°)")

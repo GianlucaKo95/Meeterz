@@ -551,6 +551,20 @@ object SpokenDistance {
         alongPattern.find(text)?.let { return text.replaceRange(it.range, phrase(distance, dative = false).replaceFirstChar { c -> c.uppercase() }) }
         return text
     }
+
+    /** Rundung wie ManeuverGuidance.rounded auf iOS: ab 10 km ganze km, ab 1 km eine Nachkommastelle, sonst 50/25/10 m */
+    fun phrase(meters: Double, dative: Boolean): String {
+        if (meters >= 1_000) {
+            val km = if (meters >= 10_000) Math.round(meters / 1_000).toDouble() else Math.round(meters / 100) / 10.0
+            // Ab 2 km krumme Werte als „ungefähr“ (wie iOS, 26.12.)
+            if (km >= 2 && km != Math.floor(km)) return "ungefähr ${Math.round(km)}" + if (dative) " Kilometern" else " Kilometer"
+            if (kotlin.math.abs(km - 1) < 0.05) return if (dative) "einem Kilometer" else "einen Kilometer"
+            val number = if (km == Math.floor(km)) km.toInt().toString() else String.format(java.util.Locale.GERMANY, "%.1f", km)
+            return number + if (dative) " Kilometern" else " Kilometer"
+        }
+        val step = if (meters > 300) 50 else if (meters > 100) 25 else 10
+        return (Math.round(meters / step) * step).toString() + if (dative) " Metern" else " Meter"
+    }
 }
 
 /** Nach einer Neuberechnung kein „Auf X Richtung Osten fahren“ (wie iOS RerouteStart, 26.12.) */
@@ -570,19 +584,5 @@ object RerouteStart {
             rest = head + tail.replaceFirstChar { it.lowercase() }
         }
         return rest.replaceFirstChar { it.uppercase() }
-    }
-
-    /** Rundung wie ManeuverGuidance.rounded auf iOS: ab 10 km ganze km, ab 1 km eine Nachkommastelle, sonst 50/25/10 m */
-    fun phrase(meters: Double, dative: Boolean): String {
-        if (meters >= 1_000) {
-            val km = if (meters >= 10_000) Math.round(meters / 1_000).toDouble() else Math.round(meters / 100) / 10.0
-            // Ab 2 km krumme Werte als „ungefähr“ (wie iOS, 26.12.)
-            if (km >= 2 && km != Math.floor(km)) return "ungefähr ${Math.round(km)}" + if (dative) " Kilometern" else " Kilometer"
-            if (kotlin.math.abs(km - 1) < 0.05) return if (dative) "einem Kilometer" else "einen Kilometer"
-            val number = if (km == Math.floor(km)) km.toInt().toString() else String.format(java.util.Locale.GERMANY, "%.1f", km)
-            return number + if (dative) " Kilometern" else " Kilometer"
-        }
-        val step = if (meters > 300) 50 else if (meters > 100) 25 else 10
-        return (Math.round(meters / step) * step).toString() + if (dative) " Metern" else " Meter"
     }
 }

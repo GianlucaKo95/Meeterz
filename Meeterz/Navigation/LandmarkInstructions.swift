@@ -477,6 +477,20 @@ enum SpokenDistance {
         }
         return text
     }
+
+    /// „1,7 Kilometern“ / „einem Kilometer“ / „650 Metern“ (dativ: nach „In“), sonst „1,7 Kilometer“ / „einen Kilometer“.
+    /// Ab 2 km krumme Werte als „ungefähr“: „ungefähr 4 Kilometer“ statt „3,5 Kilometer“ (26.12.)
+    static func phrase(_ meters: CLLocationDistance, dative: Bool) -> String {
+        let r = ManeuverGuidance.rounded(Measurement(value: meters, unit: .meters))
+        if r.unit == .kilometers {
+            let v = r.value
+            if v >= 2, v != v.rounded() { return "ungefähr \(Int(v.rounded()))" + (dative ? " Kilometern" : " Kilometer") }
+            if abs(v - 1) < 0.05 { return dative ? "einem Kilometer" : "einen Kilometer" }
+            let number = v == v.rounded() ? "\(Int(v))" : String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",")
+            return number + (dative ? " Kilometern" : " Kilometer")
+        }
+        return "\(Int(r.value))" + (dative ? " Metern" : " Meter")
+    }
 }
 
 /// Nach einer Neuberechnung kein „Auf X Richtung Osten fahren“ – das gehört zur Startansage; man fährt ja schon
@@ -497,18 +511,6 @@ enum RerouteStart {
             rest = head + tail.prefix(1).lowercased() + tail.dropFirst()
         }
         return rest.prefix(1).uppercased() + rest.dropFirst()
-
-    /// „1,7 Kilometern“ / „einem Kilometer“ / „650 Metern“ (dativ: nach „In“), sonst „1,7 Kilometer“ / „einen Kilometer“.
-    /// Ab 2 km krumme Werte als „ungefähr“: „ungefähr 4 Kilometer“ statt „3,5 Kilometer“ (26.12.)
-    static func phrase(_ meters: CLLocationDistance, dative: Bool) -> String {
-        let r = ManeuverGuidance.rounded(Measurement(value: meters, unit: .meters))
-        if r.unit == .kilometers {
-            let v = r.value
-            if v >= 2, v != v.rounded() { return "ungefähr \(Int(v.rounded()))" + (dative ? " Kilometern" : " Kilometer") }
-            if abs(v - 1) < 0.05 { return dative ? "einem Kilometer" : "einen Kilometer" }
-            let number = v == v.rounded() ? "\(Int(v))" : String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",")
-            return number + (dative ? " Kilometern" : " Kilometer")
-        }
-        return "\(Int(r.value))" + (dative ? " Metern" : " Meter")
     }
+
 }

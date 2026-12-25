@@ -365,6 +365,7 @@ object NavigationController : MapboxNavigationObserver {
     private val offRouteObserver = com.mapbox.navigation.core.trip.session.OffRouteObserver { offRoute ->
         if (!offRoute) return@OffRouteObserver
         Diag.log("Neuberechnung: von der Route abgekommen")
+        announcer.rerouted = true
         val g = _guidance.value ?: return@OffRouteObserver
         val progress = _progress.value ?: return@OffRouteObserver
         val legs = progress.navigationRoute.directionsRoute.legs()?.size ?: 1

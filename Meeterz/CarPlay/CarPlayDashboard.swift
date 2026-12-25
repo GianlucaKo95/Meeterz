@@ -375,6 +375,23 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
     /// Ohne Knöpfe zeigte CarPlay im Dashboard vor einer Route nur Platzhalter.
     /// Offene Mitfahrer-Frage: belegt beide Dashboard-Knöpfe, bis sie beantwortet ist (höchstens 2 Min.)
     private var passengerQuestion: (friend: FriendRow, until: Date)?
+    /// Offene Mitfahrer-Frage für die Live-Aktivität (Knöpfe im Dashboard-Widget während der Navigation)
+    var openPassengerQuestion: FriendRow? {
+        guard let q = passengerQuestion, q.until > Date(), !Passengers.shared.riding.contains(q.friend.friendId) else { return nil }
+        return q.friend
+    }
+
+    /// Antwort aus der Live-Aktivität – wie die Dashboard-Knöpfe
+    func answerPassenger(friendId: String, riding: Bool) {
+        guard let f = passengerQuestion?.friend, f.friendId.uuidString == friendId else { return }
+        if riding {
+            Passengers.shared.setRiding(f.friendId, true)
+            CarPlayController.shared.refreshFriendsAfterPassengerChange()
+        }
+        Self.dismissPassengerAlert(f)
+        passengerAnswered()
+        Diag.log("Mitfahrer-Frage über die Live-Aktivität beantwortet: \(riding ? "fährt mit" : "fährt nicht mit")")
+    }
 
     /// Fenster mit der Frage oben links (auch während der Navigation – dann zeigt CarPlay statt der Knöpfe die
     /// Abbiegehinweise, die Knöpfe allein reichten nicht, 09.12.). Tippen aufs Dashboard öffnet Meeterz mit der Frage.

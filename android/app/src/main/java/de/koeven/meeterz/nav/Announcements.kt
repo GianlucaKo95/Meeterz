@@ -479,6 +479,8 @@ class Announcer {
 
     /** Abbiegung, deren erste Ansage schon „Am Ende der Straße …“ / „An der Ampel …“ war */
     private var landmarkAnnounced: String? = null
+    /** Neu berechnet: erste Ansage der neuen Route ohne Losfahr-Satz (RerouteStart) */
+    @Volatile var rerouted = false
 
     fun process(instruction: Voice, leg: LegState, deferred: Boolean = false): Result {
         if (MotorwayContinuation.staysOnMotorway(leg)) return Result.Skip("bleibt auf der Autobahn")
@@ -507,6 +509,13 @@ class Announcer {
             if (position.first) StepAnnouncements.LANDMARK_FIRST_DISTANCE else 800.0)
         if (landmark != null && position.first && !position.last) landmarkAnnounced = key
         var text = landmark ?: instruction.text
+        if (rerouted && position.first && leg.current.type == ManeuverType.DEPART) {
+            rerouted = false
+            RerouteStart.trim(text)?.let { trimmed ->
+                if (trimmed.isEmpty()) return Result.Skip("Losfahr-Satz nach Neuberechnung")
+                text = trimmed
+            }
+        }
         text = MotorwayPhrases.apply(text, leg)
         text = ContinueInstructions.apply(text, leg)
         MotorwayDirection.add(text, leg, instruction.distanceAlongStep)?.let { text = it }
@@ -539,14 +548,36 @@ object SpokenDistance {
     fun actual(text: String, distance: Double): String {
         if (distance <= 0) return text
         inPattern.find(text)?.let { return text.replaceRange(it.range, "In " + phrase(distance, dative = true)) }
-        alongPattern.find(text)?.let { return text.replaceRange(it.range, phrase(distance, dative = false)) }
+        alongPattern.find(text)?.let { return text.replaceRange(it.range, phrase(distance, dative = false).replaceFirstChar { c -> c.uppercase() }) }
         return text
+    }
+}
+
+/** Nach einer Neuberechnung kein „Auf X Richtung Osten fahren“ (wie iOS RerouteStart, 26.12.) */
+object RerouteStart {
+    private val depart = Regex("""^[^.]*Richtung (?:Norden|Süden|Osten|Westen|Nordosten|Nordwesten|Südosten|Südwesten) fahren\.\s*""")
+    private val inDistance = Regex("""^in [^,]+?(Metern|Kilometern|Kilometer),\s*""")
+
+    /** null: Text übernehmen; "": Ansage entfällt */
+    fun trim(text: String): String? {
+        val m = depart.find(text) ?: return null
+        var rest = text.substring(m.range.last + 1).trim()
+        if (!rest.startsWith("Dann")) return rest
+        rest = rest.removePrefix("Dann").trim(' ', ',')
+        inDistance.find(rest)?.let { d ->
+            val head = rest.substring(0, d.range.last + 1).replace(Regex(""",\s*$"""), " ")
+            val tail = rest.substring(d.range.last + 1)
+            rest = head + tail.replaceFirstChar { it.lowercase() }
+        }
+        return rest.replaceFirstChar { it.uppercase() }
     }
 
     /** Rundung wie ManeuverGuidance.rounded auf iOS: ab 10 km ganze km, ab 1 km eine Nachkommastelle, sonst 50/25/10 m */
     fun phrase(meters: Double, dative: Boolean): String {
         if (meters >= 1_000) {
             val km = if (meters >= 10_000) Math.round(meters / 1_000).toDouble() else Math.round(meters / 100) / 10.0
+            // Ab 2 km krumme Werte als „ungefähr“ (wie iOS, 26.12.)
+            if (km >= 2 && km != Math.floor(km)) return "ungefähr ${Math.round(km)}" + if (dative) " Kilometern" else " Kilometer"
             if (kotlin.math.abs(km - 1) < 0.05) return if (dative) "einem Kilometer" else "einen Kilometer"
             val number = if (km == Math.floor(km)) km.toInt().toString() else String.format(java.util.Locale.GERMANY, "%.1f", km)
             return number + if (dative) " Kilometern" else " Kilometer"

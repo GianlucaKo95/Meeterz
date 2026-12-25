@@ -138,6 +138,10 @@ final class NavigationLiveActivityController {
             friendName: nil, friendInitials: nil, friendArrival: nil, friendHere: false)
         addFriend(to: &state)
         addCar(to: &state)
+        if let f = CarPlayDashboard.shared.openPassengerQuestion {
+            state.passengerName = f.firstName
+            state.passengerId = f.friendId.uuidString
+        }
 
         let changedTurn = state.symbol != lastState?.symbol || state.instruction != lastState?.instruction
         // Senden, sobald sich etwas Sichtbares ändert: Entfernung (10/50 m, 0,1 km), Ankunftsminute, Restkilometer.
@@ -148,7 +152,8 @@ final class NavigationLiveActivityController {
         let distanceJump = shown(state) != shown(lastState)
         let friendChanged = state.friendHere != lastState?.friendHere || state.friendName != lastState?.friendName
         let carChanged = state.soc != lastState?.soc || state.rangeKm != lastState?.rangeKm
-        guard changedTurn || distanceJump || friendChanged || carChanged || Date().timeIntervalSince(lastPush) > 10 else { return }
+        let passengerChanged = state.passengerId != lastState?.passengerId
+        guard changedTurn || distanceJump || friendChanged || carChanged || passengerChanged || Date().timeIntervalSince(lastPush) > 10 else { return }
 
         lastState = state
         lastPush = Date()

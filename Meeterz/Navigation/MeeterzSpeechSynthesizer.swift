@@ -255,6 +255,8 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
     /// Am Ziel angekommen: die nächsten 15 s keine Abbiegehinweise mehr (Nachzügler der letzten Neuberechnung).
     /// Zeitlich statt „bis zur nächsten Fahrt“ – sonst könnte die erste Ansage einer neuen Fahrt verloren gehen.
     var arrivedAt: Date = .distantPast
+    /// Neu berechnet: die erste Ansage der neuen Route ohne Losfahr-Satz (RerouteStart)
+    var rerouted = false
     private var lastInstruction: (text: String, at: Date)?
     nonisolated static func plain(_ text: String) -> String {
         text.lowercased().filter { $0.isLetter || $0.isNumber }
@@ -355,6 +357,17 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
                                                     maxDistance: position.first ? StepAnnouncements.landmarkFirstDistance : 800)
         if landmark != nil, position.first, !position.last { landmarkAnnounced = maneuverKey }
         var text = landmark ?? instruction.text
+        if rerouted, position.first, legProgress.currentStep.maneuverType == .depart {
+            rerouted = false
+            if let trimmed = RerouteStart.trim(text) {
+                guard !trimmed.isEmpty else {
+                    Diag.log("Ansage ausgelassen (Losfahr-Satz nach Neuberechnung): \(instruction.text)")
+                    subject.send(VoiceInstructionEvents.DidSpeak(instruction: instruction))
+                    return
+                }
+                text = trimmed
+            }
+        }
         // Auffahrt („rechts auf die Auffahrt A 42 Richtung Dortmund fahren“) und „… weiter der A 42 folgen“
         text = MotorwayPhrases.apply(to: text, legProgress: legProgress)
         // Abseits der Autobahn: „In 800 Metern rechts abbiegen“ statt „800 Meter weiter der Route folgen“

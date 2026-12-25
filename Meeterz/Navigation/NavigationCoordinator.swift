@@ -868,6 +868,7 @@ final class NavigationCoordinator: NSObject {
                 guard status.event is ReroutingStatus.Events.FetchingRoute else { return }
                 MainActor.assumeIsolated {
                     Diag.log("Neuberechnung: von der Route abgekommen")
+                    MeeterzSpeechSynthesizer.shared.rerouted = true
                     self?.arrivedIfNearDestination()
                 }
             }

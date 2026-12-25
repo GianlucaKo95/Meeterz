@@ -26,6 +26,9 @@ struct NavigationActivityAttributes: ActivityAttributes {
         var arrivalSoc: Double? = nil
         /// Verbrauch dieser Fahrt in kWh/100 km
         var consumption: Double? = nil
+        /// Offene Frage „Fährt X mit?“ – die kleine Ansicht zeigt dann Ja/Nein-Knöpfe (PassengerAnswerIntent)
+        var passengerName: String? = nil
+        var passengerId: String? = nil
     }
 
     var destinationName: String

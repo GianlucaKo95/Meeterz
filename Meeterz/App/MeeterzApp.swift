@@ -51,6 +51,8 @@ struct MeeterzApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
+        // Mitfahrer-Antwort aus der Live-Aktivität (PassengerAnswerIntent läuft im App-Prozess)
+        PassengerAnswerHandler.handle = { id, riding in CarPlayDashboard.shared.answerPassenger(friendId: id, riding: riding) }
         MapboxTelemetry.apply()    // Telemetrie an Mapbox nur mit Einwilligung (Standard aus)
         MapPreferences.migrate()   // eine Kartenansicht für iPhone und CarPlay
         _ = CarPlayFlyoverMirror.isEnabled   // einmalige Umstellung auf Satellit als Standard, bevor Einstellungen gelesen werden

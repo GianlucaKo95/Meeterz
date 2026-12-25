@@ -472,16 +472,39 @@ enum SpokenDistance {
             return text.replacingCharacters(in: range, with: "In " + phrase(distance, dative: true))
         }
         if let range = text.range(of: #"^([0-9]+(?:[.,][0-9]+)?|einen|Einen) (Kilometer|Meter)(?= weiter)"#, options: .regularExpression) {
-            return text.replacingCharacters(in: range, with: phrase(distance, dative: false))
+            let p = phrase(distance, dative: false)
+            return text.replacingCharacters(in: range, with: p.prefix(1).uppercased() + p.dropFirst())
         }
         return text
     }
+}
 
-    /// „1,7 Kilometern“ / „einem Kilometer“ / „650 Metern“ (dativ: nach „In“), sonst „1,7 Kilometer“ / „einen Kilometer“
+/// Nach einer Neuberechnung kein „Auf X Richtung Osten fahren“ – das gehört zur Startansage; man fährt ja schon
+/// (26.12.). Aus „Auf X Richtung Nordwesten fahren. Dann, in 300 Metern, Leicht nach links auf Y abbiegen.“ wird
+/// „In 300 Metern leicht nach links auf Y abbiegen.“; steht nach dem Losfahr-Satz nichts, entfällt die Ansage.
+enum RerouteStart {
+    /// nil: Text ohne Losfahr-Satz übernehmen; "": Ansage entfällt
+    static func trim(_ text: String) -> String? {
+        let compass = "(?:Norden|Süden|Osten|Westen|Nordosten|Nordwesten|Südosten|Südwesten)"
+        guard let r = text.range(of: "^[^.]*Richtung \(compass) fahren\\.\\s*", options: .regularExpression) else { return nil }
+        var rest = String(text[r.upperBound...]).trimmingCharacters(in: .whitespaces)
+        guard rest.hasPrefix("Dann") else { return rest.isEmpty ? "" : rest }
+        rest = String(rest.dropFirst(4)).trimmingCharacters(in: CharacterSet(charactersIn: " ,"))
+        // „in 300 Metern, Leicht nach links …“ → „In 300 Metern leicht nach links …“
+        if let m = rest.range(of: #"^in [^,]+?(Metern|Kilometern|Kilometer),\s*"#, options: .regularExpression) {
+            let head = rest[m].replacingOccurrences(of: #",\s*$"#, with: " ", options: .regularExpression)
+            let tail = rest[m.upperBound...]
+            rest = head + tail.prefix(1).lowercased() + tail.dropFirst()
+        }
+        return rest.prefix(1).uppercased() + rest.dropFirst()
+
+    /// „1,7 Kilometern“ / „einem Kilometer“ / „650 Metern“ (dativ: nach „In“), sonst „1,7 Kilometer“ / „einen Kilometer“.
+    /// Ab 2 km krumme Werte als „ungefähr“: „ungefähr 4 Kilometer“ statt „3,5 Kilometer“ (26.12.)
     static func phrase(_ meters: CLLocationDistance, dative: Bool) -> String {
         let r = ManeuverGuidance.rounded(Measurement(value: meters, unit: .meters))
         if r.unit == .kilometers {
             let v = r.value
+            if v >= 2, v != v.rounded() { return "ungefähr \(Int(v.rounded()))" + (dative ? " Kilometern" : " Kilometer") }
             if abs(v - 1) < 0.05 { return dative ? "einem Kilometer" : "einen Kilometer" }
             let number = v == v.rounded() ? "\(Int(v))" : String(format: "%.1f", v).replacingOccurrences(of: ".", with: ",")
             return number + (dative ? " Kilometern" : " Kilometer")

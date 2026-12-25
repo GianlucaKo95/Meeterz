@@ -392,8 +392,8 @@ fun MapScreen() {
         // Gedrückt halten setzt einen Pin (wie iOS dropPin): Adresse nachladen, unten „Hierhin navigieren“ / „Entfernen“
         val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
         /** Pin bzw. POI zeigen; `name` = Name des POI (sonst aus der Adresse) */
-        fun showPin(lat: Double, lng: Double, name: String?) {
-            val pin = DroppedPin(lat, lng, name ?: tr("Gesetzter Pin"), null, isPoi = name != null)
+        fun showPin(lat: Double, lng: Double, name: String?, address: String? = null) {
+            val pin = DroppedPin(lat, lng, name ?: tr("Gesetzter Pin"), address, isPoi = name != null)
             droppedPin = pin
             query = ""; results = emptyList()
             scope.launch {
@@ -634,7 +634,14 @@ fun MapScreen() {
                         LazyColumn(Modifier.heightIn(max = 360.dp)) {
                             items(results) { place ->
                                 Column(Modifier.fillMaxWidth().combinedClickable(
-                                    onClick = { choose(place.name, place.address, place.lat, place.lng) },
+                                    onClick = {
+                                        // Suchtreffer wie bei Apple Karten erst auf der Karte zeigen, dann entscheiden (wie iOS, 25.12.)
+                                        if (assigning == null) {
+                                            focusManager.clearFocus()
+                                            showPin(place.lat, place.lng, place.name, place.address)
+                                            mapView.mapboxMap.flyTo(CameraOptions.Builder().center(Point.fromLngLat(place.lng, place.lat)).zoom(16.0).build())
+                                        } else choose(place.name, place.address, place.lat, place.lng)
+                                    },
                                     onLongClick = { naming = place })   // iOS: Kontextmenü „Als Favorit speichern“
                                     .padding(horizontal = 16.dp, vertical = 12.dp)) {
                                     Text(place.name, fontWeight = FontWeight.SemiBold)

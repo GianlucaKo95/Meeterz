@@ -11,6 +11,8 @@ struct SearchView: View {
     @Environment(\.dismiss) private var dismiss
     /// Gesetzt = Ort nur auswählen (z. B. zum Einladen), statt die Route zu planen
     var onPick: ((Place) -> Void)?
+    /// Suchtreffer erst auf der Karte zeigen (wie Apple Karten), statt gleich die Route zu planen (25.12.)
+    var onShow: ((Place) -> Void)?
     @State private var query = ""
     @State private var results: [Place] = []
     @State private var loading = false
@@ -72,7 +74,9 @@ struct SearchView: View {
                                     app.show(String(localized: "Zu „\(place.name)“ hat Apple keine Details."))
                                 }
                             }
-                        }) { choose(place) }
+                        }) {
+                            if assigning == nil, onPick == nil, let onShow { dismiss(); onShow(place) } else { choose(place) }
+                        }
                             .contextMenu {
                                 Button("Als Favorit speichern", systemImage: "star") { askName(for: place) }
                                 Button("In Liste speichern", systemImage: "list.bullet") { savingToList = place }

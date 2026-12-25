@@ -147,11 +147,13 @@ struct MainView: View {
             poiResolving = false
         }) { item in
             PlaceDetailSheet(item: item) { place in
+                // Suchtreffer: mit Adresse planen (Zufahrt bei Hinterhöfen), nicht nur mit Apples Koordinate
+                let target = droppedPin.flatMap { $0.address != nil ? $0 : nil } ?? place
                 droppedPin = nil
-                Task { await app.navigation.planRoute(to: place) }
+                Task { await app.navigation.planRoute(to: target) }
             }
         }
-        .sheet(isPresented: $showSearch) { SearchView() }
+        .sheet(isPresented: $showSearch) { SearchView(onShow: { showSearched($0) }) }
         .sheet(item: $plannedMeetup) { MeetupPlannerView(candidate: $0) }
         .sheet(item: $navigation.preview) { RoutePreviewView(preview: $0) }
     }
@@ -434,6 +436,36 @@ struct MainView: View {
             guard droppedPin?.id == id else { return }
             poiResolving = false
             let info = await SearchService.details(name: name, at: coordinate)
+            guard droppedPin?.id == id else { return }
+            poiInfo = info
+        }
+    }
+
+    /// Suchtreffer wie bei Apple Karten erst zeigen: Karte fährt hin, darunter Apples Ortskarte (sonst die eigene mit
+    /// Mapbox-Details) mit „Hierhin navigieren“ – statt sofort die Route zu planen (25.12.)
+    private func showSearched(_ place: Place) {
+        lastPoiTap = Date()
+        droppedPin = place
+        pinIsPoi = true
+        poiInfo = nil
+        poiResolving = true
+        setChrome(hidden: false)
+        withViewportAnimation(.easeOut(duration: 0.8)) {
+            viewport = .camera(center: place.coordinate, zoom: 16, bearing: 0, pitch: threeD ? 45 : 0)
+        }
+        Diag.log("Suchtreffer gezeigt: \(place.name)")
+        let id = place.id
+        Task {
+            // Erst nach dem Schließen der Suche ein neues Fenster öffnen
+            try? await Task.sleep(for: .milliseconds(450))
+            if let item = await ApplePlaces.mapItem(for: place) {
+                guard droppedPin?.id == id else { return }
+                poiDetail = PlaceDetailItem(mapItem: item)
+                return
+            }
+            guard droppedPin?.id == id else { return }
+            poiResolving = false
+            let info = await SearchService.details(name: place.name, at: place.coordinate)
             guard droppedPin?.id == id else { return }
             poiInfo = info
         }

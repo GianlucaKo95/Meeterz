@@ -229,7 +229,7 @@ final class CarPlayController: NSObject {
     private func showMapStyleMenu() {
         lastMapInteraction = Date()
         let d = UserDefaults.standard
-        let flyover = CarPlayFlyoverMirror.isEnabled
+        let flyover = CarPlayFlyoverMirror.chosen   // auch während der Navigation (da gilt Satellit) die Wahl zeigen
         let satellite = d.object(forKey: "carplay.satellite") as? Bool ?? true
         let current = flyover ? "flyover" : (satellite ? "satellite" : "classic")
         let check = UIImage(systemName: "checkmark")
@@ -1212,7 +1212,7 @@ final class CarPlayController: NSObject {
 
     func applyMapStyle() {
         guard isConnected else { return }
-        let satellite = UserDefaults.standard.object(forKey: "carplay.satellite") as? Bool ?? true
+        let satellite = CarPlayFlyoverMirror.satellite
         manager.styles = NavigationStyles.carPlay()
         for map in [browseMap, navMap].compactMap({ $0 }) {
             Satellite3DBuildings.install(on: map.mapView, satellite: satellite)
@@ -1677,7 +1677,7 @@ extension CarPlayController: CarPlayManagerDelegate {
             browseOverlay?.stop()
             Satellite3DBuildings.install(
                 on: navigationMapView.mapView,
-                satellite: UserDefaults.standard.object(forKey: "carplay.satellite") as? Bool ?? true
+                satellite: CarPlayFlyoverMirror.satellite
             )
             TrafficLayer.install(on: navigationMapView.mapView)
             let overlay = FriendOverlay(mapView: navigationMapView.mapView) { [weak self] in self?.friendsShown ?? true }
@@ -1720,7 +1720,7 @@ extension CarPlayController: CarPlayManagerDelegate {
             navigationOverlay?.stop()
             Satellite3DBuildings.install(
                 on: mapView,
-                satellite: UserDefaults.standard.object(forKey: "carplay.satellite") as? Bool ?? true
+                satellite: CarPlayFlyoverMirror.satellite
             )
             TrafficLayer.install(on: mapView)
             let overlay = FriendOverlay(mapView: mapView) { [weak self] in self?.friendsShown ?? true }
@@ -2058,6 +2058,8 @@ extension CarPlayController: CarPlayManagerDelegate {
             activeSuggestion = nil
             framePreview(nil)
             pauseAlerts()
+            CarPlayFlyoverMirror.navigating = true
+            if CarPlayFlyoverMirror.chosen { applyMapStyle() }   // Flyover → Satellit für die Fahrt
             let coordinator = AppModel.shared.navigation
             if !coordinator.isNavigating {
                 coordinator.didBeginOnCarPlay(destination: pendingDestination)
@@ -2090,6 +2092,8 @@ extension CarPlayController: CarPlayManagerDelegate {
             navZoom = nil
             overviewChosen = false
             autoHideButtons()
+            CarPlayFlyoverMirror.navigating = false
+            if CarPlayFlyoverMirror.chosen { applyMapStyle() }   // zurück zu Flyover
             if let browseMap = carPlayManager.carPlayMapViewController?.navigationMapView {
                 flyover?.attach(to: browseMap)
             }

@@ -104,7 +104,7 @@ enum NavigationStyles {
 
     /// CarPlay: wird nur in den iPhone-Einstellungen festgelegt
     static func carPlay() -> [MapboxNavigationUIKit.Style] {
-        styles(satellite: UserDefaults.standard.object(forKey: "carplay.satellite") as? Bool ?? true)
+        styles(satellite: CarPlayFlyoverMirror.satellite)
     }
 
     private static func styles(satellite: Bool) -> [MapboxNavigationUIKit.Style] {

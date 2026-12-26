@@ -18,7 +18,15 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
     /// In den iPhone-Einstellungen („Karte in CarPlay“) abschaltbar
     /// Standard ist jetzt die Mapbox-Satellitenkarte (echte Navigationskarte, flüssig, alles aus einem Guss).
     /// Flyover bleibt als experimentelle Wahl. Einmalig umgestellt – auch wer Flyover vorher gewählt hatte.
-    static var isEnabled: Bool {
+    /// Flyover nur in der freien Fahrt: während der Navigation die Mapbox-Satellitenkarte, danach wieder Flyover (26.12.:
+    /// Route und Pfeil passten in Flyover nie ganz auf die Straße)
+    static var isEnabled: Bool { chosen && !navigating }
+    static var navigating = false
+    /// Satellit statt klassisch, wenn Flyover gewählt ist (während der Navigation die Karte an seiner Stelle)
+    static var satellite: Bool { chosen || (UserDefaults.standard.object(forKey: "carplay.satellite") as? Bool ?? true) }
+
+    /// In den Einstellungen bzw. im CarPlay-Menü gewählt
+    static var chosen: Bool {
         let d = UserDefaults.standard
         if !d.bool(forKey: "carplay.flyover.migrated2") {
             d.set(true, forKey: "carplay.flyover.migrated2")

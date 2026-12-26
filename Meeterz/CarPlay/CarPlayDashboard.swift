@@ -296,7 +296,7 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
             map.mapType = .hybridFlyover
             return
         }
-        let satellite = UserDefaults.standard.object(forKey: "carplay.satellite") as? Bool ?? true
+        let satellite = CarPlayFlyoverMirror.satellite
         let elevation: MKMapConfiguration.ElevationStyle = CarPlayController.threeDEnabled ? .realistic : .flat
         if satellite {
             let hybrid = MKHybridMapConfiguration(elevationStyle: elevation)
@@ -787,7 +787,7 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
     /// und Tag/Nacht vom eigenen Fenster – das meldet im Dashboard aber immer „dunkel“.
     private func applyMapboxStyle() {
         guard let nav = mapbox else { return }
-        let satellite = UserDefaults.standard.object(forKey: "carplay.satellite") as? Bool ?? true
+        let satellite = CarPlayFlyoverMirror.satellite
         let type = CarPlayController.shared.mapStyleType ?? .day
         guard let style = NavigationStyles.carPlay().first(where: { $0.styleType == type }) else { return }
         appliedStyleType = type

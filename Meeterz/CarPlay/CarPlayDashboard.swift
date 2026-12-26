@@ -47,7 +47,12 @@ final class CarPlayDashboardSceneDelegate: NSObject, CPTemplateApplicationDashbo
     }
     func sceneWillResignActive(_ scene: UIScene) { MainActor.assumeIsolated { Diag.log("Dashboard-Szene: wird inaktiv") } }
     func sceneWillEnterForeground(_ scene: UIScene) { MainActor.assumeIsolated { Diag.log("Dashboard-Szene: Vordergrund") } }
-    func sceneDidEnterBackground(_ scene: UIScene) { MainActor.assumeIsolated { Diag.log("Dashboard-Szene: Hintergrund (\(Self.context))") } }
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        MainActor.assumeIsolated {
+            Diag.log("Dashboard-Szene: Hintergrund (\(Self.context))")
+            CarPlayDashboard.shared.sceneDidEnterBackground()
+        }
+    }
 
     /// Wer hat die Dashboard-Szene in den Hintergrund geschickt? Zustand aller Szenen und ob das iPhone gesperrt ist
     @MainActor static var context: String {
@@ -734,6 +739,23 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
             return "\(id) \(visible), Ebene \(ids.firstIndex(of: id) ?? -1)/\(ids.count)"
         } ?? "keine Puck-Ebene"
         Diag.log("\(name) aktiv: Kamera \(nav.navigationCamera.currentCameraState), Zoom \(String(format: "%.1f", before)) → \(String(format: "%.1f", map.cameraState.zoom)), Pfeil: \(puckInfo)")
+    }
+
+    /// Pfeil weg nach einem Telefonat (26.12.): Die Dashboard-Szene wurde erst durch den Anruf aktiv und ging danach
+    /// in den Hintergrund. Dabei gibt Mapbox Speicher frei (`reduceMemoryUse`) – die Karte zeichnet weiter, der Pfeil
+    /// blieb weg. Darum den Pfeil danach neu anlegen (Mapbox legt Ebene und Bilder dann frisch an).
+    func sceneDidEnterBackground() {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))   // nach Mapbox' eigener Reaktion auf den Hintergrund
+            guard let self, let nav = self.mapbox else { return }
+            let map: MapboxMap = nav.mapView.mapboxMap
+            let images = ["locationIndicatorLayerTopImage", "locationIndicatorLayerBearingImage"]
+                .map { map.imageExists(withId: $0) ? "da" : "fehlt" }.joined(separator: "/")
+            let layer = map.allLayerIdentifiers.contains { $0.id == "puck" } ? "da" : "fehlt"
+            Diag.log("\(self.name) im Hintergrund: Pfeil-Ebene \(layer), Bilder \(images) – Pfeil neu angelegt")
+            nav.puckType = nil
+            nav.puckType = .puck2D(.navigationCarPlayDefault)
+        }
     }
 
     /// Vor dem Losfahren wie die große Karte: mich und Freunde in der Nähe (bis 200 km) im Bild. Ab > 10 km/h folgt die

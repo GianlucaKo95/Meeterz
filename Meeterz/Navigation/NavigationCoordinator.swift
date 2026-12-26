@@ -435,11 +435,18 @@ final class NavigationCoordinator: NSObject {
         // Wie Apple Karten: Tippen öffnet links daneben kurz Alle Ansagen / Nur Warnungen / Aus zur Auswahl
         button.addAction(UIAction { [weak controller] _ in
             guard let host = controller?.view else { return }
-            VoicePicker.toggle(next: button, in: host) {
-                refresh()
-                CarPlayController.shared.refreshVoiceButton()
-            }
+            VoicePicker.toggle(next: button, in: host) { CarPlayController.shared.refreshVoiceButton() }
         }, for: .touchUpInside)
+        // Auch nach einem Wechsel in CarPlay das passende Symbol
+        let observer = NotificationCenter.default.addObserver(forName: MeeterzSpeechSynthesizer.modeChanged, object: nil,
+                                                              queue: .main) { [weak button] _ in
+            MainActor.assumeIsolated {
+                let mode = MeeterzSpeechSynthesizer.shared.mode
+                button?.setImage(UIImage(systemName: mode.symbol), for: .normal)
+                button?.accessibilityValue = mode.title
+            }
+        }
+        objc_setAssociatedObject(button, &voiceObserverKey, Unobserve(observer), .OBJC_ASSOCIATION_RETAIN)
         buttons[1] = button
         controller.floatingButtons = buttons
     }
@@ -1250,4 +1257,12 @@ enum VoicePicker {
         UIAccessibility.post(notification: .layoutChanged, argument: pill.arrangedSubviews.first)
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak pill] in pill?.removeFromSuperview() }
     }
+}
+
+private nonisolated(unsafe) var voiceObserverKey: UInt8 = 0
+/// Meldet den Beobachter ab, sobald der Knopf (mit der Navigationsansicht) verschwindet
+private final class Unobserve {
+    let token: NSObjectProtocol
+    init(_ token: NSObjectProtocol) { self.token = token }
+    deinit { NotificationCenter.default.removeObserver(token) }
 }

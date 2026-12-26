@@ -354,6 +354,7 @@ final class CarPlayController: NSObject {
 
     /// Während der Fahrt: Übersicht statt Freunde-Knopf (Freunde-Einstellung gilt weiter, in der Übersicht ausgeblendet)
     private func navigationMapButtons() -> [CPMapButton] {
+        if voicePickerOpen { return voiceOptionButtons() }
         var buttons = mapButtons()
         // Übersicht aktiv oder Karte verschoben: an derselben Stelle der Ortungspfeil zurück zur Abbiegeführung
         if mapDetached { buttons[0] = followButton(); return buttons }
@@ -1098,11 +1099,49 @@ final class CarPlayController: NSObject {
         let mode = MeeterzSpeechSynthesizer.shared.mode
         let image = UIImage(systemName: mode.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold))
             ?? UIImage()
-        return CPBarButton(image: image) { [weak self] _ in
-            MeeterzSpeechSynthesizer.shared.mode = MeeterzSpeechSynthesizer.shared.mode.next
-            self?.refreshVoiceButton()
-            self?.showVoiceModeHint()
+        // Wie Apple Karten/Waze: Tippen zeigt Alle Ansagen / Nur Warnungen / Aus zur Wahl – an Stelle der Kartenknöpfe,
+        // weil CarPlay in der oberen Leiste nur zwei Knöpfe erlaubt
+        return CPBarButton(image: image) { [weak self] _ in self?.showVoicePicker(!(self?.voicePickerOpen ?? true)) }
+    }
+
+    private var voicePickerOpen = false
+    private var voicePickerClose: DispatchWorkItem?
+
+    private func showVoicePicker(_ open: Bool) {
+        voicePickerClose?.cancel()
+        voicePickerOpen = open
+        refreshFollowButton(force: true)
+        guard open else { return }
+        let close = DispatchWorkItem { [weak self] in self?.showVoicePicker(false) }
+        voicePickerClose = close
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: close)
+    }
+
+    private func voiceOptionButtons() -> [CPMapButton] {
+        let current = MeeterzSpeechSynthesizer.shared.mode
+        return MeeterzSpeechSynthesizer.VoiceMode.allCases.map { mode in
+            let button = CPMapButton { [weak self] _ in
+                MeeterzSpeechSynthesizer.shared.mode = mode
+                self?.showVoicePicker(false)
+                self?.refreshVoiceButton()
+            }
+            let symbol = UIImage(systemName: mode.symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold))
+            button.image = mode == current ? symbol.map(Self.selectedDisc) : symbol
+            return button
         }
+    }
+
+    /// Gewählte Option: gefüllter Kreis mit ausgespartem Symbol – sichtbar, egal ob CarPlay das Bild einfärbt
+    private static func selectedDisc(_ symbol: UIImage) -> UIImage {
+        let side = max(symbol.size.width, symbol.size.height) + 14
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { context in
+            UIColor.white.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: side, height: side))
+            symbol.withRenderingMode(.alwaysOriginal)
+                .draw(in: CGRect(x: (side - symbol.size.width) / 2, y: (side - symbol.size.height) / 2,
+                                 width: symbol.size.width, height: symbol.size.height),
+                      blendMode: .destinationOut, alpha: 1)
+        }.withRenderingMode(.alwaysTemplate)
     }
 
     /// Ausrichtung direkt umschalten wie in Apple Karten: Fahrtrichtung oben ↔ Norden oben. Sitzt in der oberen Leiste,
@@ -1123,14 +1162,6 @@ final class CarPlayController: NSObject {
         case .browsing: template.leadingNavigationBarButtons = browsingLeadingButtons()
         default: break
         }
-    }
-
-    /// Kurz anzeigen, was jetzt gilt (das Symbol allein ist im Auto schwer zu lesen)
-    private func showVoiceModeHint() {
-        let alert = CPNavigationAlert(titleVariants: [MeeterzSpeechSynthesizer.shared.mode.title], subtitleVariants: [],
-                                      image: nil, primaryAction: CPAlertAction(title: String(localized: "OK"), style: .default) { _ in },
-                                      secondaryAction: nil, duration: 2)
-        _ = CarPlayUI.shared.alert(alert, replacing: true)   // über die Warteschlange (nie zwei Hinweise gleichzeitig)
     }
 
     // MARK: Stehende Karte erkennen (nur Protokoll)

@@ -409,6 +409,9 @@ object NavigationController : MapboxNavigationObserver {
     /** Hinweis vorlesen (Musik wird leiser), ohne laufende Ansagen abzubrechen */
     fun announce(text: String) { speaker?.announce(text) }
 
+    /** Wechsel der Ansagen – Handy und Android Auto zeigen jeweils den des anderen */
+    val voiceChanges = kotlinx.coroutines.flow.MutableSharedFlow<Speaker.Mode>(extraBufferCapacity = 1)
+
     /** Alle Ansagen / Nur Warnungen / Aus (wie iOS; bleibt über Fahrten erhalten) */
     var voiceMode: Speaker.Mode
         get() = speaker?.mode ?: savedVoiceMode()
@@ -418,6 +421,7 @@ object NavigationController : MapboxNavigationObserver {
             appContext?.getSharedPreferences("app", 0)?.edit()?.putString("voice.mode", value.name)?.apply()
             if (value != Speaker.Mode.ALL) speaker?.stop()
             Diag.log("Sprachansagen: ${value.name}")
+            voiceChanges.tryEmit(value)
             if (value == Speaker.Mode.ALL && was != Speaker.Mode.ALL) repeatCurrent()
         }
     val Speaker.Mode.title: String get() = when (this) {

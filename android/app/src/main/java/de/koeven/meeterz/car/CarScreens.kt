@@ -117,11 +117,13 @@ class FreeDriveScreen(carContext: CarContext, private val carMap: MapboxCarMap) 
     override fun onGetTemplate(): Template = NavigationTemplate.Builder()
         .setBackgroundColor(CarColor.PRIMARY)
         .setActionStrip(
-            ActionStrip.Builder()
+            if (pickVoice) ActionStrip.Builder().apply { de.koeven.meeterz.nav.Speaker.Mode.entries.forEach { addAction(voiceOption(it)) } }.build()
+            else ActionStrip.Builder()
                 .apply { batteryAction(carContext)?.let { addAction(it) } }
-                .addAction(Action.Builder().setTitle(tr("Suchen")).setOnClickListener { screenManager.push(CarSearchScreen(carContext)) }.build())
-                .addAction(Action.Builder().setTitle(tr("Ziele")).setOnClickListener { screenManager.push(CarPlacesScreen(carContext)) }.build())
-                .addAction(Action.Builder().setTitle(tr("Freunde")).setOnClickListener { screenManager.push(CarFriendsScreen(carContext)) }.build())
+                // Ansagen wie CarPlay: Tippen zeigt Alle / Nur Warnungen / Aus zur Wahl; „Bescheid“ und „Stopp“ unter „Mehr“ (Leiste hat nur 4 Plätze)
+                .addAction(voiceAction())
+                .addAction(Action.Builder().setTitle(tr("Mehr")).setOnClickListener { screenManager.push(CarMoreScreen(carContext)) }.build())
+                .addAction(Action.Builder().setTitle(tr("Beenden")).setOnClickListener { NavigationController.stop() }.build())
                 .build(),
         )
         .setMapActionStrip(mapActions.build())
@@ -133,6 +135,7 @@ class GuidanceScreen(carContext: CarContext, private val carMap: MapboxCarMap) :
     init {
         lifecycleScope.launch { ChargingSession.view.collect { invalidate() } }
         lifecycleScope.launch { ChargeMonitor.forecast.collect { invalidate() } }
+        lifecycleScope.launch { NavigationController.voiceChanges.collect { invalidate() } }
     }
     private val routeLine = CarRouteLineRenderer()
     private val location = CarLocationRenderer()
@@ -208,26 +211,32 @@ class GuidanceScreen(carContext: CarContext, private val carMap: MapboxCarMap) :
         .apply { info.setNavigationInfo(this) }
         .build()
 
-    private fun voiceAction(): Action {
-        val mode = NavigationController.voiceMode
-        val icon = when (mode) {
+    /** Waagerechte Auswahl an Stelle der oberen Leiste; schließt nach der Wahl oder nach 5 s */
+    private var pickVoice = false
+    private var pickVoiceClose: kotlinx.coroutines.Job? = null
+    private fun showVoicePicker(open: Boolean) {
+        pickVoiceClose?.cancel()
+        pickVoice = open
+        if (open) pickVoiceClose = lifecycleScope.launch { kotlinx.coroutines.delay(5_000); showVoicePicker(false) }
+        invalidate()
+    }
+
+    private fun voiceIcon(mode: de.koeven.meeterz.nav.Speaker.Mode, selected: Boolean = false) =
+        androidx.car.app.model.CarIcon.Builder(androidx.core.graphics.drawable.IconCompat.createWithResource(carContext, when (mode) {
             de.koeven.meeterz.nav.Speaker.Mode.ALL -> de.koeven.meeterz.R.drawable.ic_car_volume_up
             de.koeven.meeterz.nav.Speaker.Mode.ALERTS_ONLY -> de.koeven.meeterz.R.drawable.ic_car_volume_alerts
             de.koeven.meeterz.nav.Speaker.Mode.OFF -> de.koeven.meeterz.R.drawable.ic_car_volume_off
-        }
-        return Action.Builder()
-            .setIcon(androidx.car.app.model.CarIcon.Builder(androidx.core.graphics.drawable.IconCompat.createWithResource(carContext, icon)).build())
-            .setOnClickListener {
-                NavigationController.voiceMode = when (mode) {
-                    de.koeven.meeterz.nav.Speaker.Mode.ALL -> de.koeven.meeterz.nav.Speaker.Mode.ALERTS_ONLY
-                    de.koeven.meeterz.nav.Speaker.Mode.ALERTS_ONLY -> de.koeven.meeterz.nav.Speaker.Mode.OFF
-                    de.koeven.meeterz.nav.Speaker.Mode.OFF -> de.koeven.meeterz.nav.Speaker.Mode.ALL
-                }
-                // Kurz anzeigen, was jetzt gilt (das Symbol allein ist im Auto schwer zu lesen)
-                CarToast.makeText(carContext, with(NavigationController) { NavigationController.voiceMode.title }, CarToast.LENGTH_SHORT).show()
-                invalidate()
-            }.build()
-    }
+        })).apply { if (selected) setTint(CarColor.BLUE) }.build()
+
+    private fun voiceAction(): Action = Action.Builder()
+        .setIcon(voiceIcon(NavigationController.voiceMode))
+        .setOnClickListener { showVoicePicker(true) }
+        .build()
+
+    private fun voiceOption(mode: de.koeven.meeterz.nav.Speaker.Mode): Action = Action.Builder()
+        .setIcon(voiceIcon(mode, selected = mode == NavigationController.voiceMode))
+        .setOnClickListener { NavigationController.voiceMode = mode; showVoicePicker(false) }
+        .build()
 }
 
 /** „Mehr“ während der Führung: Kurz Bescheid geben, Stopp hinzufügen */

@@ -76,6 +76,8 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
         }
     }
     static let modeKey = "nav.voiceMode"
+    /// Knöpfe auf iPhone und CarPlay zeigen den Wechsel des jeweils anderen
+    static let modeChanged = Notification.Name("MeeterzVoiceModeChanged")
     static let mutedKey = "nav.muted"   // alter Schalter (an/aus) – beim ersten Lesen übernommen
 
     var mode: VoiceMode = {
@@ -87,6 +89,7 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
             UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
             if mode != .all, isSpeaking { interruptSpeaking() }
             Diag.log("Sprachansagen: \(mode.rawValue)")
+            NotificationCenter.default.post(name: Self.modeChanged, object: nil)
             if mode == .all, oldValue != .all { repeatCurrent() }
         }
     }

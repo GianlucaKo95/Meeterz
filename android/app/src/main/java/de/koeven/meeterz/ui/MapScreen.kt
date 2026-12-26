@@ -866,6 +866,7 @@ private fun GuidanceBanner(g: NavigationController.Guidance) {
 @Composable
 private fun GuidanceBar(g: NavigationController.Guidance, modifier: Modifier) {
     var voice by remember { mutableStateOf(NavigationController.voiceMode) }
+    LaunchedEffect(Unit) { NavigationController.voiceChanges.collect { voice = it } }   // auch Wechsel in Android Auto
     var showMessage by remember { mutableStateOf(false) }
     var showStop by remember { mutableStateOf(false) }
     if (showMessage) MessageDialog(g, onDismiss = { showMessage = false })

@@ -23,10 +23,10 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
     static var isEnabled: Bool { chosen && !navigating }
     static var navigating = false
     /// Satellit statt klassisch, wenn Flyover gewählt ist (während der Navigation die Karte an seiner Stelle)
-    static var satellite: Bool { chosen || (UserDefaults.standard.object(forKey: "carplay.satellite") as? Bool ?? true) }
+    nonisolated static var satellite: Bool { chosen || (UserDefaults.standard.object(forKey: "carplay.satellite") as? Bool ?? true) }
 
     /// In den Einstellungen bzw. im CarPlay-Menü gewählt
-    static var chosen: Bool {
+    nonisolated static var chosen: Bool {
         let d = UserDefaults.standard
         if !d.bool(forKey: "carplay.flyover.migrated2") {
             d.set(true, forKey: "carplay.flyover.migrated2")

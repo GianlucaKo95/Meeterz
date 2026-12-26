@@ -241,6 +241,10 @@ final class NavigationCoordinator: NSObject {
         controller.usesNightStyleInDarkMode = true
         controller.delegate = self
         phoneController = controller
+        // Hell/Dunkel des iPhones sofort übernehmen, auch mitten in der Fahrt
+        controller.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: NavigationViewController, _: UITraitCollection) in
+            self?.applyMapStyle()
+        }
 
         // Vorfahrt achten / Stopp unter dem Tempolimit auf dem iPhone (CarPlay: eigener Takt in CarPlayExtras)
         signTimer?.invalidate()
@@ -621,7 +625,7 @@ final class NavigationCoordinator: NSObject {
 
     func applyMapStyle() {
         guard let controller = phoneController else { return }
-        controller.styleManager.styles = NavigationStyles.phone()
+        controller.styleManager.styles = NavigationStyles.phone(dark: controller.traitCollection.userInterfaceStyle == .dark)
         if let mapView = controller.navigationMapView?.mapView {
             Satellite3DBuildings.install(on: mapView, satellite: UserDefaults.standard.object(forKey: "map.satellite") as? Bool ?? true)
             TrafficLayer.install(on: mapView)

@@ -202,12 +202,25 @@ fun MapScreen() {
         meetups.any { meetup -> meetup.isAccepted && ChargePlanner.distance(meetup.lat, meetup.lng, destination.lat, destination.lng) < 300 }
     } == true
     LaunchedEffect(isMeetupGuidance) { binder.setMeetingMode(isMeetupGuidance) }
+    // Hell/Dunkel wie die App (Darstellung, bei „System“ wie das Handy) – sofort, auch während der Fahrt (wie iOS, 26.12.).
+    // Vorher blieb die Karte immer hell.
+    val appearance by UiPreferences.appearance.collectAsState()
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val darkMap = when (appearance) { "dark" -> true; "light" -> false; else -> systemDark }
+    fun applyLight() {
+        runCatching {
+            mapView.mapboxMap.setStyleImportConfigProperty("basemap", "lightPreset",
+                com.mapbox.bindgen.Value.valueOf(if (darkMap) "night" else "day"))
+        }
+    }
     LaunchedEffect(mapStyle) {
         mapView.mapboxMap.loadStyle(if (mapStyle == "satellite") Style.STANDARD_SATELLITE else Style.STANDARD) {
+            applyLight()
             binder.refreshStyle()
             mapStyleRevision++
         }
     }
+    LaunchedEffect(darkMap) { if (mapView.mapboxMap.isStyleLoaded()) applyLight() }
     // Eine Ausrichtung für 2D, 3D und Fahrt (wie iOS): Ortungspfeil folgt beim ersten Tipp, danach schaltet er um
     val northUpPref by UiPreferences.northUp.collectAsState()
     val turnsWithMe = !northUpPref

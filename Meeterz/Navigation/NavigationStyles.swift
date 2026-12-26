@@ -88,16 +88,17 @@ final class MeeterzStandardNightStyle: StandardNightStyle {
 
 enum NavigationStyles {
     /// iPhone: folgt dem Umschalter auf der Karte, Banner und Knöpfe im Meeterz-Look
-    /// Karte folgt „Darstellung“: Dunkel → immer Nachtkarte, Hell → immer Tageskarte, System → nach Tageszeit.
-    /// Vorher wechselte Mapbox nach Uhrzeit – tagsüber helle Karte unter dunklen Bannern (26.11.)
-    @MainActor static func phone() -> [MapboxNavigationUIKit.Style] {
+    /// Karte folgt „Darstellung“: Dunkel → Nachtkarte, Hell → Tageskarte, System → hell/dunkel wie das iPhone.
+    /// Bei „System“ bekam Mapbox früher beide Stile und wählte nach Sonnenstand – abends dunkle Karte bei hellem
+    /// iPhone (26.12.). `dark`: aktuelles Erscheinungsbild der Ansicht (sonst das der App).
+    @MainActor static func phone(dark: Bool? = nil) -> [MapboxNavigationUIKit.Style] {
         let satellite = UserDefaults.standard.object(forKey: "map.satellite") as? Bool ?? true
         let night: MapboxNavigationUIKit.Style = satellite ? MeeterzSatelliteNightStyle() : MeeterzStandardNightStyle()
         let day: MapboxNavigationUIKit.Style = satellite ? MeeterzSatelliteDayStyle() : MeeterzStandardDayStyle()
         switch AppAppearance.current {
         case .dark: return [night]
         case .light: return [day]
-        case .system: return [night, day]
+        case .system: return [(dark ?? (UITraitCollection.current.userInterfaceStyle == .dark)) ? night : day]
         }
     }
 

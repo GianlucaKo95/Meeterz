@@ -60,6 +60,10 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
     private var friendOverlays: [MKOverlay] = []
     private var pins: [String: MapPin] = [:]
     private var userArrow: UIImageView?
+    /// Pfeil als MapKit-Markierung an der Position des Mapbox-Pfeils: MapKit setzt ihn selbst richtig ins 3D-Bild.
+    /// Vorher eigene Ebene mit nachgerechneter Projektion – die lag nie ganz auf der Straße (26.12.)
+    private let puckAnnotation = MKPointAnnotation()
+    private var puckAdded = false
 
     /// Eigene Ebene über der 3D-Karte: Route und Standortpfeil.
     /// MapKit legt Linien auf den Boden – Flyover-Bäume und -Gebäude verdecken sie dann (nah herangezoomt
@@ -184,7 +188,7 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
         puckToken = navigationMapView.mapView.location.onPuckRender.observe { [weak self] data in
             MainActor.assumeIsolated {
                 self?.puck = (data.location.coordinate, data.location.bearing)
-                self?.updateArrowLayer()
+                self?.updatePuckAnnotation()
             }
         }
         lastCamera = nil
@@ -336,49 +340,17 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
             let ratio = min(max(Double(points) * metersPerPoint / 50, 0.5), 2)   // > 1: MapKit zu nah
             if abs(ratio - 1) > 0.02 { scaleFactor = min(max(scaleFactor * (1 + 0.15 * (ratio - 1)), 0.5), 2) }
         }
-        updateElevationShift()
         alignPuck(camera: camera, size: size)
         cameraHeading = state.bearing
         updateArrow()
         updateTopLayer()
     }
 
-    /// Versatz zwischen `convert` und dem, was Flyover wirklich zeigt. `convert` rechnet auf Meereshöhe ohne 3D-Gelände –
-    /// Route und Pfeil lagen darum neben der Straße, am 23.12. sogar über 100 pt mitten in den Gärten. Die Schätzung
-    /// über die Bildmitte (22.12.) traf das nicht. Jetzt gemessen: MapKit setzt den (unsichtbaren) Standortpunkt selbst
-    /// genau dorthin, wo der Standort im Bild liegt – der Unterschied zu `convert` gilt in der Nähe für alle Punkte.
-    private var elevationShift = CGPoint.zero
-    private var shiftLoggedAt = Date.distantPast
     /// Maßstabsfaktor auf den Formel-Abstand, über mehrere Bilder geglättet (siehe apply)
     private var scaleFactor = 1.0
-    private func updateElevationShift() {
-        // Flach stimmt `convert`; der Standortpunkt kann dann (Vorschau, Übersicht) auch weit außerhalb liegen
-        guard mapView.camera.pitch >= 10 else { elevationShift = .zero; return }
-        // Keine gültige Messung (Punkt außerhalb, noch nicht gezeichnet): letzten Wert behalten statt auf 0 zu springen
-        guard let view = mapView.view(for: mapView.userLocation), let parent = view.superview,
-              let coord = mapView.userLocation.location?.coordinate else { return }
-        let shown = parent.convert(view.center, to: mapView)
-        let computed = mapView.convert(coord, toPointTo: mapView)
-        guard shown.x.isFinite, shown.y.isFinite, computed.x.isFinite, computed.y.isFinite,
-              mapView.bounds.insetBy(dx: -40, dy: -40).contains(shown) else { return }
-        let shift = CGPoint(x: shown.x - computed.x, y: shown.y - computed.y)
-        // Unplausibel groß: nicht übernehmen
-        guard hypot(shift.x, shift.y) < 400 else { return }
-        // Geglättet: der Standortpunkt hinkt der Kamera ein Bild hinterher – voll übernommen sprang der Versatz Bild für
-        // Bild hin und her (Flackern, 25.12.). So wandert er ruhig zum gemessenen Wert.
-        let k: CGFloat = 0.15
-        elevationShift = CGPoint(x: elevationShift.x + k * (shift.x - elevationShift.x),
-                                 y: elevationShift.y + k * (shift.y - elevationShift.y))
-        if Date().timeIntervalSince(shiftLoggedAt) > 60, hypot(shift.x, shift.y) > 3 {
-            shiftLoggedAt = Date()
-            Diag.log("Flyover: Versatz \(Int(shift.x))/\(Int(shift.y)) pt ausgeglichen (am Standortpunkt von MapKit gemessen, Neigung \(Int(mapView.camera.pitch))°)")
-        }
-    }
 
-    /// Bildpunkt eines Bodenpunkts, wie Flyover ihn wirklich zeigt (mit Höhenversatz)
     private func project(_ c: CLLocationCoordinate2D, to view: UIView) -> CGPoint {
-        let p = mapView.convert(c, toPointTo: view)
-        return CGPoint(x: p.x + elevationShift.x, y: p.y + elevationShift.y)
+        mapView.convert(c, toPointTo: view)
     }
 
     /// MapKit-Kameraabstand, bei dem der Maßstab in Bildmitte etwa dem einer Mapbox-Karte mit diesem Zoom entspricht
@@ -420,100 +392,27 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
 
     /// Route und Pfeil in der eigenen Ebene an die aktuelle Kamera anpassen
     private func updateTopLayer() {
-        guard routeView.bounds.width > 1 else { return }
-        updateRoutePath()
-        updateArrowLayer()
+        updatePuckAnnotation()
     }
 
-    /// Routenlinie neu projizieren – nur wenn sich die Kamera bewegt hat, und nur der Teil in Sichtweite
-    private func updateRoutePath() {
-        let cam = mapView.camera
-        // Bodenpunkt unter der Kamera; was dahinter liegt, ist nicht sichtbar und würde falsch projiziert
-        let pitchRad = Double(cam.pitch) * .pi / 180
-        let back = cam.centerCoordinateDistance * sin(pitchRad)
-        let height = cam.centerCoordinateDistance * cos(pitchRad)
-        let ground = Self.offset(cam.centerCoordinate, bearing: cam.heading, meters: -back)
-        let h = cam.heading * .pi / 180
-        let cosLat = cos(ground.latitude * .pi / 180)
-        let reach = max(3_000, cam.centerCoordinateDistance * 6)
-        func local(_ c: CLLocationCoordinate2D) -> (ahead: Double, dist: Double) {
-            let dy = (c.latitude - ground.latitude) * 111_320
-            let dx = (c.longitude - ground.longitude) * 111_320 * cosLat
-            return (dy * cos(h) + dx * sin(h), (dx * dx + dy * dy).squareRoot())
-        }
-
-        // Punkte projizieren (nil = nicht sichtbar bzw. hinter der Kamera). Entlang der Route höchstens bis
-        // zur doppelten Sichtweite – weiter hinten liegende Punkte sind nie im Bild, kosteten aber bei langen
-        // Strecken jedes Bild Tausende Umrechnungen
-        let limit = reach * 2 + 600
-        var along = 0.0
-        var visible = mainLine.count
-        for i in 1..<max(1, mainLine.count) {
-            along += mainLine[i - 1].distance(to: mainLine[i])
-            if along > limit { visible = i + 1; break }
-        }
-        let points: [CGPoint?] = mainLine.prefix(visible).map { c in
-            let l = local(c)
-            // Vor der Kamera = Winkel zur Blickrichtung unter 90° (Blick um `pitch` aus der Senkrechten geneigt).
-            // Vorher galt „vor dem Bodenpunkt unter der Kamera“ – in 2D (senkrecht) fiel so die untere Bildhälfte weg.
-            let inFront = l.ahead * sin(pitchRad) + height * cos(pitchRad)
-            guard inFront > 0.05 * (l.dist * l.dist + height * height).squareRoot(), l.dist < reach else { return nil }
-            let p = project(c, to: routeView)
-            guard p.x.isFinite, p.y.isFinite, abs(p.x) < 10_000, abs(p.y) < 10_000 else { return nil }
-            return p
-        }
-        let path = UIBezierPath()
-        var traffic: [CongestionLevel: UIBezierPath] = [:]
-        var lastBase = -2
-        var lastTraffic: [CongestionLevel: Int] = [:]
-        for i in 0..<max(0, points.count - 1) {
-            guard let a = points[i], let b = points[i + 1] else { continue }
-            if lastBase != i - 1 { path.move(to: a) }
-            path.addLine(to: b)
-            lastBase = i
-            let level = i < mainLevels.count ? mainLevels[i] : .unknown
-            guard level == .moderate || level == .heavy || level == .severe else { continue }
-            let t = traffic[level] ?? UIBezierPath()
-            if lastTraffic[level] != i - 1 { t.move(to: a) }
-            t.addLine(to: b)
-            traffic[level] = t
-            lastTraffic[level] = i
-        }
-
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        casingLayer.path = path.cgPath
-        lineLayer.path = path.cgPath
-        for (level, layer) in trafficLayers { layer.path = traffic[level]?.cgPath }
-        CATransaction.commit()
-    }
-
-    /// Standortpfeil (folgt dem weich animierten Mapbox-Pfeil)
-    private func updateArrowLayer() {
-        guard routeView.bounds.width > 1 else { return }
-        let cam = mapView.camera
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
+    /// Pfeil-Markierung auf die Mapbox-Position setzen und in Fahrtrichtung drehen, flach auf die Straße gekippt
+    private func updatePuckAnnotation() {
         let raw = mapView.userLocation.location ?? AppModel.shared.location.lastLocation
-        if let coordinate = puck?.coordinate ?? raw?.coordinate {
-            let p = project(coordinate, to: routeView)
-            arrowLayer.isHidden = !(p.x.isFinite && p.y.isFinite)
-            arrowLayer.position = p
-            let rawCourse = raw.map { $0.course >= 0 ? $0.course : cameraHeading } ?? cameraHeading
-            let course = puck?.bearing ?? rawCourse
-            // Pfeil liegt flach auf der Straße (wie bei Apple Karten): erst in Fahrtrichtung drehen,
-            // dann um die Kameraneigung nach hinten kippen – sonst „steht“ er aufrecht im 3D-Bild
-            let tilt = CGFloat(min(max(Double(cam.pitch), 0), 75) * .pi / 180)
-            // etwas größer, damit er gekippt nicht zu schmal wirkt
-            var t = CATransform3DMakeScale(1 + 0.5 * sin(tilt), 1 + 0.5 * sin(tilt), 1)
-            t = CATransform3DConcat(t, CATransform3DMakeRotation(CGFloat((course - cameraHeading) * .pi / 180), 0, 0, 1))
-            t = CATransform3DConcat(t, CATransform3DMakeRotation(tilt, 1, 0, 0))
-            var perspective = CATransform3DIdentity
-            perspective.m34 = -1 / 500
-            arrowLayer.transform = CATransform3DConcat(t, perspective)
-        } else {
-            arrowLayer.isHidden = true
-        }
+        guard let coordinate = puck?.coordinate ?? raw?.coordinate else { return }
+        puckAnnotation.coordinate = coordinate
+        if !puckAdded { puckAdded = true; mapView.addAnnotation(puckAnnotation) }
+        guard let view = mapView.view(for: puckAnnotation) else { return }
+        let rawCourse = raw.map { $0.course >= 0 ? $0.course : cameraHeading } ?? cameraHeading
+        let course = puck?.bearing ?? rawCourse
+        let tilt = CGFloat(min(max(Double(mapView.camera.pitch), 0), 75) * .pi / 180)
+        var t = CATransform3DMakeScale(1 + 0.5 * sin(tilt), 1 + 0.5 * sin(tilt), 1)
+        t = CATransform3DConcat(t, CATransform3DMakeRotation(CGFloat((course - mapView.camera.heading) * .pi / 180), 0, 0, 1))
+        t = CATransform3DConcat(t, CATransform3DMakeRotation(tilt, 1, 0, 0))
+        var perspective = CATransform3DIdentity
+        perspective.m34 = -1 / 500
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        view.layer.transform = CATransform3DConcat(t, perspective)
         CATransaction.commit()
     }
 
@@ -678,14 +577,38 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
                 overlays += Self.styled(coords, color: UIColor(white: 0.75, alpha: 1), width: 7, casing: 11)
             }
         }
-        // Hauptroute in der eigenen Ebene (über Bäumen und Gebäuden), Alternativen bleiben Kartenlinien
+        // Hauptroute als MapKit-Linie: liegt genau auf der Straße (kann stellenweise von Bäumen/Gebäuden verdeckt
+        // werden – die eigene Ebene darüber lag dafür daneben, 26.12.). Verkehrslage als farbige Abschnitte darauf.
         let start = min(trimIndex, main.count - 2)
         (mainLine, mainLevels) = Self.densify(Array(main[start...]), levels: Array(levels[start...]))
-        updateTopLayer()
+        var top: [MKOverlay] = Self.styled(mainLine, color: Self.trafficColor(.unknown), width: 10, casing: 14)
+        var run: [CLLocationCoordinate2D] = []
+        var runLevel: CongestionLevel?
+        func flush() {
+            if let level = runLevel, run.count > 1 {
+                var c = run
+                let line = StyledPolyline(coordinates: &c, count: c.count)
+                line.color = Self.trafficColor(level)
+                line.width = 10
+                top.append(line)
+            }
+            run = []
+            runLevel = nil
+        }
+        for i in 0..<max(0, mainLine.count - 1) {
+            let level = i < mainLevels.count ? mainLevels[i] : .unknown
+            let jam = level == .moderate || level == .heavy || level == .severe
+            if !jam || level != runLevel { flush() }
+            guard jam else { continue }
+            if run.isEmpty { run = [mainLine[i]]; runLevel = level }
+            run.append(mainLine[i + 1])
+        }
+        flush()
 
         let old = routeOverlays
-        routeOverlays = overlays
+        routeOverlays = overlays + top
         for o in overlays { mapView.addOverlay(o, level: .aboveRoads) }
+        for o in top { mapView.addOverlay(o, level: .aboveLabels) }
         mapView.removeOverlays(old)
     }
 
@@ -827,6 +750,17 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
                 view.frame = .zero
                 view.image = nil
                 userArrow = nil
+                return view
+            }
+            if annotation === puckAnnotation {
+                let id = "puck"
+                let view = mapView.dequeueReusableAnnotationView(withIdentifier: id) ?? MKAnnotationView(annotation: annotation, reuseIdentifier: id)
+                view.annotation = annotation
+                view.canShowCallout = false
+                view.image = Self.arrowImage
+                view.displayPriority = .required
+                view.zPriority = .max
+                view.collisionMode = .none
                 return view
             }
             guard let pin = annotation as? MapPin else { return nil }

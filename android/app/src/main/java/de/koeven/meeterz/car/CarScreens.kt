@@ -117,13 +117,11 @@ class FreeDriveScreen(carContext: CarContext, private val carMap: MapboxCarMap) 
     override fun onGetTemplate(): Template = NavigationTemplate.Builder()
         .setBackgroundColor(CarColor.PRIMARY)
         .setActionStrip(
-            if (pickVoice) ActionStrip.Builder().apply { de.koeven.meeterz.nav.Speaker.Mode.entries.forEach { addAction(voiceOption(it)) } }.build()
-            else ActionStrip.Builder()
+            ActionStrip.Builder()
                 .apply { batteryAction(carContext)?.let { addAction(it) } }
-                // Ansagen wie CarPlay: Tippen zeigt Alle / Nur Warnungen / Aus zur Wahl; „Bescheid“ und „Stopp“ unter „Mehr“ (Leiste hat nur 4 Plätze)
-                .addAction(voiceAction())
-                .addAction(Action.Builder().setTitle(tr("Mehr")).setOnClickListener { screenManager.push(CarMoreScreen(carContext)) }.build())
-                .addAction(Action.Builder().setTitle(tr("Beenden")).setOnClickListener { NavigationController.stop() }.build())
+                .addAction(Action.Builder().setTitle(tr("Suchen")).setOnClickListener { screenManager.push(CarSearchScreen(carContext)) }.build())
+                .addAction(Action.Builder().setTitle(tr("Ziele")).setOnClickListener { screenManager.push(CarPlacesScreen(carContext)) }.build())
+                .addAction(Action.Builder().setTitle(tr("Freunde")).setOnClickListener { screenManager.push(CarFriendsScreen(carContext)) }.build())
                 .build(),
         )
         .setMapActionStrip(mapActions.build())
@@ -199,9 +197,10 @@ class GuidanceScreen(carContext: CarContext, private val carMap: MapboxCarMap) :
     override fun onGetTemplate(): Template = NavigationTemplate.Builder()
         .setBackgroundColor(CarColor.PRIMARY)
         .setActionStrip(
-            ActionStrip.Builder()
+            if (pickVoice) ActionStrip.Builder().apply { de.koeven.meeterz.nav.Speaker.Mode.entries.forEach { addAction(voiceOption(it)) } }.build()
+            else ActionStrip.Builder()
                 .apply { batteryAction(carContext)?.let { addAction(it) } }
-                // Ansagen wie CarPlay: Alle → Nur Warnungen → Aus; „Bescheid“ und „Stopp“ unter „Mehr“ (Leiste hat nur 4 Plätze)
+                // Ansagen wie CarPlay: Tippen zeigt Alle / Nur Warnungen / Aus zur Wahl; „Bescheid“ und „Stopp“ unter „Mehr“ (Leiste hat nur 4 Plätze)
                 .addAction(voiceAction())
                 .addAction(Action.Builder().setTitle(tr("Mehr")).setOnClickListener { screenManager.push(CarMoreScreen(carContext)) }.build())
                 .addAction(Action.Builder().setTitle(tr("Beenden")).setOnClickListener { NavigationController.stop() }.build())

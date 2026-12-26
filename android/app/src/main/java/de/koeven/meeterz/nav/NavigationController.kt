@@ -413,10 +413,12 @@ object NavigationController : MapboxNavigationObserver {
     var voiceMode: Speaker.Mode
         get() = speaker?.mode ?: savedVoiceMode()
         set(value) {
+            val was = voiceMode
             speaker?.mode = value
             appContext?.getSharedPreferences("app", 0)?.edit()?.putString("voice.mode", value.name)?.apply()
             if (value != Speaker.Mode.ALL) speaker?.stop()
             Diag.log("Sprachansagen: ${value.name}")
+            if (value == Speaker.Mode.ALL && was != Speaker.Mode.ALL) repeatCurrent()
         }
     val Speaker.Mode.title: String get() = when (this) {
         Speaker.Mode.ALL -> tr("Alle Ansagen"); Speaker.Mode.ALERTS_ONLY -> tr("Nur Warnungen"); Speaker.Mode.OFF -> tr("Ansagen aus")
@@ -578,11 +580,25 @@ object NavigationController : MapboxNavigationObserver {
     }
 
     private var lastInstruction: Pair<String, Long>? = null
+    /** Zuletzt von Mapbox gekommene Ansage (auch stumm): Abschnitt und Route, für repeatCurrent */
+    private var lastHeard: Triple<Voice, Int, String>? = null
+
+    /** Wie iOS/Apple Karten: beim Einschalten der Ansagen gleich sagen, was als Nächstes kommt (Entfernung wie jetzt) */
+    private fun repeatCurrent() {
+        val p = _progress.value ?: return
+        val leg = MapboxRoute.legState(p) ?: return
+        val (voice, step, route) = lastHeard ?: return
+        if (step != leg.stepIndex || route != p.navigationRoute.id) return
+        Diag.log("Ansagen eingeschaltet: aktuelle Ansage wiederholen")
+        lastInstruction = null
+        speak(voice, leg, isDeferred = true)
+    }
     private fun plain(t: String) = t.lowercase().filter { it.isLetterOrDigit() }
 
     private val voiceObserver = VoiceInstructionsObserver { v ->
         val leg = _progress.value?.let(MapboxRoute::legState)
         val voice = Voice(v.distanceAlongGeometry() ?: 0.0, v.announcement() ?: return@VoiceInstructionsObserver)
+        _progress.value?.let { p -> leg?.let { lastHeard = Triple(voice, it.stepIndex, p.navigationRoute.id) } }
         // „X fahren. Dann <gerade Gesagtes>“ direkt danach: nichts Neues – auslassen (wie iOS, 09.12.)
         val last = lastInstruction
         val tail = voice.text.substringAfter(". Dann ", "")

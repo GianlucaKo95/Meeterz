@@ -866,7 +866,6 @@ private fun GuidanceBanner(g: NavigationController.Guidance) {
 @Composable
 private fun GuidanceBar(g: NavigationController.Guidance, modifier: Modifier) {
     var voice by remember { mutableStateOf(NavigationController.voiceMode) }
-    val context = LocalContext.current
     var showMessage by remember { mutableStateOf(false) }
     var showStop by remember { mutableStateOf(false) }
     if (showMessage) MessageDialog(g, onDismiss = { showMessage = false })
@@ -901,24 +900,42 @@ private fun GuidanceBar(g: NavigationController.Guidance, modifier: Modifier) {
                     color = if (it.low) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
             }
             IconButton(onClick = { showMessage = true }) { Icon(Icons.AutoMirrored.Filled.Chat, tr("Bescheid geben")) }
-            // Wie iOS/CarPlay: Alle Ansagen → Nur Warnungen → Aus, kurz anzeigen, was jetzt gilt
-            IconButton(onClick = {
-                voice = when (voice) { de.koeven.meeterz.nav.Speaker.Mode.ALL -> de.koeven.meeterz.nav.Speaker.Mode.ALERTS_ONLY
-                    de.koeven.meeterz.nav.Speaker.Mode.ALERTS_ONLY -> de.koeven.meeterz.nav.Speaker.Mode.OFF
-                    de.koeven.meeterz.nav.Speaker.Mode.OFF -> de.koeven.meeterz.nav.Speaker.Mode.ALL }
-                NavigationController.voiceMode = voice
-                Toast.makeText(context, with(NavigationController) { voice.title }, Toast.LENGTH_SHORT).show()
-            }) {
-                Icon(when (voice) {
-                    de.koeven.meeterz.nav.Speaker.Mode.ALL -> Icons.AutoMirrored.Filled.VolumeUp
-                    de.koeven.meeterz.nav.Speaker.Mode.ALERTS_ONLY -> Icons.Default.Campaign
-                    de.koeven.meeterz.nav.Speaker.Mode.OFF -> Icons.AutoMirrored.Filled.VolumeOff
-                }, with(NavigationController) { voice.title })
+            // Wie iOS: Tippen öffnet darüber kurz Alle Ansagen / Nur Warnungen / Aus zur Auswahl; das Gewählte zeigt der Knopf
+            var pickVoice by remember { mutableStateOf(false) }
+            LaunchedEffect(pickVoice) { if (pickVoice) { delay(5_000); pickVoice = false } }
+            Box {
+                IconButton(onClick = { pickVoice = !pickVoice }) { Icon(voiceIcon(voice), with(NavigationController) { voice.title }) }
+                if (pickVoice) {
+                    val lift = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.roundToPx() }
+                    androidx.compose.ui.window.Popup(alignment = Alignment.TopEnd, offset = androidx.compose.ui.unit.IntOffset(0, -lift),
+                        onDismissRequest = { pickVoice = false }) {
+                        Surface(shape = RoundedCornerShape(28.dp), shadowElevation = 6.dp) {
+                            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                for (mode in de.koeven.meeterz.nav.Speaker.Mode.entries) {
+                                    val selected = mode == voice
+                                    Surface(onClick = { voice = mode; NavigationController.voiceMode = mode; pickVoice = false },
+                                        shape = androidx.compose.foundation.shape.CircleShape,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(48.dp)) {
+                                        Box(contentAlignment = Alignment.Center) { Icon(voiceIcon(mode), with(NavigationController) { mode.title }) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Spacer(Modifier.padding(4.dp))
             Button(onClick = { NavigationController.stop() }) { Text(tr("Beenden")) }
         }
     }
+}
+
+private fun voiceIcon(mode: de.koeven.meeterz.nav.Speaker.Mode) = when (mode) {
+    de.koeven.meeterz.nav.Speaker.Mode.ALL -> Icons.AutoMirrored.Filled.VolumeUp
+    de.koeven.meeterz.nav.Speaker.Mode.ALERTS_ONLY -> Icons.Default.Campaign
+    de.koeven.meeterz.nav.Speaker.Mode.OFF -> Icons.AutoMirrored.Filled.VolumeOff
 }
 
 /** Laden verfolgen (iOS: Ladekarte/CarPlay-Ring): Fortschritt, Leistung, Restzeit, Ziel wählbar */

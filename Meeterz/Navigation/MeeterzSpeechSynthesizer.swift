@@ -87,6 +87,7 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
             UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
             if mode != .all, isSpeaking { interruptSpeaking() }
             Diag.log("Sprachansagen: \(mode.rawValue)")
+            if mode == .all, oldValue != .all { repeatCurrent() }
         }
     }
 
@@ -258,6 +259,20 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
     /// Neu berechnet: die erste Ansage der neuen Route ohne Losfahr-Satz (RerouteStart)
     var rerouted = false
     private var lastInstruction: (text: String, at: Date)?
+    /// Zuletzt von Mapbox gekommene Ansage (auch stumm) – wird beim Einschalten für den aktuellen Abschnitt wiederholt
+    private var lastHeard: (instruction: SpokenInstruction, stepIndex: Int, route: String)?
+
+    /// Wie Apple Karten: beim Einschalten der Ansagen gleich sagen, was als Nächstes kommt (Entfernung wie jetzt)
+    private func repeatCurrent() {
+        guard let progress = navigationProvider.mapboxNavigation.navigation().currentRouteProgress?.routeProgress,
+              let last = lastHeard, last.stepIndex == progress.currentLegProgress.stepIndex,
+              last.route == "\(progress.routeId)" else { return }
+        Diag.log("Ansagen eingeschaltet: aktuelle Ansage wiederholen")
+        lastInstruction = nil
+        speakingDeferred = true
+        speak(last.instruction, during: progress.currentLegProgress, locale: locale)
+        speakingDeferred = false
+    }
     nonisolated static func plain(_ text: String) -> String {
         text.lowercased().filter { $0.isLetter || $0.isNumber }
     }
@@ -270,6 +285,9 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
             Diag.log("Ansage verworfen (schon angekommen): \(instruction.text)")
             subject.send(VoiceInstructionEvents.DidSpeak(instruction: instruction))
             return
+        }
+        if let route = navigationProvider.mapboxNavigation.navigation().currentRouteProgress?.routeProgress.routeId {
+            lastHeard = (instruction, legProgress.stepIndex, "\(route)")
         }
         // „X fahren. Dann <gerade Gesagtes>“ direkt nach dem Gesagten: nichts Neues – auslassen (09.12. 17:19: erst
         // „Auf die Auffahrt … abbiegen“, 4 s später „Auf Brüsseler Straße … fahren. Dann Auf die Auffahrt … abbiegen“)
@@ -319,7 +337,7 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
         let maneuverKey = legProgress.upcomingStep.map { "\(legProgress.stepIndex)|\($0.maneuverLocation.latitude),\($0.maneuverLocation.longitude)" }
         // Mittlere Ansage („In 400 Metern …“) entfällt auf Abschnitten unter 1 km – und wenn die erste schon
         // „Am Ende der Straße …“ / „An der Ampel …“ war (05.11.: drei Ansagen auf kurzen Stücken waren zu viel)
-        if !position.first, !position.last,
+        if !speakingDeferred, !position.first, !position.last,
            legProgress.currentStep.distance < StepAnnouncements.shortStep || (maneuverKey != nil && maneuverKey == landmarkAnnounced) {
             Diag.log("Ansage ausgelassen (schon angekündigt): \(instruction.text)")
             subject.send(VoiceInstructionEvents.DidSpeak(instruction: instruction))

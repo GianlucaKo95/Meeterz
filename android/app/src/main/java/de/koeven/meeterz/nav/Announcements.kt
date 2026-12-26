@@ -491,7 +491,7 @@ class Announcer {
         }
         val position = StepAnnouncements.position(instruction, leg)
         val key = leg.upcoming?.let { "${leg.stepIndex}|${it.maneuverLat},${it.maneuverLng}" }
-        if (!position.first && !position.last && (leg.current.distance < StepAnnouncements.SHORT_STEP || (key != null && key == landmarkAnnounced))) {
+        if (!deferred && !position.first && !position.last && (leg.current.distance < StepAnnouncements.SHORT_STEP || (key != null && key == landmarkAnnounced))) {
             return Result.Skip("schon angekündigt")
         }
         // Autobahn: nach der Ansage bei 2 km nur noch die an der Ausfahrt (wie iOS, 24.11.)

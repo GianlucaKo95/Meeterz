@@ -432,11 +432,13 @@ final class NavigationCoordinator: NSObject {
         button.accessibilityLabel = String(localized: "Sprachansagen")
         button.widthAnchor.constraint(equalToConstant: 50).isActive = true
         button.heightAnchor.constraint(equalToConstant: 50).isActive = true
-        // Wie Apple Karten: Tippen schaltet durch Alle Ansagen → Nur Warnungen → Aus
-        button.addAction(UIAction { _ in
-            MeeterzSpeechSynthesizer.shared.mode = MeeterzSpeechSynthesizer.shared.mode.next
-            refresh()
-            CarPlayController.shared.refreshVoiceButton()
+        // Wie Apple Karten: Tippen öffnet links daneben kurz Alle Ansagen / Nur Warnungen / Aus zur Auswahl
+        button.addAction(UIAction { [weak controller] _ in
+            guard let host = controller?.view else { return }
+            VoicePicker.toggle(next: button, in: host) {
+                refresh()
+                CarPlayController.shared.refreshVoiceButton()
+            }
         }, for: .touchUpInside)
         buttons[1] = button
         controller.floatingButtons = buttons
@@ -1198,5 +1200,54 @@ enum NavigationZoom {
         if let pitch { current.followingCamera.pitch = pitch }
         source.options = options
         source.currentNavigationCameraOptions = current
+    }
+}
+
+/// Waagerechte Auswahl der Sprachansagen neben dem Ansagen-Knopf; schließt nach der Wahl oder nach 5 s von selbst
+@MainActor
+enum VoicePicker {
+    private static weak var open: UIView?
+
+    static func toggle(next anchor: UIView, in host: UIView, changed: @escaping () -> Void) {
+        if let open { open.removeFromSuperview(); return }
+        let pill = UIStackView()
+        pill.axis = .horizontal
+        pill.spacing = 4
+        pill.isLayoutMarginsRelativeArrangement = true
+        pill.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
+        pill.backgroundColor = MeeterzNavigationLook.panel
+        pill.layer.cornerRadius = 25
+        pill.layer.borderWidth = 1
+        pill.layer.borderColor = MeeterzNavigationLook.stroke.resolvedColor(with: host.traitCollection).cgColor
+        pill.layer.shadowOpacity = 0.25
+        pill.layer.shadowRadius = 4
+        pill.layer.shadowOffset = CGSize(width: 0, height: 2)
+        let current = MeeterzSpeechSynthesizer.shared.mode
+        for mode in MeeterzSpeechSynthesizer.VoiceMode.allCases {
+            let option = UIButton(type: .system)
+            option.setImage(UIImage(systemName: mode.symbol), for: .normal)
+            option.accessibilityLabel = mode.title
+            if mode == current { option.accessibilityTraits.insert(.selected) }
+            option.layer.cornerRadius = 21
+            option.tintColor = mode == current ? .white : MeeterzNavigationLook.accent
+            option.backgroundColor = mode == current ? MeeterzNavigationLook.accent : .clear
+            option.widthAnchor.constraint(equalToConstant: 42).isActive = true
+            option.heightAnchor.constraint(equalToConstant: 42).isActive = true
+            option.addAction(UIAction { [weak pill] _ in
+                pill?.removeFromSuperview()
+                MeeterzSpeechSynthesizer.shared.mode = mode
+                changed()
+            }, for: .touchUpInside)
+            pill.addArrangedSubview(option)
+        }
+        pill.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(pill)
+        NSLayoutConstraint.activate([
+            pill.trailingAnchor.constraint(equalTo: anchor.leadingAnchor, constant: -8),
+            pill.centerYAnchor.constraint(equalTo: anchor.centerYAnchor),
+        ])
+        open = pill
+        UIAccessibility.post(notification: .layoutChanged, argument: pill.arrangedSubviews.first)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak pill] in pill?.removeFromSuperview() }
     }
 }

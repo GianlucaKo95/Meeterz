@@ -1,0 +1,40 @@
+# duisburg-hbf_duesseldorf-seestern – 27,2 km, 19 Abschnitte
+#0    42 m  „Richtung Süden fahren. Dann Rechts abbiegen.“
+#0    15 m  „Jetzt rechts abbiegen, dann links abbiegen.“  ⟵ „Rechts abbiegen. Dann Links abbiegen.“
+#1    26 m  „Jetzt links abbiegen.“  ⟵ „Links abbiegen.“
+#2   109 m  „Am Ende der Straße rechts abbiegen auf Wuhanstraße“  ⟵ „In 100 Metern Rechts auf Wuhanstraße abbiegen.“
+#2    31 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Wuhanstraße abbiegen.“
+#3   103 m  „In 100 Metern Links auf Zum Portsmouthplatz abbiegen.“
+#3    48 m  „Jetzt links abbiegen.“  ⟵ „Links auf Zum Portsmouthplatz abbiegen.“
+#4   143 m  „An der nächsten Ampel rechts abbiegen auf Koloniestraße“  ⟵ „In 200 Metern In Richtung A 59 nach Rechts abbiegen.“
+#4   100 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „In Richtung A 59, Ruhrort nach Rechts abbiegen.“
+#4    65 m  „Jetzt rechts abbiegen.“  ⟵ „In Richtung A 59, Ruhrort nach Rechts abbiegen.“
+#5   229 m  „In 225 Metern links auf die Auffahrt A 59 Richtung Düsseldorf fahren.“  ⟵ „In 200 Metern Auf die Auffahrt nach links auf A 59 abbiegen.“
+#5   138 m  „Links auf die Auffahrt A 59 Richtung Düsseldorf fahren.“  ⟵ „Auf die Auffahrt nach links auf A 59 abbiegen in Richtung Düsseldorf. Dann, in 20 Metern, Leicht nach rechts abbiegen.“
+#6    15 m  „Leicht nach rechts in Richtung A 59 abbiegen.“  ⟵ „Leicht nach rechts in Richtung A 59, Düsseldorf abbiegen.“
+#7 21913 m  „22 Kilometer weiter auf der A 59 fahren.“  ⟵ „22 Kilometer weiter der Route folgen.“
+#7  1500 m  „In 1,5 Kilometern Rechts halten auf B 7, Richtung Düsseldorf-Oberkassel.“  ⟵ „In 1,5 Kilometern Rechts halten auf B 7.“
+#7   800 m  –  (Autobahn, schon bei 2 km angesagt)  ⟵ „In 800 Metern Rechts halten auf B 7.“
+#7   168 m  „Rechts halten auf B 7.“  ⟵ „Rechts halten auf B 7 in Richtung A 52.“
+#8   354 m  „In 350 Metern rechts abbiegen Richtung B 7.“  ⟵ „In 400 Metern In Richtung B 7 nach Rechts abbiegen.“
+#8   105 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „In Richtung B 7, A 52 nach Rechts abbiegen.“
+#9   218 m  „In 225 Metern Leicht nach links in Richtung B 7 abbiegen.“  ⟵ „In 200 Metern Leicht nach links in Richtung B 7 abbiegen.“
+#9   111 m  „Leicht nach links in Richtung B 7 abbiegen.“  ⟵ „Leicht nach links in Richtung B 7, A 52 abbiegen.“
+#10  1767 m  „In 1,8 Kilometern an der Ausfahrt abfahren.“  ⟵ „2 Kilometer weiter der Route folgen.“
+#10   800 m  „In 800 Metern An der Ausfahrt abfahren.“
+#10   124 m  „An der Ausfahrt abfahren.“
+#11   661 m  „In 650 Metern leicht nach rechts auf Am Strauchbusch abbiegen.“  ⟵ „700 Meter weiter der Route folgen.“
+#11   400 m  –  (schon angekündigt)  ⟵ „In 400 Metern Leicht nach rechts auf Am Strauchbusch abbiegen.“
+#11   136 m  „Leicht nach rechts abbiegen.“  ⟵ „Leicht nach rechts auf Am Strauchbusch abbiegen. Dann Links halten auf Fritz-Vomfelde-Straße.“
+#12    88 m  „Links halten auf Fritz-Vomfelde-Straße.“
+#13   370 m  „An der nächsten Ampel rechts abbiegen auf Hansaallee“  ⟵ „In 400 Metern Rechts auf Hansaallee abbiegen.“
+#13    77 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Hansaallee abbiegen.“
+#13    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Hansaallee abbiegen.“
+#14   482 m  „An der zweiten Ampel rechts abbiegen auf Niederkasseler Lohweg“  ⟵ „In 500 Metern Rechts auf Niederkasseler Lohweg abbiegen.“
+#14    83 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Niederkasseler Lohweg abbiegen.“
+#14    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Niederkasseler Lohweg abbiegen.“
+#15   211 m  „In 200 Metern Rechts auf Sportstraße abbiegen.“
+#15    45 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Sportstraße abbiegen.“
+#16   177 m  „Am Ende der Straße links abbiegen auf Amboßstraße“  ⟵ „In 200 Metern Links auf Amboßstraße abbiegen.“
+#16    64 m  „Jetzt links abbiegen.“  ⟵ „Links auf Amboßstraße abbiegen. Dann befindet sich das Ziel auf der linken Seite.“
+#17    28 m  „Das Ziel befindet sich auf der linken Seite.“

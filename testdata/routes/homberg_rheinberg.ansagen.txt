@@ -1,0 +1,36 @@
+# homberg_rheinberg – 14,7 km, 15 Abschnitte
+#0    70 m  „Auf Hubertusplatz Richtung Süden fahren. Dann Rechts abbiegen, um auf Hubertusplatz zu bleiben.“
+#1     0 m  „Jetzt rechts abbiegen.“  (an der Kreuzung)
+#1   127 m  „Am Ende der Straße rechts abbiegen auf Kirchstraße“  ⟵ „In 100 Metern Rechts auf Kirchstraße abbiegen.“
+#1    45 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Kirchstraße abbiegen.“
+#2  1195 m  „In 1,2 Kilometern rechts auf Königsberger Straße abbiegen.“  ⟵ „einen Kilometer weiter der Route folgen.“
+#2   400 m  „In 400 Metern Rechts abbiegen.“  ⟵ „In 400 Metern Rechts auf Königsberger Straße abbiegen.“
+#2    48 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Königsberger Straße abbiegen.“
+#3   230 m  „Am Ende der Straße links abbiegen auf Rheindeichstraße“  ⟵ „In 200 Metern Links auf Rheindeichstraße abbiegen.“
+#3    52 m  „Jetzt links abbiegen.“  ⟵ „Links auf Rheindeichstraße, L 287 abbiegen.“
+#4  2053 m  „In ungefähr 2 Kilometern rechts auf die Auffahrt A 42 Richtung Kamp-Lintfort fahren.“  ⟵ „2 Kilometer weiter der Route folgen.“
+#4   400 m  „In 400 Metern rechts auf die Auffahrt A 42 Richtung Kamp-Lintfort fahren.“  ⟵ „In 400 Metern Auf die Auffahrt nach rechts auf A 42 abbiegen.“
+#4   127 m  „Rechts auf die Auffahrt A 42 Richtung Kamp-Lintfort fahren.“  ⟵ „Auf die Auffahrt nach rechts auf A 42 abbiegen in Richtung Kamp-Lintfort.“
+#5  3671 m  „Ungefähr 4 Kilometer weiter auf der A 42 fahren.“  ⟵ „4 Kilometer weiter der Route folgen.“
+#5  1500 m  „In 1,5 Kilometern An der Ausfahrt 2 abfahren, Richtung Moers.“  ⟵ „In 1,5 Kilometern An der Ausfahrt 2 abfahren.“
+#5   800 m  –  (Autobahn, schon bei 2 km angesagt)  ⟵ „In 800 Metern An der Ausfahrt 2 abfahren in Richtung Moers, Rheinberg.“
+#5   186 m  „An der Ausfahrt 2 abfahren.“  ⟵ „An der Ausfahrt 2 abfahren. Dann Links abbiegen.“
+#6   238 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Rheinberger Straße, L 137 abbiegen. Dann weiter auf L 137.“
+#6    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Rheinberger Straße, L 137 abbiegen. Dann weiter auf L 137.“
+#7  3765 m  „In ungefähr 4 Kilometern links auf Alte Landstraße abbiegen.“  ⟵ „4 Kilometer weiter auf L 137.“
+#7   400 m  „In 400 Metern Links abbiegen.“  ⟵ „In 400 Metern Links auf Alte Landstraße abbiegen.“
+#7   132 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Alte Landstraße, K 35 abbiegen.“
+#7    89 m  „Jetzt links abbiegen.“  ⟵ „Links auf Alte Landstraße, K 35 abbiegen.“
+#8  1957 m  „In 2 Kilometern im Kreisverkehr die erste Ausfahrt nehmen auf Bahnhofstraße.“  ⟵ „2 Kilometer weiter der Route folgen.“
+#8   400 m  „In 400 Metern Im Kreisverkehr die erste Ausfahrt nehmen.“  ⟵ „In 400 Metern Im Kreisverkehr die erste Ausfahrt nehmen auf Bahnhofstraße.“
+#8   140 m  „Im Kreisverkehr die erste Ausfahrt nehmen.“  ⟵ „Im Kreisverkehr die erste Ausfahrt nehmen auf Bahnhofstraße.“
+#10   914 m  „In 900 Metern links auf Innenwall abbiegen.“  ⟵ „900 Meter weiter der Route folgen.“
+#10   400 m  –  (schon angekündigt)  ⟵ „In 400 Metern Links auf Innenwall abbiegen.“
+#10    75 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Innenwall abbiegen.“
+#10    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Innenwall abbiegen.“
+#11   145 m  „In 150 Metern Rechts auf Wallstege abbiegen.“  ⟵ „In 200 Metern Rechts auf Wallstege abbiegen.“
+#11    97 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Wallstege abbiegen. Dann, in 100 Metern, Rechts abbiegen.“
+#11    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Wallstege abbiegen. Dann, in 100 Metern, Rechts abbiegen.“
+#12    98 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Kamper Straße abbiegen. Dann befindet sich das Ziel auf der linken Seite.“
+#12    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Kamper Straße abbiegen. Dann befindet sich das Ziel auf der linken Seite.“
+#13     3 m  „Das Ziel befindet sich auf der linken Seite.“

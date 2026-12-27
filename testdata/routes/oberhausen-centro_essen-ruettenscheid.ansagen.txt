@@ -1,0 +1,39 @@
+# oberhausen-centro_essen-ruettenscheid – 16,2 km, 16 Abschnitte
+#0   488 m  „Direkt nach der Ampel links abbiegen auf Centroallee“  ⟵ „500 Meter Richtung Westen fahren.“
+#0   100 m  –  (schon angekündigt)  ⟵ „In 100 Metern Links auf Centroallee abbiegen.“
+#0    33 m  „Jetzt links abbiegen.“  ⟵ „Links auf Centroallee abbiegen. Dann, in 200 Metern, Rechts abbiegen.“
+#1    88 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Brüsseler Straße abbiegen. Dann Links abbiegen.“
+#1    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Brüsseler Straße abbiegen. Dann Links abbiegen.“
+#2    94 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Essener Straße, B 231 abbiegen.“
+#2    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Essener Straße, B 231 abbiegen.“
+#3   225 m  „In 225 Metern rechts abbiegen Richtung B 231.“  ⟵ „In 200 Metern In Richtung B 231 nach Rechts abbiegen.“
+#3   100 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „In Richtung B 231, Essen nach Rechts abbiegen.“
+#3    65 m  „Jetzt rechts abbiegen.“  ⟵ „In Richtung B 231, Essen nach Rechts abbiegen.“
+#4   698 m  „In 700 Metern rechts abbiegen Richtung A 40.“  ⟵ „700 Meter weiter der Route folgen.“
+#4   400 m  –  (schon angekündigt)  ⟵ „In 400 Metern In Richtung A 40 nach Rechts abbiegen.“
+#4   116 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „In Richtung A 40, Mülheim an der Ruhr nach Rechts abbiegen.“
+#4    65 m  „Jetzt rechts abbiegen.“  ⟵ „In Richtung A 40, Mülheim an der Ruhr nach Rechts abbiegen.“
+#5  2889 m  „In ungefähr 3 Kilometern rechts auf die Auffahrt A 40 Richtung Essen fahren.“  ⟵ „3 Kilometer weiter der Route folgen.“
+#5   400 m  „In 400 Metern rechts auf die Auffahrt A 40 Richtung Essen fahren.“  ⟵ „In 400 Metern Auf die Auffahrt nach rechts auf A 40 abbiegen.“
+#5   122 m  „Rechts auf die Auffahrt A 40 Richtung Essen fahren.“  ⟵ „Auf die Auffahrt nach rechts auf A 40 abbiegen in Richtung Essen.“
+#6  9116 m  „Ungefähr 9 Kilometer weiter auf der A 40 fahren.“  ⟵ „9 Kilometer weiter der Route folgen.“
+#6  3000 m  –  (auf 2 km verschoben)  ⟵ „In 3 Kilometern An der Ausfahrt 23 abfahren.“
+#6  2030 m  „In 2 Kilometern An der Ausfahrt 23 abfahren, Richtung Essen-Zentrum.“  ⟵ „In 2 Kilometern An der Ausfahrt 23 abfahren.“
+#6   800 m  –  (Autobahn, schon bei 2 km angesagt)  ⟵ „In 800 Metern An der Ausfahrt 23 abfahren in Richtung B 224, Essen-Zentrum.“
+#6   239 m  „An der Ausfahrt 23 abfahren.“  ⟵ „An der Ausfahrt 23 abfahren. Dann Auf die Auffahrt abbiegen in Richtung B 224.“
+#7   122 m  „Rechts auf die Auffahrt B 224 Richtung Essen-Zentrum fahren.“  ⟵ „Auf die Auffahrt abbiegen in Richtung B 224, Essen-Zentrum. Dann Links halten auf Holsterhauser Straße.“
+#8     9 m  „Links halten auf Holsterhauser Straße.“
+#9   199 m  „In 200 Metern Rechts auf Friedrichstraße abbiegen.“
+#9    88 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Friedrichstraße, B 224 abbiegen.“
+#9    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Friedrichstraße, B 224 abbiegen.“
+#10   324 m  „In 300 Metern Leicht nach rechts in Richtung B 224 abbiegen.“
+#10   111 m  „Leicht nach rechts in Richtung B 224 abbiegen.“  ⟵ „Leicht nach rechts in Richtung B 224, A 52 abbiegen.“
+#11  1204 m  „In 1,2 Kilometern links auf Martinstraße abbiegen.“  ⟵ „einen Kilometer weiter auf B 224.“
+#11   400 m  „In 400 Metern Links abbiegen.“  ⟵ „In 400 Metern Links auf Martinstraße abbiegen.“
+#11   105 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Martinstraße, L 20 abbiegen. Dann, in 200 Metern, Rechts abbiegen.“
+#11    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Martinstraße, L 20 abbiegen. Dann, in 200 Metern, Rechts abbiegen.“
+#12   101 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Rüttenscheider Straße abbiegen. Dann, in 90 Metern, Links abbiegen.“
+#12    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Rüttenscheider Straße abbiegen. Dann, in 90 Metern, Links abbiegen.“
+#13    74 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links abbiegen. Dann wird das Ziel erreicht.“
+#13    65 m  „Jetzt links abbiegen, dann wird das Ziel erreicht.“  ⟵ „Links abbiegen. Dann wird das Ziel erreicht.“
+#14    20 m  „Sie haben Ihr Ziel erreicht.“

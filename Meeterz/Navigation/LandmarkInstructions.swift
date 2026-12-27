@@ -297,7 +297,7 @@ enum MotorwayPhrases {
             tail = String(head[range.lowerBound...])
             head = String(head[..<range.lowerBound])
         }
-        let prefix = firstMatch(#"^In [0-9.,]+ (Metern|Kilometern|Kilometer|Meter)"#, in: head)
+        let prefix = firstMatch(#"^In ([0-9.,]+|einem|einen) (Metern|Kilometern|Kilometer|Meter)"#, in: head)
         var core = [side, "auf die Auffahrt", code].compactMap { $0 }.joined(separator: " ")
         // Ein Ziel genügt, und nie die Autobahn selbst („Auffahrt A 40 Richtung A 40“, 04.11.)
         if let target = targets.first(where: { $0.replacingOccurrences(of: " ", with: "") != code.replacingOccurrences(of: " ", with: "") }) {

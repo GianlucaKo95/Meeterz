@@ -26,6 +26,8 @@ class AnnouncementReplayTest {
     private val out = File("build/replay").apply { mkdirs() }
 
     @Test fun replayMatchesExpectation() {
+        // Wie auf einem deutschen Handy – einige Regeln (Abbiegespur, „rechts abbiegen Richtung …“) gelten nur auf Deutsch
+        java.util.Locale.setDefault(java.util.Locale.GERMANY)
         val files = routes.listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedBy { it.name }
         if (files.isEmpty()) fail("Keine Routen in ${routes.absolutePath}")
         val problems = mutableListOf<String>()

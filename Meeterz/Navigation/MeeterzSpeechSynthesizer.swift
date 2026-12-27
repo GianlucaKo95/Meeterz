@@ -840,7 +840,8 @@ enum MotorwayDirection {
     /// „…, Richtung Köln“ / „in Richtung Köln, Krefeld“ weg – die Richtung stand schon in der ersten Ansage
     static func withoutDirection(_ text: String) -> String {
         let word = #"[\p{Lu}0-9][\p{L}0-9\-]*"#
-        let name = "\(word)(?: \(word))*"
+        // Auch „Mülheim an der Ruhr“, „Frankfurt am Main“ (27.12.: „Richtung A 40 an der Ruhr“)
+        let name = "\(word)(?:(?: (?:an|am|im|in|bei|der|den|dem|ob|vor|auf|zum|zur|unter))* \(word))*"
         return repairFragments(in: text).replacingOccurrences(of: ",? (?:in )?Richtung \(name)(?:, \(name))*", with: "",
                                                                options: .regularExpression)
     }
@@ -854,7 +855,8 @@ enum MotorwayDirection {
     /// „Richtung Arnhem, Hannover“ → „Richtung Arnhem“: alle Ziele des Schilds vorzulesen dauerte zu lang (04.11.)
     static func firstTargetOnly(in text: String) -> String {
         let word = #"[\p{Lu}0-9][\p{L}0-9\-]*"#
-        let name = "\(word)(?: \(word))*"
+        // Auch „Mülheim an der Ruhr“, „Frankfurt am Main“ (27.12.: „Richtung A 40 an der Ruhr“)
+        let name = "\(word)(?:(?: (?:an|am|im|in|bei|der|den|dem|ob|vor|auf|zum|zur|unter))* \(word))*"
         return repairFragments(in: text).replacingOccurrences(of: "(Richtung \(name))(?:, \(name))+", with: "$1",
                                                                options: .regularExpression)
     }

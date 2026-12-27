@@ -1,0 +1,58 @@
+name: Routen-Testdaten
+# Holt für die Ansagen-Nachfahrt (AnnouncementReplayTest) echte Mapbox-Routen – mit denselben Optionen wie die App
+# (applyDefaultNavigationOptions, Deutsch, metrisch) – und legt sie im Branch „route-fixtures“ ab. Von dort kommen sie
+# nach testdata/routes/ ins Repo (bewusst eingecheckt: Tests laufen ohne Netz und immer gegen dieselbe Route).
+on:
+  workflow_dispatch:
+    inputs:
+      routes:
+        description: "name=lng,lat;lng,lat|name=… (leer = Standardliste)"
+        default: ""
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Routen abfragen
+        env:
+          TOKEN: ${{ secrets.MAPBOX_PUBLIC_TOKEN }}
+          ROUTES: ${{ inputs.routes }}
+        run: |
+          mkdir -p out
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.parse
+          default = {
+              "duisburg-hbf_duesseldorf-seestern": "6.7756,51.4297;6.7329,51.2396",
+              "moers_duisburg-innenhafen": "6.6268,51.4516;6.7653,51.4380",
+              "duisburg_venlo": "6.7653,51.4380;6.1720,51.3704",
+              "krefeld_koeln-dom": "6.5623,51.3331;6.9583,50.9413",
+              "duesseldorf-altstadt_flughafen": "6.7735,51.2277;6.7668,51.2895",
+              "homberg_rheinberg": "6.6935,51.4560;6.6006,51.5459",
+              "oberhausen-centro_essen-ruettenscheid": "6.8786,51.4930;7.0050,51.4330",
+          }
+          raw = os.environ.get("ROUTES", "").strip()
+          routes = dict(x.split("=", 1) for x in raw.split("|")) if raw else default
+          q = urllib.parse.urlencode({
+              "access_token": os.environ["TOKEN"], "alternatives": "false", "geometries": "polyline6", "overview": "full",
+              "steps": "true", "continue_straight": "true", "roundabout_exits": "true", "voice_instructions": "true",
+              "banner_instructions": "true", "voice_units": "metric", "language": "de",
+              "annotations": "congestion_numeric,maxspeed,speed,duration,distance,closure"})
+          for name, coords in routes.items():
+              d = json.load(urllib.request.urlopen(f"https://api.mapbox.com/directions/v5/mapbox/driving-traffic/{coords}?{q}"))
+              # Nur was die Ansage-Regeln brauchen – Token und Abfrage-Kennung raus, Geometrie/Annotationen gekürzt
+              d.pop("uuid", None)
+              for r in d["routes"]:
+                  r.pop("geometry", None)
+                  for leg in r["legs"]: leg.pop("annotation", None)
+              json.dump(d, open(f"out/{name}.json", "w"), ensure_ascii=False, indent=1)
+              steps = d["routes"][0]["legs"][0]["steps"]
+              print(f"{name}: {d['routes'][0]['distance']/1000:.1f} km, {len(steps)} Abschnitte")
+          PY
+      - name: Ergebnis veröffentlichen
+        run: |
+          cd out
+          git init -q; git checkout -q -b route-fixtures
+          git config user.name "meeterz-ci"; git config user.email "ci@users.noreply.github.com"
+          git add .; git commit -qm "Routen-Testdaten"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" route-fixtures

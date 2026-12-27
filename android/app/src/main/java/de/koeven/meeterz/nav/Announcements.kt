@@ -109,7 +109,8 @@ object ThenInstructions {
     /** Bis zu diesem Abstand wird eine zweite Abbiegung ohne eigene Vorankündigung mit angesagt */
     const val UNWARNED_GAP = 300.0
 
-    fun apply(text: String, leg: LegState): String {
+    /** [last]: letzte Ansage vor der Abbiegung – nur dort kommt die zweite Abbiegung ohne Vorankündigung dazu */
+    fun apply(text: String, leg: LegState, last: Boolean = true): String {
         val first = leg.upcoming ?: return text
         if (leg.current.type == ManeuverType.DEPART) return text
         val hasThen = THEN.containsMatchIn(text)
@@ -120,7 +121,7 @@ object ThenInstructions {
         val direction = LandmarkInstructions.directionText(second.direction)
         // Zweite Abbiegung ohne eigene Vorankündigung (Mapbox sagt dort nur die letzte, und die kommt erst kurz davor als
         // „Jetzt links abbiegen“) – dann gehört sie hierher, auch mit mehr Abstand (Moers, 27.12. 14:57)
-        if (isTurn(first) && direction != null && first.distance > MAX_GAP && first.distance <= UNWARNED_GAP && first.voice.size <= 1) {
+        if (last && isTurn(first) && direction != null && first.distance > MAX_GAP && first.distance <= UNWARNED_GAP && first.voice.size <= 1) {
             val at = if (first.junctions.drop(1).any { it.trafficSignal }) "an der Ampel " else ""
             return withoutThen(text).trimEnd('.', ' ') + ", dann $at$direction abbiegen."
         }
@@ -547,7 +548,7 @@ class Announcer {
         text = MotorwayDirection.firstTargetOnly(text)
         text = RoadNames.dropCodes(text, leg)
         text = RoadNames.dropEuropeanCodes(text, leg)
-        text = ThenInstructions.apply(text, leg)
+        text = ThenInstructions.apply(text, leg, last = position.last)
         if (!position.first) leg.upcoming?.let { text = StepAnnouncements.withoutStreet(text, it.names.firstOrNull(), it.codes.firstOrNull()) }
         text = FinalTurn.apply(text, instruction, leg)
         text = TurnPhrases.polish(text)

@@ -414,7 +414,7 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
         // Autobahnen mit A-Nummer, nie mit der Europastraße („A 3“, nicht „A 3/E 35“ oder „E 35“)
         text = RoadNames.dropEuropeanCodes(in: text, legProgress: legProgress)
         // „Jetzt rechts abbiegen, dann links abbiegen“ nur, wenn die zweite Abbiegung sofort folgt
-        text = ThenInstructions.apply(to: text, legProgress: legProgress)
+        text = ThenInstructions.apply(to: text, legProgress: legProgress, isLast: position.last)
         // Straßenname nur in der ersten Ansage einer Abbiegung
         if !position.first, let next = legProgress.upcomingStep {
             text = StepAnnouncements.withoutStreet(text, name: next.names?.first, code: next.codes?.first)

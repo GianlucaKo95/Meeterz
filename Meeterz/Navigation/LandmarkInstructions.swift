@@ -136,7 +136,8 @@ enum ThenInstructions {
     /// Bis zu diesem Abstand wird eine zweite Abbiegung ohne eigene Vorankündigung mit angesagt
     static let unwarnedGap: Double = 300
 
-    static func apply(to text: String, legProgress: RouteLegProgress) -> String {
+    /// `isLast`: letzte Ansage vor der Abbiegung – nur dort kommt die zweite Abbiegung ohne Vorankündigung dazu
+    static func apply(to text: String, legProgress: RouteLegProgress, isLast: Bool = true) -> String {
         guard VoiceCatalog.language == "de", let first = legProgress.upcomingStep else { return text }
         // Abfahrtsansage („Auf Waldstraße Richtung Westen fahren. Dann links abbiegen …“): Hier beschreibt der erste
         // Satz das Losfahren und „Dann …“ schon die erste Abbiegung – nicht die zweite. Nicht anfassen (29.10.: sonst
@@ -149,7 +150,7 @@ enum ThenInstructions {
         guard let second = legProgress.followOnStep, isTurn(second) else { return hasThen ? withoutThen(text) : text }
         // Zweite Abbiegung ohne eigene Vorankündigung (Mapbox sagt dort nur die letzte, und die kommt erst kurz davor als
         // „Jetzt links abbiegen“) – dann gehört sie hierher, auch mit mehr Abstand (Moers, 27.12. 14:57)
-        if isTurn(first), first.distance > maxGap, first.distance <= unwarnedGap,
+        if isLast, isTurn(first), first.distance > maxGap, first.distance <= unwarnedGap,
            (first.instructionsSpokenAlongStep?.count ?? 0) <= 1,
            let direction = LandmarkInstructions.directionText(second.maneuverDirection) {
             let at = (first.intersections ?? []).dropFirst().contains { $0.trafficSignal == true } ? "an der Ampel " : ""

@@ -6,7 +6,7 @@ struct MainView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var colorScheme
 
-    /// Kartenart wie in CarPlay: „satellite“ (Mapbox-Luftbild), „classic“ (Mapbox-Karte), „flyover“ (Apple, experimentell)
+    /// Kartenart wie in CarPlay: „satellite“ (Mapbox-Luftbild), „classic“ (Mapbox-Karte), „flyover“ (Apple, nur freie Fahrt)
     @AppStorage("map.style") private var mapStyleKey = "satellite"
     private var flyover: Bool { mapStyleKey == "flyover" }
     private func setMapStyle(_ key: String) {
@@ -63,7 +63,7 @@ struct MainView: View {
 
         ZStack(alignment: .top) {
             if flyover {
-                // Flyover (experimentell): Apples fotorealistische 3D-Städte
+                // Flyover (nur freie Fahrt): Apples fotorealistische 3D-Städte
                 FlyoverMapView(plannedMeetup: $plannedMeetup, droppedPin: $droppedPin, onLongPress: { dropPin(at: $0) }, threeD: threeD, recenterTick: recenterTick, zoomSteps: zoomSteps)
                     .simultaneousGesture(TapGesture().onEnded { toggleChrome() })
             } else {
@@ -539,7 +539,7 @@ struct MainView: View {
                         Label("Klassische Karte", systemImage: mapStyleKey == "classic" ? "checkmark" : "map")
                     }
                     Button { setMapStyle("flyover") } label: {
-                        Label("Flyover (experimentell)", systemImage: flyover ? "checkmark" : "building.2")
+                        Label("Flyover (nur freie Fahrt)", systemImage: flyover ? "checkmark" : "building.2")
                     }
                 }
                 Section("Ansicht") {

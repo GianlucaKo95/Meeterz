@@ -574,7 +574,7 @@ struct FriendsView: View {
             Toggle("3D-Ansicht", isOn: Binding(get: { mapThreeD }, set: { MapPreferences.setThreeD($0) }))
                 .tint(Theme.accent)
         } footer: {
-            Text("Gilt für iPhone und CarPlay gleichermaßen und sofort, auch während der Fahrt – egal wo du umschaltest. Satellit: Luftbild mit 3D-Gebäuden. Flyover (experimentell) zeigt Apples fotorealistisches 3D-Bild, kann aber ruckeln und Route oder Pfeil leicht versetzt zeigen.")
+            Text("Gilt für iPhone und CarPlay gleichermaßen und sofort, auch während der Fahrt – egal wo du umschaltest. Satellit: Luftbild mit 3D-Gebäuden. Flyover zeigt Apples fotorealistisches 3D-Bild in der freien Fahrt; startest du eine Navigation, wechselt die Karte automatisch auf Satellit und danach wieder zurück.")
         }
         .listRowBackground(Theme.panel)
         Section {

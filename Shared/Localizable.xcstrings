@@ -6487,52 +6487,6 @@
         }
       }
     },
-    "Apple Flyover (experimentell)": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Flyover (experimentell)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Flyover (experimental)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Flyover (expérimental)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Flyover (experimental)"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Flyover (experimental)"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Flyover (deneysel)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Flyover (sperimentale)"
-          }
-        }
-      }
-    },
     "Arbeit": {
       "localizations": {
         "de": {
@@ -12283,52 +12237,6 @@
         }
       }
     },
-    "Flyover (experimentell)": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flyover (experimentell)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flyover (experimental)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flyover (expérimental)"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flyover (experimental)"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flyover (experimental)"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flyover (deneysel)"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flyover (sperimentale)"
-          }
-        }
-      }
-    },
     "Fortbewegung: %@": {
       "localizations": {
         "de": {
@@ -14027,52 +13935,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vale per tutti i percorsi, anche in CarPlay e per il piano di ricarica. Se una destinazione è raggiungibile solo con pedaggio o traghetto, Meeterz usa il percorso normale e ti avvisa."
-          }
-        }
-      }
-    },
-    "Gilt für iPhone und CarPlay gleichermaßen und sofort, auch während der Fahrt – egal wo du umschaltest. Satellit: Luftbild mit 3D-Gebäuden. Flyover (experimentell) zeigt Apples fotorealistisches 3D-Bild, kann aber ruckeln und Route oder Pfeil leicht versetzt zeigen.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gilt für iPhone und CarPlay gleichermaßen und sofort, auch während der Fahrt – egal wo du umschaltest. Satellit: Luftbild mit 3D-Gebäuden. Flyover (experimentell) zeigt Apples fotorealistisches 3D-Bild, kann aber ruckeln und Route oder Pfeil leicht versetzt zeigen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Applies to iPhone and CarPlay alike, immediately, even while driving – wherever you switch. Satellite: aerial imagery with 3D buildings. Flyover (experimental) shows Apple’s photorealistic 3D view but may stutter and show the route or arrow slightly offset."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "S’applique à l’iPhone et à CarPlay, immédiatement, même en route – où que tu changes. Satellite : vue aérienne avec bâtiments 3D. Flyover (expérimental) affiche la 3D photoréaliste d’Apple, mais peut saccader et décaler légèrement l’itinéraire ou la flèche."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se aplica a iPhone y CarPlay por igual y al instante, incluso conduciendo, cambies donde cambies. Satélite: imagen aérea con edificios 3D. Flyover (experimental) muestra la imagen 3D fotorrealista de Apple, pero puede ir a saltos y mostrar la ruta o la flecha algo desplazadas."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aplica-se ao iPhone e ao CarPlay de imediato, mesmo durante a viagem – onde quer que mudes. Satélite: imagem aérea com edifícios 3D. Flyover (experimental) mostra a imagem 3D fotorrealista da Apple, mas pode engasgar e mostrar a rota ou a seta ligeiramente desviadas."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhone ve CarPlay için anında, sürüş sırasında da geçerlidir – nerede değiştirirsen değiştir. Uydu: 3B binalı hava görüntüsü. Flyover (deneysel) Apple’ın fotogerçekçi 3B görüntüsünü gösterir, ancak takılabilir ve rotayı veya oku biraz kaymış gösterebilir."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vale per iPhone e CarPlay allo stesso modo e subito, anche durante la guida, ovunque tu cambi. Satellite: immagine aerea con edifici 3D. Flyover (sperimentale) mostra la vista 3D fotorealistica di Apple, ma può scattare e mostrare percorso o freccia leggermente spostati."
           }
         }
       }
@@ -46294,6 +46156,144 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rispondi sul passeggero"
+          }
+        }
+      }
+    },
+    "Apple Flyover (nur freie Fahrt)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Flyover (nur freie Fahrt)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Flyover (free drive only)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Flyover (conduite libre uniquement)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Flyover (solo conducción libre)"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Flyover (apenas condução livre)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Flyover (yalnızca serbest sürüş)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Flyover (solo guida libera)"
+          }
+        }
+      }
+    },
+    "Flyover (nur freie Fahrt)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flyover (nur freie Fahrt)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flyover (free drive only)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flyover (conduite libre uniquement)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flyover (solo conducción libre)"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flyover (apenas condução livre)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flyover (yalnızca serbest sürüş)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flyover (solo guida libera)"
+          }
+        }
+      }
+    },
+    "Gilt für iPhone und CarPlay gleichermaßen und sofort, auch während der Fahrt – egal wo du umschaltest. Satellit: Luftbild mit 3D-Gebäuden. Flyover zeigt Apples fotorealistisches 3D-Bild in der freien Fahrt; startest du eine Navigation, wechselt die Karte automatisch auf Satellit und danach wieder zurück.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gilt für iPhone und CarPlay gleichermaßen und sofort, auch während der Fahrt – egal wo du umschaltest. Satellit: Luftbild mit 3D-Gebäuden. Flyover zeigt Apples fotorealistisches 3D-Bild in der freien Fahrt; startest du eine Navigation, wechselt die Karte automatisch auf Satellit und danach wieder zurück."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to iPhone and CarPlay alike, immediately, even while driving – wherever you switch. Satellite: aerial imagery with 3D buildings. Flyover shows Apple’s photorealistic 3D view during free drive; when you start navigation, the map switches to Satellite automatically and back afterwards."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S’applique à l’iPhone et à CarPlay, immédiatement, même en route – où que tu changes. Satellite : vue aérienne avec bâtiments 3D. Flyover affiche la 3D photoréaliste d’Apple en conduite libre ; quand tu lances un guidage, la carte passe automatiquement en Satellite, puis revient ensuite."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se aplica a iPhone y CarPlay por igual y al instante, incluso conduciendo, cambies donde cambies. Satélite: imagen aérea con edificios 3D. Flyover muestra la imagen 3D fotorrealista de Apple en conducción libre; al iniciar una navegación, el mapa cambia automáticamente a Satélite y después vuelve."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplica-se ao iPhone e ao CarPlay de imediato, mesmo durante a viagem – onde quer que mudes. Satélite: imagem aérea com edifícios 3D. Flyover mostra a imagem 3D fotorrealista da Apple em condução livre; ao iniciares uma navegação, o mapa muda automaticamente para Satélite e depois volta."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone ve CarPlay için anında, sürüş sırasında da geçerlidir – nerede değiştirirsen değiştir. Uydu: 3B binalı hava görüntüsü. Flyover serbest sürüşte Apple’ın fotogerçekçi 3B görüntüsünü gösterir; navigasyon başlattığında harita otomatik olarak Uydu’ya geçer ve sonra geri döner."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vale per iPhone e CarPlay allo stesso modo e subito, anche durante la guida, ovunque tu cambi. Satellite: immagine aerea con edifici 3D. Flyover mostra la vista 3D fotorealistica di Apple durante la guida libera; quando avvii una navigazione, la mappa passa automaticamente a Satellite e poi torna indietro."
           }
         }
       }

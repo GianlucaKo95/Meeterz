@@ -271,7 +271,7 @@ final class CarPlayController: NSObject {
         let template = CPListTemplate(title: String(localized: "Kartenansicht"), sections: [
             CPListSection(items: [styleItem("satellite", String(localized: "Satellit"), "globe.europe.africa.fill"),
                                   styleItem("classic", String(localized: "Klassisch"), "map.fill"),
-                                  styleItem("flyover", String(localized: "Apple Flyover (experimentell)"), "building.2.fill")],
+                                  styleItem("flyover", String(localized: "Apple Flyover (nur freie Fahrt)"), "building.2.fill")],
                           header: String(localized: "Karte"), sectionIndexTitle: nil),
             CPListSection(items: [viewItem(true), viewItem(false)], header: String(localized: "Ansicht"), sectionIndexTitle: nil),
             // CarPlay erlaubt nur vier Kartenknöpfe – die Ausrichtung sitzt deshalb hier statt in einem eigenen Knopf

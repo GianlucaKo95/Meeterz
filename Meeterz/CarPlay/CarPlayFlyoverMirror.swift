@@ -125,7 +125,7 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
             routeView.layer.addSublayer(layer)
         }
         arrowLayer.contents = Self.arrowImage.cgImage
-        arrowLayer.bounds = CGRect(x: 0, y: 0, width: 52, height: 52)
+        arrowLayer.bounds = CGRect(origin: .zero, size: Self.arrowImage.size)
         // Weit nach vorn: gekippt ragt sonst die hintere Hälfte des Pfeils „unter“ die Routenlinie
         arrowLayer.zPosition = 1_000
         arrowLayer.contentsScale = UIScreen.main.scale
@@ -714,7 +714,12 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
         arrow.transform = CGAffineTransform(rotationAngle: CGFloat((course - cameraHeading) * .pi / 180))
     }
 
+    /// Derselbe Pfeil wie auf der Mapbox-Karte (CarPlay-Puck in 80 %), damit er beim Kartenwechsel gleich aussieht
     static let arrowImage: UIImage = {
+        if let puck = Puck2DConfiguration.navigationCarPlayDefault.bearingImage {
+            let size = CGSize(width: puck.size.width * 0.8, height: puck.size.height * 0.8)
+            return UIGraphicsImageRenderer(size: size).image { _ in puck.draw(in: CGRect(origin: .zero, size: size)) }
+        }
         let size = CGSize(width: 52, height: 52)
         return UIGraphicsImageRenderer(size: size).image { ctx in
             let c = ctx.cgContext

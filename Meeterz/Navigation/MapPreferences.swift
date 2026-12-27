@@ -12,7 +12,7 @@ enum MapPreferences {
             switch self {
             case .satellite: String(localized: "Satellit")
             case .classic: String(localized: "Klassisch")
-            case .flyover: String(localized: "Apple Flyover (experimentell)")
+            case .flyover: String(localized: "Apple Flyover (nur freie Fahrt)")
             }
         }
     }

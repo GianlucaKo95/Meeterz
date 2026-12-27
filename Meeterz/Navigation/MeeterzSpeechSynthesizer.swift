@@ -796,7 +796,7 @@ enum MotorwayDirection {
             $0.distanceAlongStep > distanceAlongStep + 1 && $0.distanceAlongStep <= MotorwayTiming.deferAbove
         }
         if spokenBefore { return shortExit(withoutDirection(text)) }
-        guard let first = split(legProgress)?.target ?? joinFragments(next.destinations ?? []).first else { return nil }
+        guard let first = branchTarget(legProgress) ?? joinFragments(next.destinations ?? []).first else { return nil }
         // Mapbox' eigene Richtung kommt zerstückelt („in Richtung Duisburg, -Baerl“) und deckte sich dann nicht mit
         // unserer – beide standen hintereinander (04.11.). Erst reparieren, dann vergleichen.
         let text = splitTarget(in: repairFragments(in: text), legProgress: legProgress)
@@ -863,9 +863,15 @@ enum MotorwayDirection {
         return (side, target)
     }
 
+    /// Ziel des Zweigs – nur wenn das Schild der Abfahrt mehrere nennt (ein einzelnes wie „Düsseldorf Flughafen“ bleibt)
+    static func branchTarget(_ leg: RouteLegProgress) -> String? {
+        guard let ramp = leg.upcomingStep, joinFragments(ramp.destinations ?? []).count >= 2 else { return nil }
+        return split(leg)?.target
+    }
+
     /// „Richtung Köln, Arnheim“ → Richtung des Zweigs (siehe `split`); sonst nur das erste Ziel
     static func splitTarget(in text: String, legProgress: RouteLegProgress) -> String {
-        guard let target = split(legProgress)?.target else { return firstTargetOnly(in: text) }
+        guard let target = branchTarget(legProgress) else { return firstTargetOnly(in: text) }
         let word = #"[\p{Lu}0-9][\p{L}0-9\-]*"#
         let name = "\(word)(?:(?: (?:an|am|im|in|bei|der|den|dem|ob|vor|auf|zum|zur|unter))* \(word))*"
         return repairFragments(in: text).replacingOccurrences(

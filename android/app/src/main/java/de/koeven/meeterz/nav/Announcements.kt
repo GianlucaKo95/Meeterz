@@ -118,7 +118,8 @@ object ThenInstructions {
         if (leg.followOn?.type == ManeuverType.ARRIVE) return text
         // Abfahrt, die sich gleich teilt: der Zweig gehört in die letzte Ansage (A 3 Köln/Arnheim, 27.12.)
         if (last) MotorwayDirection.split(leg)?.let { (side, target) ->
-            return withoutThen(text).trimEnd('.', ' ') + ", dann $side halten Richtung $target."
+            val base = withoutThen(text).trimEnd('.', ' ')
+            return base + if (base.contains(target, ignoreCase = true)) ", dann $side halten." else ", dann $side halten Richtung $target."
         }
         val second = leg.followOn
         if (second == null || !isTurn(second)) return if (hasThen) withoutThen(text) else text
@@ -383,7 +384,7 @@ object MotorwayDirection {
         if (next.type !in directionTypes || !leg.current.onMotorway) return null
         val spokenBefore = leg.current.voice.any { it.distanceAlongStep > distanceAlongStep + 1 && it.distanceAlongStep <= MotorwayTiming.DEFER_ABOVE }
         if (spokenBefore) return shortExit(withoutDirection(text))
-        val first = split(leg)?.second ?: joinFragments(next.destinations).firstOrNull() ?: return null
+        val first = branchTarget(leg) ?: joinFragments(next.destinations).firstOrNull() ?: return null
         val repaired = splitTarget(repairFragments(text), leg)
         if (fold(repaired).contains(fold(first))) return repaired
         return insert("Richtung $first", repaired)
@@ -437,9 +438,15 @@ object MotorwayDirection {
         return side to (joinFragments(fork.destinations).firstOrNull() ?: return null)
     }
 
+    /** Ziel des Zweigs – nur wenn das Schild der Abfahrt mehrere nennt (ein einzelnes wie „Düsseldorf Flughafen“ bleibt) */
+    private fun branchTarget(leg: LegState): String? {
+        val ramp = leg.upcoming ?: return null
+        return split(leg)?.second?.takeIf { joinFragments(ramp.destinations).size >= 2 }
+    }
+
     /** „Richtung Köln, Arnheim“ → Richtung des Zweigs (siehe [split]); sonst nur das erste Ziel */
     fun splitTarget(text: String, leg: LegState): String {
-        val target = split(leg)?.second ?: return firstTargetOnly(text)
+        val target = branchTarget(leg) ?: return firstTargetOnly(text)
         return repairFragments(text).replace(Regex("Richtung $NAME(?:, $NAME)*")) { "Richtung $target" }
     }
 

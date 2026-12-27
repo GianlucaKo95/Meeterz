@@ -150,7 +150,8 @@ enum ThenInstructions {
         // Abfahrt, die sich gleich teilt: der Zweig gehört in die letzte Ansage (A 3 Köln/Arnheim, 27.12.)
         if isLast, let (side, target) = MotorwayDirection.split(legProgress) {
             let base = withoutThen(text).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
-            return base + ", dann \(side) halten Richtung \(target)."
+            let known = base.range(of: target, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            return base + (known ? ", dann \(side) halten." : ", dann \(side) halten Richtung \(target).")
         }
         guard let second = legProgress.followOnStep, isTurn(second) else { return hasThen ? withoutThen(text) : text }
         // Zweite Abbiegung ohne eigene Vorankündigung (Mapbox sagt dort nur die letzte, und die kommt erst kurz davor als

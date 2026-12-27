@@ -3,7 +3,7 @@
 #1    49 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Sankt-Anton-Straße abbiegen.“
 #2   375 m  „An der dritten Ampel rechts abbiegen auf Dampfmühlenweg“  ⟵ „In 400 Metern Rechts auf Dampfmühlenweg abbiegen.“
 #2    84 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Dampfmühlenweg abbiegen. Dann Links abbiegen.“
-#2    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Dampfmühlenweg abbiegen. Dann Links abbiegen.“
+#2    65 m  „Jetzt rechts abbiegen, dann links abbiegen.“  ⟵ „Rechts auf Dampfmühlenweg abbiegen. Dann Links abbiegen.“
 #3    77 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Rheinstraße abbiegen.“
 #3    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Rheinstraße abbiegen.“
 #4   850 m  „In 850 Metern rechts auf Sprödentalstraße abbiegen.“  ⟵ „900 Meter weiter der Route folgen.“
@@ -39,7 +39,7 @@
 #13   325 m  „In 350 Metern Im Kreisverkehr die zweite Ausfahrt nehmen auf Goldgasse.“  ⟵ „In 300 Metern Im Kreisverkehr die zweite Ausfahrt nehmen auf Goldgasse.“
 #13   101 m  „Im Kreisverkehr die zweite Ausfahrt nehmen.“  ⟵ „Im Kreisverkehr die zweite Ausfahrt nehmen auf Goldgasse. Dann Rechts abbiegen.“
 #15   101 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Konrad-Adenauer-Ufer, B 51 abbiegen. Dann Rechts abbiegen.“
-#15    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Konrad-Adenauer-Ufer, B 51 abbiegen. Dann Rechts abbiegen.“
+#15    65 m  „Jetzt rechts abbiegen, dann rechts abbiegen.“  ⟵ „Rechts auf Konrad-Adenauer-Ufer, B 51 abbiegen. Dann Rechts abbiegen.“
 #16    72 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Trankgasse abbiegen.“
 #16    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Trankgasse abbiegen.“
 #17   213 m  „An der nächsten Ampel links abbiegen auf Am Domhof“  ⟵ „In 200 Metern Links auf Am Domhof abbiegen.“

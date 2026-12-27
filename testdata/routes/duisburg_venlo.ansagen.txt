@@ -36,9 +36,9 @@
 #14   126 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „In Richtung Centrum-Noord nach Rechts abbiegen. Dann Im Kreisverkehr die dritte Ausfahrt nehmen.“
 #14    65 m  „Jetzt rechts abbiegen.“  ⟵ „In Richtung Centrum-Noord nach Rechts abbiegen. Dann Im Kreisverkehr die dritte Ausfahrt nehmen.“
 #15    93 m  „Auf De Beerendonck fahren und die dritte Ausfahrt auf Deken van Oppensingel nehmen.“  ⟵ „Auf De Beerendonck fahren und die dritte Ausfahrt auf Deken van Oppensingel nehmen. Dann Rechts abbiegen.“
-#17    52 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Monseigneur Boermansstraat abbiegen. Dann Links abbiegen.“
+#17    52 m  „Jetzt rechts abbiegen, dann links abbiegen.“  ⟵ „Rechts auf Monseigneur Boermansstraat abbiegen. Dann Links abbiegen.“
 #18    56 m  „Jetzt links abbiegen, dann rechts abbiegen.“  ⟵ „Links auf Van Cleefstraat, van Cleefstraat abbiegen. Dann Rechts abbiegen.“
-#19    49 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Ruijs de Beerenbrouckstraat abbiegen. Dann Links abbiegen.“
+#19    49 m  „Jetzt rechts abbiegen, dann links abbiegen.“  ⟵ „Rechts auf Ruijs de Beerenbrouckstraat abbiegen. Dann Links abbiegen.“
 #20    52 m  „Jetzt links abbiegen, dann rechts abbiegen.“  ⟵ „Links auf Prinses Beatrixstraat abbiegen. Dann Rechts abbiegen.“
 #21    44 m  „Jetzt rechts abbiegen, dann links abbiegen.“  ⟵ „Rechts abbiegen. Dann Links abbiegen.“
 #22    27 m  „Jetzt links abbiegen, dann wird das Ziel erreicht.“  ⟵ „Links abbiegen. Dann wird das Ziel erreicht.“

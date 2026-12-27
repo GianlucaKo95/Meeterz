@@ -30,7 +30,7 @@
 #10    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Innenwall abbiegen.“
 #11   145 m  „In 150 Metern Rechts auf Wallstege abbiegen.“  ⟵ „In 200 Metern Rechts auf Wallstege abbiegen.“
 #11    97 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Wallstege abbiegen. Dann, in 100 Metern, Rechts abbiegen.“
-#11    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Wallstege abbiegen. Dann, in 100 Metern, Rechts abbiegen.“
+#11    65 m  „Jetzt rechts abbiegen, dann rechts abbiegen.“  ⟵ „Rechts auf Wallstege abbiegen. Dann, in 100 Metern, Rechts abbiegen.“
 #12    98 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Kamper Straße abbiegen. Dann befindet sich das Ziel auf der linken Seite.“
 #12    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Kamper Straße abbiegen. Dann befindet sich das Ziel auf der linken Seite.“
 #13     3 m  „Das Ziel befindet sich auf der linken Seite.“

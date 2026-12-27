@@ -3,7 +3,7 @@
 #0   100 m  –  (schon angekündigt)  ⟵ „In 100 Metern Links auf Centroallee abbiegen.“
 #0    33 m  „Jetzt links abbiegen.“  ⟵ „Links auf Centroallee abbiegen. Dann, in 200 Metern, Rechts abbiegen.“
 #1    88 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Brüsseler Straße abbiegen. Dann Links abbiegen.“
-#1    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Brüsseler Straße abbiegen. Dann Links abbiegen.“
+#1    65 m  „Jetzt rechts abbiegen, dann an der Ampel links abbiegen.“  ⟵ „Rechts auf Brüsseler Straße abbiegen. Dann Links abbiegen.“
 #2    94 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Essener Straße, B 231 abbiegen.“
 #2    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Essener Straße, B 231 abbiegen.“
 #3   225 m  „In 225 Metern rechts abbiegen Richtung B 231.“  ⟵ „In 200 Metern In Richtung B 231 nach Rechts abbiegen.“
@@ -31,9 +31,9 @@
 #11  1204 m  „In 1,2 Kilometern links auf Martinstraße abbiegen.“  ⟵ „einen Kilometer weiter auf B 224.“
 #11   400 m  „In 400 Metern Links abbiegen.“  ⟵ „In 400 Metern Links auf Martinstraße abbiegen.“
 #11   105 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Martinstraße, L 20 abbiegen. Dann, in 200 Metern, Rechts abbiegen.“
-#11    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Martinstraße, L 20 abbiegen. Dann, in 200 Metern, Rechts abbiegen.“
+#11    65 m  „Jetzt links abbiegen, dann an der Ampel rechts abbiegen.“  ⟵ „Links auf Martinstraße, L 20 abbiegen. Dann, in 200 Metern, Rechts abbiegen.“
 #12   101 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Rüttenscheider Straße abbiegen. Dann, in 90 Metern, Links abbiegen.“
-#12    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Rüttenscheider Straße abbiegen. Dann, in 90 Metern, Links abbiegen.“
+#12    65 m  „Jetzt rechts abbiegen, dann links abbiegen.“  ⟵ „Rechts auf Rüttenscheider Straße abbiegen. Dann, in 90 Metern, Links abbiegen.“
 #13    74 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links abbiegen. Dann wird das Ziel erreicht.“
 #13    65 m  „Jetzt links abbiegen, dann wird das Ziel erreicht.“  ⟵ „Links abbiegen. Dann wird das Ziel erreicht.“
 #14    20 m  „Sie haben Ihr Ziel erreicht.“

@@ -25,6 +25,6 @@
 #9  1099 m  „In 1,1 Kilometern links auf Springwall abbiegen.“  ⟵ „einen Kilometer weiter der Route folgen.“
 #9   400 m  „In 400 Metern Links abbiegen.“  ⟵ „In 400 Metern Links auf Springwall abbiegen.“
 #9    97 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Springwall abbiegen. Dann, in 100 Metern, Links abbiegen.“
-#9    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Springwall abbiegen. Dann, in 100 Metern, Links abbiegen.“
+#9    65 m  „Jetzt links abbiegen, dann links abbiegen.“  ⟵ „Links auf Springwall abbiegen. Dann, in 100 Metern, Links abbiegen.“
 #10    33 m  „Jetzt links abbiegen, dann wird das Ziel erreicht.“  ⟵ „Links abbiegen. Dann wird das Ziel erreicht.“
 #11    13 m  „Sie haben Ihr Ziel erreicht.“

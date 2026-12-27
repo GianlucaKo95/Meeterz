@@ -193,6 +193,7 @@ object NavigationController : MapboxNavigationObserver {
         val nav = navigation ?: return
         announcer = Announcer()
         deferred = null
+        friendNotice = null
         // Gewählte Route als Hauptroute; Alternativen nur aus derselben Antwort (die Route ohne Autobahn ist eine eigene)
         val main = routes.getOrNull(selected) ?: routes.first()
         nav.setNavigationRoutes(listOf(main) + routes.filter { it !== main && it.responseUUID == main.responseUUID })
@@ -499,6 +500,44 @@ object NavigationController : MapboxNavigationObserver {
     val activeMode: TravelMode get() = navigation?.getNavigationRoutes()?.firstOrNull()?.directionsRoute?.routeOptions()?.profile()
         ?.let { p -> TravelMode.entries.firstOrNull { it.profile == p } } ?: TravelMode.CAR
 
+    /** Freund, zu dem ich fahre: Id, zuletzt mitgeteilte Ankunft (Unix-s), „Bin gleich da“ schon raus */
+    private data class FriendNotice(val id: String, var announced: Long, var soon: Boolean)
+    private var friendNotice: FriendNotice? = null
+
+    /**
+     * Wie iOS (NavigationCoordinator.notifyFriend): Ziel ist der aktuelle Standort eines Freundes („Hinfahren“ setzt
+     * seinen Namen als Ziel) → „Bin unterwegs zu dir – Ankunft ca. …“, ≥ 5 Min. später → neue Ankunft, 3 Min. vorher
+     * → „Bin gleich da“. Nicht bei Inkognito.
+     */
+    private fun notifyFriend(destination: Destination, etaSeconds: Long, remaining: Double) {
+        if (!de.koeven.meeterz.data.MessagesStore.autoOnTheWay) return
+        val profile = (AppState.auth.state.value as? AuthRepository.State.Ready)?.profile
+        if (profile?.isIncognito == true) return
+        val id = friendNotice?.id ?: AppState.friends.value.firstOrNull { f ->
+            val p = AppState.hub.positions.value[f.friendId] ?: return@firstOrNull false
+            val d = FloatArray(1).also { android.location.Location.distanceBetween(p.lat, p.lng, destination.lat, destination.lng, it) }[0]
+            f.isAccepted && f.displayName == destination.name && d < 300
+        }?.friendId ?: return
+        val at = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(etaSeconds * 1000))
+        val soonNow = remaining <= 180
+        val notice = friendNotice
+        val text = if (notice == null) {
+            friendNotice = FriendNotice(id, etaSeconds, soonNow)
+            if (soonNow) tr("Bin gleich da") else tr("Bin unterwegs zu dir – Ankunft ca. %@", at)
+        } else when {
+            notice.soon -> return
+            soonNow -> { notice.soon = true; tr("Bin gleich da") }
+            etaSeconds - notice.announced >= 5 * 60 -> {
+                val minutes = Math.round((etaSeconds - notice.announced) / 60.0)
+                notice.announced = etaSeconds
+                tr("Ich komme ca. %lld Min. später – neue Ankunft %@", minutes, at)
+            }
+            else -> return
+        }
+        Diag.log("Bescheid an Freund, zu dem ich fahre: $text")
+        AppState.scope.launch { AppState.messages.send(text, listOf(id), automatic = true) }
+    }
+
     /** Eigene Route für Freunde (alle 60 s, wie iOS); nicht bei Inkognito oder verborgenen Routen */
     private fun share(progress: RouteProgress, destination: Destination) {
         val now = System.currentTimeMillis()
@@ -511,6 +550,7 @@ object NavigationController : MapboxNavigationObserver {
         lastShare = now
         // Verspätung zum Treffpunkt automatisch melden (wie iOS: im Takt des Routen-Teilens)
         AppState.scope.launch { AppState.meetups.checkDelay(destination.lat, destination.lng, now / 1000 + (progress.durationRemaining + de.koeven.meeterz.ev.ChargingSession.remainingChargeTime(progress)).toLong()) }
+        notifyFriend(destination, now / 1000 + (progress.durationRemaining + de.koeven.meeterz.ev.ChargingSession.remainingChargeTime(progress)).toLong(), progress.durationRemaining)
         val profile = (AppState.auth.state.value as? AuthRepository.State.Ready)?.profile ?: return
         if (profile.routesHidden || profile.isIncognito) return
         val samples = RouteSampler.samples(RouteSampler.pieces(progress.navigationRoute.directionsRoute))

@@ -30,6 +30,12 @@ final class MessagesStore {
     private(set) var messages: [Message] = []
 
     /// Bei Verspätung von 5 Minuten oder mehr automatisch Bescheid geben (Einstellung, Standard an)
+    /// Fahre ich zum aktuellen Standort eines Freundes, bekommt er automatisch Bescheid (losgefahren, später, gleich da)
+    static var autoOnTheWay: Bool {
+        get { UserDefaults.standard.object(forKey: "messages.autoOnTheWay") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "messages.autoOnTheWay") }
+    }
+
     static var autoDelay: Bool {
         get { UserDefaults.standard.object(forKey: "messages.autoDelay") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "messages.autoDelay") }

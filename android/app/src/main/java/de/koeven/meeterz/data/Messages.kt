@@ -82,6 +82,11 @@ class MessagesStore {
     }
 
     companion object {
+        /** Fahre ich zum aktuellen Standort eines Freundes, bekommt er automatisch Bescheid (wie iOS, Standard an) */
+        var autoOnTheWay: Boolean
+            get() = AppState.appContextOrNull()?.getSharedPreferences("messages", 0)?.getBoolean("autoOnTheWay", true) ?: true
+            set(v) { AppState.appContextOrNull()?.getSharedPreferences("messages", 0)?.edit()?.putBoolean("autoOnTheWay", v)?.apply() }
+
         /** Bei Verspätung von 5 Minuten oder mehr automatisch Bescheid geben (wie iOS, Standard an) */
         var autoDelay: Boolean
             get() = AppState.appContextOrNull()?.getSharedPreferences("messages", 0)?.getBoolean("autoDelay", true) ?: true

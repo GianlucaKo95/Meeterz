@@ -46297,6 +46297,98 @@
           }
         }
       }
+    },
+    "Freunden Bescheid geben, wenn ich zu ihnen fahre": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freunden Bescheid geben, wenn ich zu ihnen fahre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let friends know when I’m driving to them"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prévenir mes amis quand je vais les rejoindre"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisar a mis amigos cuando voy hacia ellos"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisar os amigos quando vou ter com eles"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arkadaşlarımın yanına giderken onlara haber ver"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvisa gli amici quando sto andando da loro"
+          }
+        }
+      }
+    },
+    "Bin unterwegs zu dir – Ankunft ca. %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bin unterwegs zu dir – Ankunft ca. %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On my way to you – arriving around %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je suis en route vers toi – arrivée vers %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voy de camino hacia ti – llego sobre las %@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estou a caminho – chego por volta das %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sana doğru yoldayım – varış yaklaşık %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sto arrivando da te – arrivo verso le %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

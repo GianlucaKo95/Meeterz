@@ -105,6 +105,7 @@ fun SettingsScreen(onClose: () -> Unit) {
     var confirmDisconnect by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var autoDelay by remember { mutableStateOf(MessagesStore.autoDelay) }
+    var autoOnTheWay by remember { mutableStateOf(MessagesStore.autoOnTheWay) }
     var parking by remember { mutableStateOf(de.koeven.meeterz.suggest.Parking.enabled) }
     var voiceOn by remember { mutableStateOf(!NavigationController.muted) }
     var evEnabled by remember { mutableStateOf(EvSettings.enabled) }
@@ -211,6 +212,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                     }
                     GroupDivider()
                     ToggleRow(tr("Bei Verspätung automatisch Bescheid geben"), autoDelay) { autoDelay = it; MessagesStore.autoDelay = it }
+                    ToggleRow(tr("Freunden Bescheid geben, wenn ich zu ihnen fahre"), autoOnTheWay) { autoOnTheWay = it; MessagesStore.autoOnTheWay = it }
                     GroupDivider()
                     ToggleRow(tr("Meine Routen für Freunde verbergen"), p.routesHidden) { scope.launch { AppState.setHideRoutes(it) } }
                     GroupDivider()

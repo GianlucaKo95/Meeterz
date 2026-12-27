@@ -23,6 +23,7 @@ struct FriendsView: View {
     @State private var showGroupMeetup = false
     @State private var showTrips = false
     @State private var autoDelay = MessagesStore.autoDelay
+    @State private var autoOnTheWay = MessagesStore.autoOnTheWay
     @State private var evEnabled = EVSettings.enabled
     @State private var parkingEnabled = ParkingStore.enabled
     @State private var staleHours = StaleFriends.hours
@@ -404,6 +405,12 @@ struct FriendsView: View {
             Toggle("Bei Verspätung automatisch Bescheid geben", isOn: Binding(
                 get: { autoDelay },
                 set: { autoDelay = $0; MessagesStore.autoDelay = $0 }
+            ))
+            .tint(Theme.accent)
+
+            Toggle("Freunden Bescheid geben, wenn ich zu ihnen fahre", isOn: Binding(
+                get: { autoOnTheWay },
+                set: { autoOnTheWay = $0; MessagesStore.autoOnTheWay = $0 }
             ))
             .tint(Theme.accent)
 

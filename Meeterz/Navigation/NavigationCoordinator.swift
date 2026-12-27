@@ -941,6 +941,7 @@ final class NavigationCoordinator: NSObject {
 
         // Unfälle, Sperrungen, schwere Staus voraus (einmal je Ereignis)
         IncidentWatcher.shared.reset()
+        friendNotice = nil
         HazardStore.shared.reset()
         ParkingOffer.shared.reset()
         core.navigation().routeProgress
@@ -968,6 +969,7 @@ final class NavigationCoordinator: NSObject {
         let arrival = Date().addingTimeInterval(progress.durationRemaining + ChargingSession.shared.remainingChargeTime(progress))
         eta = arrival
         checkDelay(eta: arrival)
+        notifyFriend(eta: arrival, remaining: progress.durationRemaining)
         remaining = (progress.distanceRemaining, progress.durationRemaining)
         let dest = destination?.coordinate
             ?? progress.route.shape?.coordinates.last
@@ -1031,6 +1033,39 @@ final class NavigationCoordinator: NSObject {
             Task { await AppModel.shared.messages.send(text, to: AppModel.shared.meetups.partners(of: meetup), meetupId: meetup.id, automatic: true) }
             Diag.log("Verspätung gemeldet an \(meetup.otherName): +\(minutes) Min.")
         }
+    }
+
+    // MARK: Automatisch Bescheid geben (Ziel = aktueller Standort eines Freundes)
+
+    /// Freund, zu dem ich fahre: zuletzt mitgeteilte Ankunft und ob „Bin gleich da“ schon raus ist
+    @ObservationIgnored private var friendNotice: (id: UUID, announced: Date, soon: Bool)?
+
+    /// Losgefahren → „Bin unterwegs zu dir – Ankunft ca. …“, ≥ 5 Min. später → neue Ankunft, 3 Min. vorher → „Bin gleich da“.
+    /// Nur bei „Hinfahren“ zu einem Freund (Ziel-ID friend-…), nicht bei Inkognito; Android gleich (NavigationController).
+    private func notifyFriend(eta: Date, remaining: TimeInterval) {
+        guard MessagesStore.autoOnTheWay, let destination, destination.id.hasPrefix("friend-"),
+              let id = UUID(uuidString: String(destination.id.dropFirst("friend-".count))),
+              AppModel.shared.profile?.isIncognito != true else { return }
+        let soonNow = remaining <= 180
+        let text: String
+        if var notice = friendNotice, notice.id == id {
+            if notice.soon { return }
+            if soonNow {
+                text = String(localized: "Bin gleich da")
+                notice.soon = true
+            } else if eta.timeIntervalSince(notice.announced) >= 5 * 60 {
+                let minutes = Int((eta.timeIntervalSince(notice.announced) / 60).rounded())
+                text = String(localized: "Ich komme ca. \(minutes) Min. später – neue Ankunft \(ActivityFormat.time(eta))")
+                notice.announced = eta
+            } else { return }
+            friendNotice = notice
+        } else {
+            friendNotice = (id, eta, soonNow)
+            text = soonNow ? String(localized: "Bin gleich da")
+                : String(localized: "Bin unterwegs zu dir – Ankunft ca. \(ActivityFormat.time(eta))")
+        }
+        Diag.log("Bescheid an Freund, zu dem ich fahre: \(text)")
+        Task { await AppModel.shared.messages.send(text, to: [id], automatic: true) }
     }
 
     /// Modus „Bis Ankunft": Teilen endet 15 Minuten nach der geplanten Ankunft

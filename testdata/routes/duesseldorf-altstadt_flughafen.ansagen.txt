@@ -18,14 +18,14 @@
 #7  2750 m  „In ungefähr 3 Kilometern an der Ausfahrt abfahren in Richtung A 44.“  ⟵ „3 Kilometer weiter der Route folgen.“
 #7  1500 m  „In 1,5 Kilometern An der Ausfahrt abfahren in Richtung A 44.“
 #7   800 m  „In 800 Metern An der Ausfahrt abfahren in Richtung A 44.“
-#7   177 m  „An der Ausfahrt abfahren in Richtung A 44.“  ⟵ „An der Ausfahrt abfahren in Richtung A 44, A 52.“
+#7   177 m  „An der Ausfahrt abfahren in Richtung A 44, dann rechts halten Richtung Essen.“  ⟵ „An der Ausfahrt abfahren in Richtung A 44, A 52.“
 #8   218 m  „In 225 Metern Rechts halten auf A 52.“  ⟵ „In 200 Metern Rechts halten auf A 52.“
 #8   116 m  „Rechts halten auf A 52, A 44 in Richtung Essen.“  ⟵ „Rechts halten auf A 52, A 44 in Richtung Essen, Velbert.“
 #9   164 m  –  (gleich danach die nächste)  ⟵ „In 200 Metern Auf die Auffahrt leicht links auf A 44 abbiegen.“
 #9   153 m  „Links auf die Auffahrt A 44 Richtung Velbert fahren.“  ⟵ „Auf die Auffahrt leicht links auf A 44 abbiegen in Richtung Velbert, Essen.“
 #10  1271 m  „1,3 Kilometer weiter auf der A 44 fahren, Richtung Düsseldorf Flughafen.“  ⟵ „1,5 Kilometer weiter der Route folgen.“
 #10   400 m  „In 400 Metern An der Ausfahrt 31 abfahren.“  ⟵ „In 400 Metern An der Ausfahrt 31 abfahren in Richtung Düsseldorf Flughafen, Düsseldorf-Lichtenbroich.“
-#10   100 m  „An der Ausfahrt 31 abfahren.“
+#10   100 m  „An der Ausfahrt 31 abfahren, dann links halten Richtung Ankunft.“  ⟵ „An der Ausfahrt 31 abfahren.“
 #11   515 m  „In 500 Metern Links halten in Richtung Ankunft.“
 #11   166 m  „Links halten in Richtung Ankunft.“
 #12   360 m  „In 350 Metern Leicht nach rechts auf Terminal Ring abbiegen.“  ⟵ „In 400 Metern Leicht nach rechts auf Terminal Ring abbiegen.“

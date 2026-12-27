@@ -225,7 +225,7 @@ object MotorwayPhrases {
         Regex("""[.,]\s+dann[\s,]""", RegexOption.IGNORE_CASE).find(head)?.let {
             tail = head.substring(it.range.first); head = head.substring(0, it.range.first)
         }
-        val prefix = Regex("""^In [0-9.,]+ (Metern|Kilometern|Kilometer|Meter)""").find(head)?.value
+        val prefix = Regex("""^In ([0-9.,]+|einem|einen) (Metern|Kilometern|Kilometer|Meter)""").find(head)?.value
         var core = listOfNotNull(side, "auf die Auffahrt", code).joinToString(" ")
         // Ein Ziel genügt, und nie die Autobahn selbst
         targets.firstOrNull { it.replace(" ", "") != code.replace(" ", "") }?.let { core += " Richtung $it" }
@@ -360,7 +360,8 @@ object MotorwayContinuation {
 object MotorwayDirection {
     const val MAX_DISTANCE = 3200.0
     private const val WORD = """[\p{Lu}0-9][\p{L}0-9\-]*"""
-    private const val NAME = "$WORD(?: $WORD)*"
+    /** Ortsname, auch „Mülheim an der Ruhr“, „Frankfurt am Main“ (27.12.: „Richtung A 40 an der Ruhr“) */
+    private const val NAME = "$WORD(?:(?: (?:an|am|im|in|bei|der|den|dem|ob|vor|auf|zum|zur|unter))* $WORD)*"
     private val directionTypes = setOf(ManeuverType.FORK, ManeuverType.OFF_RAMP, ManeuverType.ON_RAMP, ManeuverType.USE_LANE, ManeuverType.CONTINUE, ManeuverType.MERGE)
 
     fun add(text: String, leg: LegState, distanceAlongStep: Double): String? {

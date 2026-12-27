@@ -438,10 +438,15 @@ object MotorwayDirection {
         return side to (joinFragments(fork.destinations).firstOrNull() ?: return null)
     }
 
-    /** Ziel des Zweigs – nur wenn das Schild der Abfahrt mehrere nennt (ein einzelnes wie „Düsseldorf Flughafen“ bleibt) */
+    /**
+     * Ziel des Zweigs – nur wenn das Schild der Abfahrt mehrere Ziele nennt und der Zweig auf eine Fernstraße führt
+     * („A 3: Köln, Arnheim“). „Düsseldorf Flughafen, Lichtenbroich“ und danach „Ankunft“ bleibt beim Schild der Abfahrt.
+     */
     private fun branchTarget(leg: LegState): String? {
         val ramp = leg.upcoming ?: return null
-        return split(leg)?.second?.takeIf { joinFragments(ramp.destinations).size >= 2 }
+        val fork = leg.followOn ?: return null
+        if (joinFragments(ramp.destinations).size < 2 || (fork.destinationCodes + fork.codes).isEmpty()) return null
+        return split(leg)?.second
     }
 
     /** „Richtung Köln, Arnheim“ → Richtung des Zweigs (siehe [split]); sonst nur das erste Ziel */

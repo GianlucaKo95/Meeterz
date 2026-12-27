@@ -863,9 +863,11 @@ enum MotorwayDirection {
         return (side, target)
     }
 
-    /// Ziel des Zweigs – nur wenn das Schild der Abfahrt mehrere nennt (ein einzelnes wie „Düsseldorf Flughafen“ bleibt)
+    /// Ziel des Zweigs – nur wenn das Schild der Abfahrt mehrere Ziele nennt und der Zweig auf eine Fernstraße führt
+    /// („A 3: Köln, Arnheim“). „Düsseldorf Flughafen, Lichtenbroich“ und danach „Ankunft“ bleibt beim Schild der Abfahrt.
     static func branchTarget(_ leg: RouteLegProgress) -> String? {
-        guard let ramp = leg.upcomingStep, joinFragments(ramp.destinations ?? []).count >= 2 else { return nil }
+        guard let ramp = leg.upcomingStep, let fork = leg.followOnStep, joinFragments(ramp.destinations ?? []).count >= 2,
+              !((fork.destinationCodes ?? []) + (fork.codes ?? [])).isEmpty else { return nil }
         return split(leg)?.target
     }
 

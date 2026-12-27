@@ -73,8 +73,11 @@ jobs:
             echo "== Fehler =="; grep -E "^e: |error:|FAILED|What went wrong" -A6 "$RUNNER_TEMP/build.log" | head -150;
             echo "== Ende =="; tail -60 "$RUNNER_TEMP/build.log"; } > "$RUNNER_TEMP/report.txt"
           git config user.name "meeterz-ci"; git config user.email "ci@users.noreply.github.com"
+          # Protokolle der Ansagen-Nachfahrt (AnnouncementReplayTest) mitliefern
+          mkdir -p "$RUNNER_TEMP/replay"; cp android/app/build/replay/*.txt "$RUNNER_TEMP/replay/" 2>/dev/null || true
           git checkout --orphan ci-report-android; git rm -rf . >/dev/null 2>&1 || true
-          cp "$RUNNER_TEMP/report.txt" report.txt; git add report.txt; git commit -qm "Android-Bericht"
+          cp "$RUNNER_TEMP/report.txt" report.txt; cp -r "$RUNNER_TEMP/replay" replay
+          git add report.txt replay; git commit -qm "Android-Bericht"
           git push -f origin ci-report-android
 
       - name: APK veröffentlichen

@@ -37,7 +37,7 @@ class AnnouncementReplayTest {
             File(out, "$name.ansagen.txt").writeText(transcript)
             val expected = File(routes, "$name.ansagen.txt")
             if (!expected.exists()) { problems += "$name: keine Erwartung (neu)"; continue }
-            val diff = diff(expected.readLines(), transcript.lines())
+            val diff = diff(expected.readText().trimEnd().lines(), transcript.trimEnd().lines())
             if (diff.isNotEmpty()) problems += "$name:\n" + diff.joinToString("\n")
         }
         if (problems.isNotEmpty()) fail("Ansagen weichen ab:\n" + problems.joinToString("\n\n"))

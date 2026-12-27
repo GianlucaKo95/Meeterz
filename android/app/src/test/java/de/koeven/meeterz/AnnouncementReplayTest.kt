@@ -89,7 +89,9 @@ class AnnouncementReplayTest {
 
             // Zeitpunkte im Abschnitt: Mapbox-Auslöser und die Schwellen, an denen Verschobenes gesprochen wird
             val ready = maxOf(65.0, if (durations[i] > 0) 5 * step.distance / durations[i] else 0.0)
-            val points = (step.voice.map { it.distanceAlongStep } + (MotorwayTiming.FIRST_DISTANCE + 30) + ready)
+            // (je Auslöser auch 1 m danach: dort prüft der NavigationController beim nächsten Fortschritt das Verschobene)
+            val points = (step.voice.flatMap { listOf(it.distanceAlongStep, it.distanceAlongStep - 1) } +
+                (MotorwayTiming.FIRST_DISTANCE + 30) + ready)
                 .filter { it <= step.distance + 0.5 }.distinct().sortedDescending()
             for (d in points) {
                 pending?.let { (s, voice, late) ->

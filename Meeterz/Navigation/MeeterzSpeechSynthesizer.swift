@@ -346,6 +346,15 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
             subject.send(VoiceInstructionEvents.DidSpeak(instruction: instruction))
             return
         }
+        // Erste und letzte Ansage kaum auseinander: nur die letzte (Flughafen, 27.12.: 164 m und 153 m)
+        if !speakingDeferred, position.first, !position.last, legProgress.currentStep.maneuverType != .depart,
+           (legProgress.currentStep.instructionsSpokenAlongStep ?? []).contains(where: {
+               $0.distanceAlongStep < instruction.distanceAlongStep
+                   && instruction.distanceAlongStep - $0.distanceAlongStep < StepAnnouncements.closePair }) {
+            Diag.log("Ansage ausgelassen (gleich danach die nächste): \(instruction.text)")
+            subject.send(VoiceInstructionEvents.DidSpeak(instruction: instruction))
+            return
+        }
         // Autobahn: nach der Ansage bei 2 km nur noch die an der Ausfahrt – „In 800 Metern …“ dazwischen ist überflüssig (24.11.)
         if !speakingDeferred, !position.last, MotorwayTiming.announcedAt2km(instruction, legProgress: legProgress) {
             Diag.log("Ansage ausgelassen (Autobahn, schon bei 2 km angesagt): \(instruction.text)")
@@ -377,7 +386,8 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
         let landmark = LandmarkInstructions.rewrite(instruction, legProgress: legProgress,
                                                     maxDistance: position.first ? StepAnnouncements.landmarkFirstDistance : 800)
         if landmark != nil, position.first, !position.last { landmarkAnnounced = maneuverKey }
-        var text = landmark ?? instruction.text
+        // Mapbox' Doppel-Leerzeichen („Richtung A 44,  A 52“) stören die Muster dahinter
+        var text = (landmark ?? instruction.text).replacingOccurrences(of: #"\s{2,}"#, with: " ", options: .regularExpression)
         if rerouted, position.first, legProgress.currentStep.maneuverType == .depart {
             rerouted = false
             if let trimmed = RerouteStart.trim(text) {
@@ -389,10 +399,11 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
                 text = trimmed
             }
         }
+        // Abseits der Autobahn: „In 800 Metern rechts abbiegen“ statt „800 Meter weiter der Route folgen“ – vor der
+        // Autobahn-Formulierung, damit die Auffahrt in 1 km und in 400 m gleich heißt (27.12.)
+        text = ContinueInstructions.apply(to: text, legProgress: legProgress)
         // Auffahrt („rechts auf die Auffahrt A 42 Richtung Dortmund fahren“) und „… weiter der A 42 folgen“
         text = MotorwayPhrases.apply(to: text, legProgress: legProgress)
-        // Abseits der Autobahn: „In 800 Metern rechts abbiegen“ statt „800 Meter weiter der Route folgen“
-        text = ContinueInstructions.apply(to: text, legProgress: legProgress)
         // Wechsel oder Ausfahrt von der Autobahn: die Richtung schon bei der ersten Ansage, nicht erst bei der letzten
         if let withDirection = MotorwayDirection.add(to: text, legProgress: legProgress,
                                                     distanceAlongStep: instruction.distanceAlongStep) { text = withDirection }
@@ -413,6 +424,12 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
         text = TurnPhrases.polish(text)
         // Entfernung wie auf dem Bildschirm (Mapbox rundet „1,7 km“ zu „2 Kilometern“, 03.12.)
         text = SpokenDistance.actual(in: text, distance: legProgress.currentStepProgress.distanceRemaining)
+        // Nach dem Kürzen blieb nur „Weiter.“ – sagt nichts (Moers, 27.12.)
+        if text.trimmingCharacters(in: .whitespaces).range(of: #"^Weiter\.?$"#, options: .regularExpression) != nil {
+            Diag.log("Ansage ausgelassen (nichts Neues): \(instruction.text)")
+            subject.send(VoiceInstructionEvents.DidSpeak(instruction: instruction))
+            return
+        }
         if text != instruction.text { Diag.log("Ansage angepasst: „\(instruction.text)“ → „\(text)“") }
         // Losfahren mit gleich folgender Abbiegung („… Dann, in 100 Metern, rechts auf Lütticher Straße abbiegen“): Mapbox
         // sagt für so kurze Stücke nur diese eine Ansage, an der Abbiegung kam nichts mehr (24.11.)

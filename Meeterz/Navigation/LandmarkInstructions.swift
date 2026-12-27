@@ -23,7 +23,9 @@ enum LandmarkInstructions {
               let direction = directionText(upcoming.maneuverDirection),
               instruction.distanceAlongStep > 60,                         // nicht die „Jetzt …“-Ansage
               stepProgress.distanceRemaining < maxDistance,
-              !instruction.text.localizedCaseInsensitiveContains("ampel") else { return nil }
+              !instruction.text.localizedCaseInsensitiveContains("ampel"),
+              // Auffahrt: „links auf die Auffahrt A 59 Richtung Düsseldorf“ ist wichtiger als die Ampel (Nachfahrt 27.12.)
+              !instruction.text.localizedCaseInsensitiveContains("auffahrt") else { return nil }
 
         // Kreuzungen vom aktuellen Standort bis einschließlich der Abbiegung
         let all = stepProgress.intersectionsIncludingUpcomingManeuverIntersection
@@ -239,7 +241,9 @@ enum ContinueInstructions {
         else { return nil }
         var turn = maneuver.trimmingCharacters(in: .whitespaces)
         // Die Abbiegeansage selbst darf keine Entfernung tragen und muss eine Abbiegung sein
-        guard !turn.lowercased().hasPrefix("in "), !turn.lowercased().contains("weiter der route") else { return nil }
+        // („In Richtung A 40 … abbiegen“ ist eine Abbiegung, nur „In 400 Metern …“ nicht – Nachfahrt 27.12.)
+        guard turn.lowercased().range(of: #"^in [0-9]"#, options: .regularExpression) == nil,
+              !turn.lowercased().contains("weiter der route") else { return nil }
         // „Dann …“ gehört zur Ansage kurz vor der Abbiegung, nicht schon Kilometer vorher (04.11.: „In 8 Kilometern
         // rechts auf Ruhrorter Straße abbiegen. Dann Rechts abbiegen.“)
         if let r = turn.range(of: #"[.,]?\s+dann[\s,].*$"#, options: [.regularExpression, .caseInsensitive]) {
@@ -352,7 +356,10 @@ enum FinalTurn {
 
     /// Abseits der Autobahn vor einer Abbiegung noch zu weit weg für „Jetzt …“: Bedingung, ab der gesprochen wird
     static func lateEnough(_ leg: RouteLegProgress) -> ((RouteStepProgress) -> Bool)? {
-        let onMotorway = (leg.currentStep.intersections ?? []).contains { $0.outletRoadClasses?.contains(.motorway) == true }
+        // Die Abfahrt trägt bei Mapbox die Klasse motorway – an ihrem Ende ist aber eine normale Kreuzung (Venlo, 27.12.:
+        // „Jetzt links abbiegen“ schon 186 m vorher)
+        let onMotorway = leg.currentStep.maneuverType != .takeOffRamp
+            && (leg.currentStep.intersections ?? []).contains { $0.outletRoadClasses?.contains(.motorway) == true }
         guard !onMotorway, let next = leg.upcomingStep, isTurn(next), !ready(leg.currentStepProgress) else { return nil }
         return ready
     }
@@ -370,6 +377,11 @@ enum FinalTurn {
         var tail = ""
         if let r = text.range(of: #"[,.]?\s+dann[\s,].*$"#, options: [.regularExpression, .caseInsensitive]) {
             var then = String(text[r]).trimmingCharacters(in: CharacterSet(charactersIn: " ,."))
+            // „Dann, in 200 Metern, …“ kommt nicht gleich danach – und „Jetzt links abbiegen, dann in 200 Metern, Rechts
+            // abbiegen“ war kein Satz (Nachfahrt 27.12.)
+            if then.range(of: #"^dann,? in [0-9]"#, options: [.regularExpression, .caseInsensitive]) != nil {
+                return "Jetzt \(direction) abbiegen."
+            }
             if then.lowercased().hasPrefix("dann") { then = "dann" + then.dropFirst(4) }
             then = then.replacingOccurrences(of: "dann, ", with: "dann ")
             if let first = then.dropFirst(5).first, first.isUppercase {
@@ -440,6 +452,8 @@ enum StepAnnouncements {
 
     /// Auf kürzeren Abschnitten nur erste und letzte Ansage
     static let shortStep: Double = 1000
+    /// Erste und letzte Ansage eines Abschnitts näher beisammen als das: nur die letzte
+    static let closePair: Double = 40
 
     /// Bis zu dieser Entfernung darf schon die erste Ansage „Am Ende der Straße …“ / „An der Ampel …“ lauten
     static let landmarkFirstDistance: Double = 1000

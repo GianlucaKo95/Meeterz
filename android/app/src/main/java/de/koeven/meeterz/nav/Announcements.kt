@@ -25,6 +25,8 @@ object LandmarkInstructions {
         val direction = directionText(upcoming.direction) ?: return null
         if (instruction.distanceAlongStep <= 60 || leg.distanceRemaining >= maxDistance) return null
         if (instruction.text.contains("ampel", ignoreCase = true)) return null
+        // Auffahrt: „links auf die Auffahrt A 59 Richtung Düsseldorf“ ist wichtiger als die Ampel (Nachfahrt 27.12.)
+        if (instruction.text.contains("Auffahrt", ignoreCase = true)) return null
 
         // Kreuzungen vom aktuellen Standort bis einschließlich der Abbiegung
         val all = leg.current.junctions + upcoming.junctions.take(1)
@@ -188,7 +190,8 @@ object ContinueInstructions {
     fun rewrite(text: String, maneuver: String): String? {
         val m = pattern.find(text) ?: return null
         var turn = maneuver.trim()
-        if (turn.lowercase().startsWith("in ") || turn.lowercase().contains("weiter der route")) return null
+        // Keine Entfernung in der Abbiegeansage („In 400 Metern …“) – „In Richtung A 40 … abbiegen“ ist gut (27.12.)
+        if (Regex("""^in [0-9]""").containsMatchIn(turn.lowercase()) || turn.lowercase().contains("weiter der route")) return null
         THEN_TAIL.find(turn)?.let { turn = turn.substring(0, it.range.first) + "." }
         val first = turn.split(" ").firstOrNull()
         if (first != null && first in lowerFirst) turn = first.lowercase() + turn.drop(first.length)
@@ -243,7 +246,8 @@ object MotorwayPhrases {
 /** Letzte Ansage an der Abbiegung: nur „Jetzt rechts abbiegen“ */
 object FinalTurn {
     fun ready(leg: LegState) = leg.distanceRemaining <= 65 || leg.durationRemaining <= 5
-    fun tooEarly(leg: LegState) = !leg.current.onMotorway && leg.upcoming?.let(::isTurn) == true && !ready(leg)
+    fun tooEarly(leg: LegState) = !(leg.current.onMotorway && leg.current.type != ManeuverType.OFF_RAMP) &&
+        leg.upcoming?.let(::isTurn) == true && !ready(leg)
 
     fun apply(text: String, instruction: Voice, leg: LegState): String {
         val spoken = leg.current.voice
@@ -264,6 +268,9 @@ object FinalTurn {
         var tail = ""
         THEN_TAIL.find(text)?.let { m ->
             var then = m.value.trim(' ', ',', '.')
+            // „Dann, in 200 Metern, …“ kommt nicht gleich danach – und „Jetzt links abbiegen, dann in 200 Metern, Rechts
+            // abbiegen“ war kein Satz (Nachfahrt 27.12.)
+            if (Regex("""^dann,? in [0-9]""", RegexOption.IGNORE_CASE).containsMatchIn(then)) return "Jetzt $direction abbiegen."
             if (then.lowercase().startsWith("dann")) then = "dann" + then.drop(4)
             then = then.replace("dann, ", "dann ")
             val first = then.drop(5).firstOrNull()
@@ -305,6 +312,8 @@ object MotorwayTiming {
 /** Mehrere Ansagen zur selben Abbiegung: Straßenname nur in der ersten; mittlere entfällt auf kurzen Stücken */
 object StepAnnouncements {
     const val SHORT_STEP = 1000.0
+    /** Erste und letzte Ansage eines Abschnitts näher beisammen als das: nur die letzte */
+    const val CLOSE_PAIR = 40.0
     const val LANDMARK_FIRST_DISTANCE = 1000.0
 
     data class Position(val first: Boolean, val last: Boolean)
@@ -494,6 +503,10 @@ class Announcer {
         if (!deferred && !position.first && !position.last && (leg.current.distance < StepAnnouncements.SHORT_STEP || (key != null && key == landmarkAnnounced))) {
             return Result.Skip("schon angekündigt")
         }
+        // Erste und letzte Ansage kaum auseinander: nur die letzte (Flughafen, 27.12.: 164 m und 153 m)
+        if (!deferred && position.first && !position.last && leg.current.type != ManeuverType.DEPART &&
+            leg.current.voice.any { it.distanceAlongStep < instruction.distanceAlongStep && instruction.distanceAlongStep - it.distanceAlongStep < StepAnnouncements.CLOSE_PAIR })
+            return Result.Skip("gleich danach die nächste")
         // Autobahn: nach der Ansage bei 2 km nur noch die an der Ausfahrt (wie iOS, 24.11.)
         if (!deferred && !position.last && MotorwayTiming.announcedAt2km(instruction, leg)) return Result.Skip("Autobahn, schon bei 2 km angesagt")
         // Abbiegespur (wie iOS, 24.11.): „Jetzt rechts abbiegen“ kam schon beim Einfädeln, an der Kreuzung nichts mehr
@@ -508,7 +521,8 @@ class Announcer {
         val landmark = LandmarkInstructions.rewrite(instruction, leg,
             if (position.first) StepAnnouncements.LANDMARK_FIRST_DISTANCE else 800.0)
         if (landmark != null && position.first && !position.last) landmarkAnnounced = key
-        var text = landmark ?: instruction.text
+        // Mapbox' Doppel-Leerzeichen („Richtung A 44,  A 52“) stören die Muster dahinter
+        var text = (landmark ?: instruction.text).replace(Regex("""\s{2,}"""), " ")
         if (rerouted && position.first && leg.current.type == ManeuverType.DEPART) {
             rerouted = false
             RerouteStart.trim(text)?.let { trimmed ->
@@ -516,8 +530,10 @@ class Announcer {
                 text = trimmed
             }
         }
-        text = MotorwayPhrases.apply(text, leg)
+        // Erst die Abbiegung nach vorn holen, dann die Autobahn-Formulierung – so heißt die Auffahrt in 1 km und in 400 m
+        // gleich (27.12.)
         text = ContinueInstructions.apply(text, leg)
+        text = MotorwayPhrases.apply(text, leg)
         MotorwayDirection.add(text, leg, instruction.distanceAlongStep)?.let { text = it }
         text = MotorwayDirection.firstTargetOnly(text)
         text = RoadNames.dropCodes(text, leg)
@@ -528,6 +544,8 @@ class Announcer {
         text = TurnPhrases.polish(text)
         // Entfernung wie auf dem Bildschirm (Mapbox rundet „1,7 km“ zu „2 Kilometern“ – wie iOS, 03.12.)
         text = SpokenDistance.actual(text, leg.distanceRemaining)
+        // Nach dem Kürzen blieb nur „Weiter.“ – sagt nichts (Moers, 27.12.)
+        if (Regex("""^Weiter\.?$""").matches(text.trim())) return Result.Skip("nichts Neues")
         // Losfahren mit gleich folgender Abbiegung: Mapbox sagt für kurze Stücke nur diese eine Ansage – an der
         // Abbiegung selbst noch „Jetzt rechts abbiegen“ (wie iOS, 24.11.)
         if (position.first && position.last && leg.current.type == ManeuverType.DEPART && FinalTurn.tooEarly(leg))

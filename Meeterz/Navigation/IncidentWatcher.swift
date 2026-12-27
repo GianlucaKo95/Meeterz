@@ -3,6 +3,7 @@ import UIKit
 import CarPlay
 import MapboxDirections
 import MapboxNavigationCore
+import Turf
 
 /// Unfälle, Sperrungen und schwere Staus voraus melden (wie Google Maps), einmal je Ereignis.
 ///
@@ -14,8 +15,13 @@ final class IncidentWatcher {
     static let shared = IncidentWatcher()
 
     private var announced: Set<String> = []
+    /// Angesagte Stellen: Art, Anfang, Reichweite – Mapbox teilt eine große Baustelle in mehrere Meldungen (27.12.: 3–4
+    /// Ansagen bei 6, 5,7 und 5,3 km); in Metern um den Anfang statt entlang der Route, damit es Neuberechnungen übersteht
+    private var covered: [(kind: String, at: CLLocationCoordinate2D, reach: Double)] = []
+    /// Gleiche Art binnen dieser Strecke um eine schon angesagte Stelle (plus deren Länge): nicht noch einmal
+    private static let sameSpot: Double = 2_000
 
-    func reset() { announced = [] }
+    func reset() { announced = []; covered = [] }
 
     func check(_ progress: RouteProgress) {
         for alert in progress.upcomingRouteAlerts {
@@ -29,9 +35,20 @@ final class IncidentWatcher {
                 if distance <= 300 { announced.insert(incident.identifier) }
                 continue
             }
+            let start = progress.route.shape?.coordinateFromStart(distance: progress.distanceTraveled + distance)
+            if let start, covered.contains(where: { $0.kind == message.title && $0.at.distance(to: start) <= $0.reach }) {
+                announced.insert(incident.identifier)
+                // Kette verlängern: die nächste Teilmeldung derselben Baustelle hängt an dieser
+                covered.append((message.title, start, max(Self.sameSpot, (alert.roadObject.length ?? 0) + Self.sameSpot / 2)))
+                Diag.log("Verkehrsmeldung zusammengefasst (gleiche \(message.title)): \(ActivityFormat.distance(distance))")
+                continue
+            }
             let title = String(localized: "\(message.title) in \(ActivityFormat.distance(distance))")
             if present(title: title, subtitle: message.subtitle, symbol: message.symbol) {
                 announced.insert(incident.identifier)
+                if let start {
+                    covered.append((message.title, start, max(Self.sameSpot, (alert.roadObject.length ?? 0) + Self.sameSpot / 2)))
+                }
                 Diag.log("Verkehrsmeldung: \(title)\(message.subtitle.map { " – \($0)" } ?? "")")
                 MeeterzSpeechSynthesizer.shared.announce(String(localized: "Achtung, \(message.title) in \(VoiceCatalog.language == "de" ? Self.spoken(distance) : ActivityFormat.distance(distance))."))
             }

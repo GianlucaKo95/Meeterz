@@ -408,7 +408,7 @@ final class MeeterzSpeechSynthesizer: NSObject, SpeechSynthesizing {
         if let withDirection = MotorwayDirection.add(to: text, legProgress: legProgress,
                                                     distanceAlongStep: instruction.distanceAlongStep) { text = withDirection }
         // Vom Schild nur das erste Ziel („Richtung Arnhem“ statt „Richtung Arnhem, Hannover“)
-        text = MotorwayDirection.firstTargetOnly(in: text)
+        text = MotorwayDirection.splitTarget(in: text, legProgress: legProgress)
         // Innerorts mit Straßennamen: „auf Hauptstraße“ statt „auf Hauptstraße/L 91“
         text = RoadNames.dropCodes(in: text, legProgress: legProgress)
         // Autobahnen mit A-Nummer, nie mit der Europastraße („A 3“, nicht „A 3/E 35“ oder „E 35“)
@@ -796,11 +796,10 @@ enum MotorwayDirection {
             $0.distanceAlongStep > distanceAlongStep + 1 && $0.distanceAlongStep <= MotorwayTiming.deferAbove
         }
         if spokenBefore { return shortExit(withoutDirection(text)) }
-        let targets = joinFragments(next.destinations ?? [])
-        guard let first = targets.first else { return nil }
+        guard let first = split(legProgress)?.target ?? joinFragments(next.destinations ?? []).first else { return nil }
         // Mapbox' eigene Richtung kommt zerstückelt („in Richtung Duisburg, -Baerl“) und deckte sich dann nicht mit
         // unserer – beide standen hintereinander (04.11.). Erst reparieren, dann vergleichen.
-        let text = repairFragments(in: text)
+        let text = splitTarget(in: repairFragments(in: text), legProgress: legProgress)
         // Steht die Richtung schon drin (meist in der letzten Ansage), nichts doppelt
         if text.range(of: first, options: [.caseInsensitive, .diacriticInsensitive]) != nil { return text }
         return insert(String(localized: "Richtung \(first)"), into: text)
@@ -853,6 +852,27 @@ enum MotorwayDirection {
     }
 
     /// „Richtung Arnhem, Hannover“ → „Richtung Arnhem“: alle Ziele des Schilds vorzulesen dauerte zu lang (04.11.)
+    /// Abfahrt, die sich gleich danach teilt (≤ 1 km): Seite und Richtung des Zweigs, den die Route nimmt. Das Schild
+    /// der Abfahrt nennt beide Zweige – „Richtung Köln, Arnheim“ –, gekürzt auf das erste Ziel hieß es „Richtung Köln“,
+    /// die Route wollte nach Arnheim (27.12.). Android gleich (MotorwayDirection.split).
+    static func split(_ leg: RouteLegProgress) -> (side: String, target: String)? {
+        guard let ramp = leg.upcomingStep, let fork = leg.followOnStep,
+              ramp.maneuverType == .takeOffRamp, fork.maneuverType == .reachFork, ramp.distance <= 1000,
+              let side = ThenInstructions.side(fork.maneuverDirection),
+              let target = joinFragments(fork.destinations ?? []).first else { return nil }
+        return (side, target)
+    }
+
+    /// „Richtung Köln, Arnheim“ → Richtung des Zweigs (siehe `split`); sonst nur das erste Ziel
+    static func splitTarget(in text: String, legProgress: RouteLegProgress) -> String {
+        guard let target = split(legProgress)?.target else { return firstTargetOnly(in: text) }
+        let word = #"[\p{Lu}0-9][\p{L}0-9\-]*"#
+        let name = "\(word)(?:(?: (?:an|am|im|in|bei|der|den|dem|ob|vor|auf|zum|zur|unter))* \(word))*"
+        return repairFragments(in: text).replacingOccurrences(
+            of: "Richtung \(name)(?:, \(name))*", with: NSRegularExpression.escapedTemplate(for: "Richtung \(target)"),
+            options: .regularExpression)
+    }
+
     static func firstTargetOnly(in text: String) -> String {
         let word = #"[\p{Lu}0-9][\p{L}0-9\-]*"#
         // Auch „Mülheim an der Ruhr“, „Frankfurt am Main“ (27.12.: „Richtung A 40 an der Ruhr“)

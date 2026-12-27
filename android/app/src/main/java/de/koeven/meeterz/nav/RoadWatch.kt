@@ -24,8 +24,12 @@ object IncidentWatcher {
     /** Für Handy (Hinweis) und Android Auto (Hinweis) – vorgelesen wird hier */
     val alerts: SharedFlow<Alert> = _alerts
     private val announced = mutableSetOf<String>()
+    /** Angesagte Stellen: Art, Anfang, Reichweite – Mapbox teilt eine große Baustelle in mehrere Meldungen (27.12.: 3–4
+     *  Ansagen bei 6, 5,7 und 5,3 km); in Metern um den Anfang statt entlang der Route, damit es Neuberechnungen übersteht */
+    private data class Covered(val kind: String, val lat: Double, val lng: Double, val reach: Double)
+    private val covered = mutableListOf<Covered>()
 
-    fun reset() = announced.clear()
+    fun reset() { announced.clear(); covered.clear() }
 
     private data class Message(val title: String, val subtitle: String?, val closure: Boolean)
 
@@ -36,6 +40,9 @@ object IncidentWatcher {
         _alerts.tryEmit(Alert(text, subtitle))
         NavigationController.announce(tr("Achtung, %@ in %@.", title, if (de.koeven.meeterz.L10n.language == "de") spoken(distance) else km(distance)))
     }
+
+    /** Gleiche Art binnen dieser Strecke um eine schon angesagte Stelle (plus deren Länge): nicht noch einmal */
+    private const val SAME_SPOT = 2_000.0
 
     fun check(progress: RouteProgress) {
         for (upcoming in progress.upcomingRoadObjects) {
@@ -49,6 +56,21 @@ object IncidentWatcher {
             if (distance <= 300) { announced += info.id; continue }
             if (distance >= horizon) continue
             announced += info.id
+            val start = when (val g = incident.location.shape) {
+                is com.mapbox.geojson.Point -> g
+                is com.mapbox.geojson.LineString -> g.coordinates().firstOrNull()
+                else -> null
+            }
+            if (start != null) {
+                val same = covered.firstOrNull { c ->
+                    c.kind == message.title && FloatArray(1).also {
+                        android.location.Location.distanceBetween(c.lat, c.lng, start.latitude(), start.longitude(), it)
+                    }[0] <= c.reach
+                }
+                covered += Covered(message.title, start.latitude(), start.longitude(),
+                    maxOf(SAME_SPOT, (incident.length ?: 0.0) + SAME_SPOT / 2))
+                if (same != null) { Diag.log("Verkehrsmeldung zusammengefasst (gleiche ${message.title}): ${km(distance)}"); continue }
+            }
             val title = "${message.title} in ${km(distance)}"
             Diag.log("Verkehrsmeldung: $title${message.subtitle?.let { " – $it" } ?: ""}")
             _alerts.tryEmit(Alert(title, message.subtitle))

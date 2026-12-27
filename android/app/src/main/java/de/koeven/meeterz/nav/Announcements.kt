@@ -116,6 +116,10 @@ object ThenInstructions {
         val hasThen = THEN.containsMatchIn(text)
         // Die Seite des Ziels („Dann befindet sich das Ziel auf der rechten Seite“) bleibt
         if (leg.followOn?.type == ManeuverType.ARRIVE) return text
+        // Abfahrt, die sich gleich teilt: der Zweig gehört in die letzte Ansage (A 3 Köln/Arnheim, 27.12.)
+        if (last) MotorwayDirection.split(leg)?.let { (side, target) ->
+            return withoutThen(text).trimEnd('.', ' ') + ", dann $side halten Richtung $target."
+        }
         val second = leg.followOn
         if (second == null || !isTurn(second)) return if (hasThen) withoutThen(text) else text
         val direction = LandmarkInstructions.directionText(second.direction)
@@ -379,8 +383,8 @@ object MotorwayDirection {
         if (next.type !in directionTypes || !leg.current.onMotorway) return null
         val spokenBefore = leg.current.voice.any { it.distanceAlongStep > distanceAlongStep + 1 && it.distanceAlongStep <= MotorwayTiming.DEFER_ABOVE }
         if (spokenBefore) return shortExit(withoutDirection(text))
-        val first = joinFragments(next.destinations).firstOrNull() ?: return null
-        val repaired = repairFragments(text)
+        val first = split(leg)?.second ?: joinFragments(next.destinations).firstOrNull() ?: return null
+        val repaired = splitTarget(repairFragments(text), leg)
         if (fold(repaired).contains(fold(first))) return repaired
         return insert("Richtung $first", repaired)
     }
@@ -419,6 +423,25 @@ object MotorwayDirection {
     fun shortExit(text: String) = text.replace(Regex("""Auf [AB] ?\d+(?:, [AE] ?\d+)? über die Ausfahrt (\S+) abfahren"""), "An der Ausfahrt $1 abfahren")
 
     fun firstTargetOnly(text: String) = repairFragments(text).replace(Regex("(Richtung $NAME)(?:, $NAME)+"), "$1")
+
+    /**
+     * Abfahrt, die sich gleich danach teilt (≤ 1 km): Seite und Richtung des Zweigs, den die Route nimmt. Das Schild der
+     * Abfahrt nennt beide Zweige – „Richtung Köln, Arnheim“ –, gekürzt auf das erste Ziel hieß es „Richtung Köln“,
+     * die Route wollte nach Arnheim (27.12.).
+     */
+    fun split(leg: LegState): Pair<String, String>? {
+        val ramp = leg.upcoming ?: return null
+        val fork = leg.followOn ?: return null
+        if (ramp.type != ManeuverType.OFF_RAMP || fork.type != ManeuverType.FORK || ramp.distance > 1000) return null
+        val side = ThenInstructions.side(fork.direction) ?: return null
+        return side to (joinFragments(fork.destinations).firstOrNull() ?: return null)
+    }
+
+    /** „Richtung Köln, Arnheim“ → Richtung des Zweigs (siehe [split]); sonst nur das erste Ziel */
+    fun splitTarget(text: String, leg: LegState): String {
+        val target = split(leg)?.second ?: return firstTargetOnly(text)
+        return repairFragments(text).replace(Regex("Richtung $NAME(?:, $NAME)*")) { "Richtung $target" }
+    }
 
     fun repairFragments(text: String): String {
         val regex = Regex("""(\p{L}[\p{L}\-]*)((?:,\s*-\p{L}+)+)""")
@@ -545,7 +568,7 @@ class Announcer {
         text = ContinueInstructions.apply(text, leg)
         text = MotorwayPhrases.apply(text, leg)
         MotorwayDirection.add(text, leg, instruction.distanceAlongStep)?.let { text = it }
-        text = MotorwayDirection.firstTargetOnly(text)
+        text = MotorwayDirection.splitTarget(text, leg)
         text = RoadNames.dropCodes(text, leg)
         text = RoadNames.dropEuropeanCodes(text, leg)
         text = ThenInstructions.apply(text, leg, last = position.last)

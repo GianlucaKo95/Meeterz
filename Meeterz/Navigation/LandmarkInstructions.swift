@@ -147,6 +147,11 @@ enum ThenInstructions {
         // Nur der erste Satz – „Dann rechts halten auf A 42“ war zu viel (04.11.). Die Seite des Ziels
         // („Dann befindet sich das Ziel auf der rechten Seite“) bleibt.
         if legProgress.followOnStep?.maneuverType == .arrive { return text }
+        // Abfahrt, die sich gleich teilt: der Zweig gehört in die letzte Ansage (A 3 Köln/Arnheim, 27.12.)
+        if isLast, let (side, target) = MotorwayDirection.split(legProgress) {
+            let base = withoutThen(text).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+            return base + ", dann \(side) halten Richtung \(target)."
+        }
         guard let second = legProgress.followOnStep, isTurn(second) else { return hasThen ? withoutThen(text) : text }
         // Zweite Abbiegung ohne eigene Vorankündigung (Mapbox sagt dort nur die letzte, und die kommt erst kurz davor als
         // „Jetzt links abbiegen“) – dann gehört sie hierher, auch mit mehr Abstand (Moers, 27.12. 14:57)

@@ -133,6 +133,8 @@ enum LandmarkInstructions {
 /// Abstand an; das fällt dann weg, damit „dann“ immer „gleich danach“ bedeutet. Bisher nur auf Deutsch.
 enum ThenInstructions {
     static let maxGap: Double = 80
+    /// Bis zu diesem Abstand wird eine zweite Abbiegung ohne eigene Vorankündigung mit angesagt
+    static let unwarnedGap: Double = 300
 
     static func apply(to text: String, legProgress: RouteLegProgress) -> String {
         guard VoiceCatalog.language == "de", let first = legProgress.upcomingStep else { return text }
@@ -145,6 +147,15 @@ enum ThenInstructions {
         // („Dann befindet sich das Ziel auf der rechten Seite“) bleibt.
         if legProgress.followOnStep?.maneuverType == .arrive { return text }
         guard let second = legProgress.followOnStep, isTurn(second) else { return hasThen ? withoutThen(text) : text }
+        // Zweite Abbiegung ohne eigene Vorankündigung (Mapbox sagt dort nur die letzte, und die kommt erst kurz davor als
+        // „Jetzt links abbiegen“) – dann gehört sie hierher, auch mit mehr Abstand (Moers, 27.12. 14:57)
+        if isTurn(first), first.distance > maxGap, first.distance <= unwarnedGap,
+           (first.instructionsSpokenAlongStep?.count ?? 0) <= 1,
+           let direction = LandmarkInstructions.directionText(second.maneuverDirection) {
+            let at = (first.intersections ?? []).dropFirst().contains { $0.trafficSignal == true } ? "an der Ampel " : ""
+            let base = withoutThen(text).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+            return base + ", dann \(at)\(direction) abbiegen."
+        }
         guard isTurn(first), first.distance <= maxGap,
               let direction = LandmarkInstructions.directionText(second.maneuverDirection) else {
             return hasThen ? withoutThen(text) : text

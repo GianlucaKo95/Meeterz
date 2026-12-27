@@ -106,6 +106,8 @@ object LandmarkInstructions {
 /** „Jetzt rechts abbiegen, dann links abbiegen“ nur, wenn die zweite Abbiegung sofort folgt (≤ 80 m) */
 object ThenInstructions {
     const val MAX_GAP = 80.0
+    /** Bis zu diesem Abstand wird eine zweite Abbiegung ohne eigene Vorankündigung mit angesagt */
+    const val UNWARNED_GAP = 300.0
 
     fun apply(text: String, leg: LegState): String {
         val first = leg.upcoming ?: return text
@@ -116,6 +118,12 @@ object ThenInstructions {
         val second = leg.followOn
         if (second == null || !isTurn(second)) return if (hasThen) withoutThen(text) else text
         val direction = LandmarkInstructions.directionText(second.direction)
+        // Zweite Abbiegung ohne eigene Vorankündigung (Mapbox sagt dort nur die letzte, und die kommt erst kurz davor als
+        // „Jetzt links abbiegen“) – dann gehört sie hierher, auch mit mehr Abstand (Moers, 27.12. 14:57)
+        if (isTurn(first) && direction != null && first.distance > MAX_GAP && first.distance <= UNWARNED_GAP && first.voice.size <= 1) {
+            val at = if (first.junctions.drop(1).any { it.trafficSignal }) "an der Ampel " else ""
+            return withoutThen(text).trimEnd('.', ' ') + ", dann $at$direction abbiegen."
+        }
         if (!isTurn(first) || first.distance > MAX_GAP || direction == null) return if (hasThen) withoutThen(text) else text
         // Zweimal dieselbe Seite so kurz hintereinander ist in Wirklichkeit eine Abbiegung (wie iOS, 23.11.)
         if (side(first.direction) == side(second.direction)) return if (hasThen) withoutThen(text) else text

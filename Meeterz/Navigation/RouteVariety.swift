@@ -16,6 +16,11 @@ enum RouteVariety {
     /// Routen erweitern (nur Auto, ohne Zwischenstopps)
     static func widen(_ routes: NavigationRoutes, options: NavigationRouteOptions,
                       using provider: RoutingProvider) async -> NavigationRoutes {
+        // Was Mapbox angeboten hat – erste = Mapbox' schnellste (27.12.: welche wurde gefahren, welche wäre schneller?)
+        let offered = ([routes.mainRoute.route] + routes.alternativeRoutes.map(\.route)).enumerated().map { i, r in
+            "\(i + 1): \(Int((r.expectedTravelTime / 60).rounded())) Min., \(String(format: "%.1f", r.distance / 1000)) km"
+        }
+        Diag.log("Routen von Mapbox: \(offered.joined(separator: " · "))")
         guard options.waypoints.count == 2, !options.roadClassesToAvoid.contains(.motorway),
               usesMotorway(routes.mainRoute.route),
               // Lange Strecken (Berlin–Kopenhagen): ohne Autobahn ergibt das keinen Sinn – gar nicht erst anfragen

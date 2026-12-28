@@ -63,6 +63,8 @@ final class NavigationCoordinator: NSObject {
     private(set) var isCalculating = false
     private(set) var destination: Place?
     private(set) var eta: Date?
+    /// Ankunft vor dem Abkommen – zum Vergleich mit der neuen Route im Log
+    @ObservationIgnored private var etaBeforeReroute: Date?
     /// Ankunft jetzt, aus dem aktuellen Fortschritt – `eta` wird nur beim Teilen (gedrosselt) neu berechnet und lag so bis
     /// zu einer Minute hinter der Ankunftszeit in CarPlay (03.12.: Karte 22:08, Zeitleiste 22:09)
     var liveEta: Date? {
@@ -880,6 +882,7 @@ final class NavigationCoordinator: NSObject {
             .sink { [weak self] status in
                 guard status.event is ReroutingStatus.Events.FetchingRoute else { return }
                 MainActor.assumeIsolated {
+                    self?.etaBeforeReroute = self?.eta
                     Diag.log("Neuberechnung: von der Route abgekommen")
                     MeeterzSpeechSynthesizer.shared.rerouted = true
                     self?.arrivedIfNearDestination()
@@ -911,6 +914,13 @@ final class NavigationCoordinator: NSObject {
             .dropFirst()
             .sink { [weak self] progress in
                 Task { @MainActor in
+                    // Wie viel brachte die neue Route? (27.12.: nach dem Abkommen 5 Min. früher da – war die erste falsch?)
+                    if let before = self?.etaBeforeReroute {
+                        let after = Date().addingTimeInterval(progress.durationRemaining)
+                        let minutes = Int((after.timeIntervalSince(before) / 60).rounded())
+                        Diag.log("Neue Route: Ankunft \(ActivityFormat.time(after)) statt \(ActivityFormat.time(before)) (\(minutes >= 0 ? "+" : "")\(minutes) Min.), \(String(format: "%.1f", progress.distanceRemaining / 1000)) km")
+                        self?.etaBeforeReroute = nil
+                    }
                     await self?.share(progress)
                     if let me = AppModel.shared.profile?.id {
                         await AppModel.shared.hub.broadcast(event: "route_new", RouteEnd(userId: me))

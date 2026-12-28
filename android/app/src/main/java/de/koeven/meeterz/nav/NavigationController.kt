@@ -365,6 +365,7 @@ object NavigationController : MapboxNavigationObserver {
      */
     private val offRouteObserver = com.mapbox.navigation.core.trip.session.OffRouteObserver { offRoute ->
         if (!offRoute) return@OffRouteObserver
+        etaBeforeReroute = _progress.value?.let { System.currentTimeMillis() + (it.durationRemaining * 1000).toLong() }
         Diag.log("Neuberechnung: von der Route abgekommen")
         announcer.rerouted = true
         val g = _guidance.value ?: return@OffRouteObserver
@@ -439,11 +440,24 @@ object NavigationController : MapboxNavigationObserver {
         get() = voiceMode != Speaker.Mode.ALL
         set(value) { voiceMode = if (value) Speaker.Mode.OFF else Speaker.Mode.ALL }
 
+    /** Ankunft vor dem Abkommen (Unix-ms) – zum Vergleich mit der neuen Route im Log */
+    private var etaBeforeReroute: Long? = null
+
     private val routesObserver = RoutesObserver { result ->
         // Neue Route (auch Neuberechnung): Schrittnummern zählen neu – verschobene Ansagen und „Jetzt … abbiegen“ der
         // alten Route verwerfen, sonst kamen sie später an falscher Stelle (wie iOS, 27.11.)
         if (result.navigationRoutes.firstOrNull()?.id != lastRouteId) {
             lastRouteId = result.navigationRoutes.firstOrNull()?.id
+            // Wie viel brachte die neue Route? (wie iOS, 27.12.)
+            val before = etaBeforeReroute
+            val route = result.navigationRoutes.firstOrNull()?.directionsRoute
+            if (before != null && route != null) {
+                val after = System.currentTimeMillis() + (route.duration() * 1000).toLong()
+                val fmt = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
+                val minutes = Math.round((after - before) / 60_000.0)
+                Diag.log("Neue Route: Ankunft ${fmt.format(java.util.Date(after))} statt ${fmt.format(java.util.Date(before))} (${if (minutes >= 0) "+" else ""}$minutes Min.), ${"%.1f".format(route.distance() / 1000)} km")
+                etaBeforeReroute = null
+            }
             deferred = null
             slipTurn = null
             heldForTurn = null

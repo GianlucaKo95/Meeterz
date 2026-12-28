@@ -50,6 +50,10 @@ object RouteVariety {
     fun pick(routes: List<NavigationRoute>, extra: NavigationRoute?): List<NavigationRoute> {
         val fastest = routes.firstOrNull() ?: return routes
         val f = fastest.directionsRoute
+        // Was Mapbox angeboten hat – erste = Mapbox' schnellste (wie iOS, 27.12.)
+        Diag.log("Routen von Mapbox: " + (routes + listOfNotNull(extra)).mapIndexed { i, r ->
+            "${i + 1}: ${Math.round(r.directionsRoute.duration() / 60)} Min., ${"%.1f".format(r.directionsRoute.distance() / 1000)} km"
+        }.joinToString(" · "))
         val candidates = (routes.drop(1) + listOfNotNull(extra))
             .filter { !same(it.directionsRoute, f) && reasonable(it.directionsRoute, f) }
             .fold(mutableListOf<NavigationRoute>()) { acc, c -> if (acc.none { same(it.directionsRoute, c.directionsRoute) }) acc += c; acc }

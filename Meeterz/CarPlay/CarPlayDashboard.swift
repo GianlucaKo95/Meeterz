@@ -840,8 +840,9 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
     /// selbst und blieb laut Protokoll bei 13,5 – unter 14,5 fehlen dann auch die 3D-Gebäude (12.11.).
     /// Eigener Zoom (Kombiinstrument) bleibt.
     func mirrorZoom(_ zoom: Double) {
-        guard ownZoom == nil, let nav = mapbox,
-              let source = nav.navigationCamera.viewportDataSource as? CarPlayViewportDataSource else { return }
+        guard ownZoom == nil, let nav = mapbox else { return }
+        reportZoomGap(nav, wanted: min(zoom, Self.maxZoom))
+        guard let source = nav.navigationCamera.viewportDataSource as? CarPlayViewportDataSource else { return }
         var options = source.options
         if options.followingCameraOptions.zoomUpdatesAllowed {
             options.followingCameraOptions.zoomUpdatesAllowed = false
@@ -852,6 +853,17 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
         guard abs((current.followingCamera.zoom ?? 0) - target) > 0.05 else { return }
         current.followingCamera.zoom = target
         source.currentNavigationCameraOptions = current
+    }
+
+    /// 28.12.: Dashboard während der Fahrt deutlich weiter weg als die große Karte – ohne 3D-Gebäude (erst ab 14,5) und
+    /// ohne Straßennamen. Höchstens einmal pro Minute ins Log, was die Kamera dann tut.
+    private var lastZoomGapLog = Date.distantPast
+    private func reportZoomGap(_ nav: NavigationMapView, wanted: Double) {
+        let cam = nav.mapView.mapboxMap.cameraState
+        guard abs(cam.zoom - wanted) > 1, Date().timeIntervalSince(lastZoomGapLog) > 60 else { return }
+        lastZoomGapLog = Date()
+        let source = nav.navigationCamera.viewportDataSource as? CarPlayViewportDataSource
+        Diag.log("\(name): Zoom \(String(format: "%.1f", cam.zoom)) statt \(String(format: "%.1f", wanted)) – Kamera \(nav.navigationCamera.currentCameraState), Datenquelle CarPlay=\(source != nil), Zoom-Updates \(source?.options.followingCameraOptions.zoomUpdatesAllowed == true ? "an" : "aus"), Soll \(String(format: "%.1f", source?.currentNavigationCameraOptions.followingCamera.zoom ?? -1)), Neigung \(Int(cam.pitch))°, im Fenster=\(nav.window != nil)")
     }
 
     /// Vor Abbiegungen flacher statt 2D (wie die große Karte)

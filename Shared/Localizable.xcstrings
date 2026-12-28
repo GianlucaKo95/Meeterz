@@ -46389,6 +46389,52 @@
           }
         }
       }
+    },
+    "Zum Antworten die Meeterz-Karte antippen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Antworten die Meeterz-Karte antippen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the Meeterz map to answer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touche la carte Meeterz pour répondre"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca el mapa de Meeterz para responder"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca no mapa do Meeterz para responder"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yanıtlamak için Meeterz haritasına dokun"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocca la mappa di Meeterz per rispondere"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -83,8 +83,8 @@ private struct FamilyView: View {
 
     var body: some View {
         if family == .small {
-            if let name = state.passengerName, let id = state.passengerId {
-                PassengerQuestionView(name: name, friendId: id)
+            if let name = state.passengerName {
+                PassengerQuestionView(name: name)
             } else if state.soc != nil { CarDataView(state: state) } else { SmallTurnView(state: state) }
         } else {
             LockScreenView(attributes: attributes, state: state)
@@ -122,27 +122,17 @@ private struct CarDataView: View {
     }
 }
 
-/// Offene Frage „Fährt X mit?“ mit Ja/Nein – während der Navigation zeigt CarPlay keine Schnellwahl-Knöpfe
+/// Offene Frage „Fährt X mit?“. Ohne Knöpfe: Live-Aktivitäten sind in CarPlay laut Apple nicht bedienbar – die
+/// Ja/Nein-Knöpfe hier taten nichts (28.12.). Geantwortet wird in der Meeterz-Karte (Hinweis mit Ja/Nein).
 private struct PassengerQuestionView: View {
     let name: String
-    let friendId: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             Label("Fährt \(name) mit?", systemImage: "person.2.fill")
                 .font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-            HStack(spacing: 8) {
-                Button(intent: PassengerAnswerIntent(friendId: friendId, riding: true)) {
-                    Text("Fährt mit").frame(maxWidth: .infinity)
-                }
-                .tint(accent)
-                Button(intent: PassengerAnswerIntent(friendId: friendId, riding: false)) {
-                    Text("Nein").frame(maxWidth: .infinity)
-                }
-                .tint(.gray)
-            }
-            .buttonStyle(.borderedProminent)
-            .font(.system(size: 14, weight: .semibold))
+            Text("Zum Antworten die Meeterz-Karte antippen")
+                .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2)
         }
         .padding(12)
         .foregroundStyle(.white)

@@ -392,21 +392,13 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
         return q.friend
     }
 
-    /// Fenster mit der Frage oben links (auch während der Navigation – dann zeigt CarPlay statt der Knöpfe die
-    /// Abbiegehinweise, die Knöpfe allein reichten nicht, 09.12.). Tippen aufs Dashboard öffnet Meeterz mit der Frage.
-    private var passengerCard: SuggestionCardView?
-
     func askPassenger(_ friend: FriendRow) {
         // Schon beantwortet (große Karte, Knöpfe, iPhone): das Fenster nicht wieder öffnen – es blieb sonst stehen (21.12.)
         guard !Passengers.shared.wasAnswered(friend.friendId) else { return }
         passengerQuestion = (friend, Date().addingTimeInterval(120))
         updateShortcuts()
-        updatePassengerCard()
         DispatchQueue.main.asyncAfter(deadline: .now() + 121) { [weak self] in
-            MainActor.assumeIsolated {
-                self?.updateShortcuts()
-                self?.updatePassengerCard()
-            }
+            MainActor.assumeIsolated { self?.updateShortcuts() }
         }
     }
 
@@ -417,19 +409,6 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
         }
     }
 
-    private func updatePassengerCard() {
-        let open = passengerQuestion.flatMap { q in
-            q.until > Date() && !Passengers.shared.riding.contains(q.friend.friendId) ? q.friend : nil
-        }
-        let navigating = AppModel.shared.navigation.isNavigating
-        SuggestionCardView.place(&passengerCard, fill: open.map { f in { card in
-            card.show(symbol: "person.2.fill", title: String(localized: "Fährt \(f.firstName) bei dir mit?"),
-                      destination: "",
-                      detail: navigating ? String(localized: "Tippen zum Antworten") : String(localized: "Antwort über die Knöpfe"))
-        } }, in: window?.rootViewController?.view, rightAligned: false)
-        // Solange die Frage steht, verdeckt sie das Vorschlagsfenster an derselben Stelle
-        suggestionCard?.isHidden = passengerCard != nil
-    }
 
     /// Die gleiche Frage in der großen Karte schließen (nur diese, keinen anderen Hinweis)
     static func dismissPassengerAlert(_ f: FriendRow) {
@@ -445,7 +424,6 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
         if let question = passengerQuestion { Passengers.shared.markAnswered(question.friend.friendId) }
         passengerQuestion = nil
         updateShortcuts()
-        updatePassengerCard()
     }
 
     func updateShortcuts() {
@@ -480,11 +458,8 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
             ]
             return
         }
-        // Frage erledigt (beantwortet, Mitfahrt eingetragen oder abgelaufen): das Fenster mit schließen
-        if passengerQuestion != nil {
-            passengerQuestion = nil
-            updatePassengerCard()
-        }
+        // Frage erledigt (beantwortet, Mitfahrt eingetragen oder abgelaufen)
+        passengerQuestion = nil
         let me = app.location.lastLocation?.coordinate
         let friends = app.friendsOnMap
             .sorted { a, b in

@@ -20,8 +20,18 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
     /// Flyover bleibt als experimentelle Wahl. Einmalig umgestellt – auch wer Flyover vorher gewählt hatte.
     /// Flyover nur in der freien Fahrt: während der Navigation die Mapbox-Satellitenkarte, danach wieder Flyover (26.12.:
     /// Route und Pfeil passten in Flyover nie ganz auf die Straße)
-    static var isEnabled: Bool { chosen && !navigating }
+    static var isEnabled: Bool { chosen && !navigating && !previewing && !suggestionShown }
     static var navigating = false
+    /// Routenvorschau in der großen Karte bzw. Vorschlag mit Route im Dashboard: auch dann Satellit (28.12.)
+    static var previewing = false
+    static var suggestionShown = false
+
+    /// Vorschau/Vorschlag kommt oder geht: Kartenart nachziehen, wenn Flyover gewählt ist und keine Fahrt läuft
+    static func setPreview(_ on: Bool, suggestion: Bool) {
+        let before = isEnabled
+        if suggestion { suggestionShown = on } else { previewing = on }
+        if before != isEnabled { CarPlayController.shared.applyMapStyle() }
+    }
     /// Satellit statt klassisch, wenn Flyover gewählt ist (während der Navigation die Karte an seiner Stelle)
     nonisolated static var satellite: Bool { chosen || (UserDefaults.standard.object(forKey: "carplay.satellite") as? Bool ?? true) }
 

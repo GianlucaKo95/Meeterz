@@ -2033,6 +2033,7 @@ extension CarPlayController: CarPlayManagerDelegate {
     /// ganze Breite – die Routen lagen zur Hälfte unter der Karte. Dazu „+2 Min“ an den Alternativen wie Apple Karten.
     private func framePreview(_ routes: NavigationRoutes?) {
         previewRoutes = routes
+        CarPlayFlyoverMirror.setPreview(routes != nil, suggestion: false)
         guard let map = browseMap else { return }
         if previewPaddingBefore == nil { previewPaddingBefore = map.viewportPadding }
         guard let routes else {
@@ -2056,10 +2057,12 @@ extension CarPlayController: CarPlayManagerDelegate {
         MainActor.assumeIsolated {
             if let suggestion = activeSuggestion { Diag.log("Routenvorschlag angenommen: \(suggestion.title)") }
             activeSuggestion = nil
+            // Erst „Fahrt läuft“, dann Vorschau schließen – sonst sprang die Karte kurz zu Flyover zurück
+            let flyoverBefore = CarPlayFlyoverMirror.isEnabled
+            CarPlayFlyoverMirror.navigating = true
             framePreview(nil)
             pauseAlerts()
-            CarPlayFlyoverMirror.navigating = true
-            if CarPlayFlyoverMirror.chosen { applyMapStyle() }   // Flyover → Satellit für die Fahrt
+            if flyoverBefore { applyMapStyle() }   // Flyover → Satellit für die Fahrt
             let coordinator = AppModel.shared.navigation
             if !coordinator.isNavigating {
                 coordinator.didBeginOnCarPlay(destination: pendingDestination)

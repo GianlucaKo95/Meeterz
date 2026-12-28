@@ -286,6 +286,8 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
             connect(window: window, zoom: zoomLevel)
             dashboardController = controller
             updateShortcuts()
+            showingSuggestion = false
+            updateSuggestionPreview()   // Vorschau des Vorschlags auf der neuen Karte zeichnen
             return
         }
         if mapbox != nil { applyMapboxStyle(); configureMapboxCamera(); return }
@@ -339,6 +341,10 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
     func updateSuggestionPreview() {
         let navigating = AppModel.shared.navigation.isNavigating
         let routes = navigating ? nil : RouteSuggestions.shared.currentRoutes
+        // Vorschau des Vorschlags in Satellit statt Flyover (wie die Routenvorschau der großen Karte, 28.12.)
+        if self === Self.shared, CarPlayFlyoverMirror.suggestionShown != (routes != nil) {
+            CarPlayFlyoverMirror.setPreview(routes != nil, suggestion: true)
+        }
         SuggestionCardView.place(&suggestionCard, suggestion: routes == nil ? nil : RouteSuggestions.shared.current,
                                  in: window?.rootViewController?.view, rightAligned: false)
         if let routes {

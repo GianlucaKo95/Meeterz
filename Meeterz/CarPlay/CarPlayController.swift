@@ -147,7 +147,13 @@ final class CarPlayController: NSObject {
         for map in [navMap, browseMap].compactMap({ $0 }) { CameraCatchUp.jump(map) }
     }
 
-    var mapStyleType: StyleType? { manager.carPlayMapViewController?.styleManager?.currentStyleType }
+    /// Tag/Nacht der Karte, die gerade zu sehen ist. Vorher immer die der Auswahlkarte – während der Fahrt hat die
+    /// Navigationskarte aber ihren eigenen Stilwechsler, und das Dashboard war hell, die große Karte dunkel (28.12.)
+    var mapStyleType: StyleType? {
+        if let nav = manager.carPlayNavigationViewController, nav.navigationMapView?.window != nil,
+           let type = nav.styleManager?.currentStyleType { return type }
+        return manager.carPlayMapViewController?.styleManager?.currentStyleType
+    }
 
     /// Rand der Browse-Karte vor der Routenvorschau (danach wiederherstellen)
     private var previewPaddingBefore: UIEdgeInsets?

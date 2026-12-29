@@ -686,6 +686,7 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
 
     /// Die Dashboard-Szene wurde aktiv: Karte neu einhängen, damit Mapbox die Szene erkennt und zeichnet
     func sceneDidActivate() {
+        if mapbox == nil, let map = mapView { reviveMapKitArrow(map, why: "aktiv") }
         guard let nav = mapbox, let host = container?.view else { return }
         nav.removeFromSuperview()
         nav.frame = host.bounds
@@ -716,7 +717,9 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
     func sceneDidEnterBackground() {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(500))   // nach Mapbox' eigener Reaktion auf den Hintergrund
-            guard let self, let nav = self.mapbox else { return }
+            guard let self else { return }
+            if self.mapbox == nil, let map = self.mapView { self.reviveMapKitArrow(map, why: "im Hintergrund"); return }
+            guard let nav = self.mapbox else { return }
             let map: MapboxMap = nav.mapView.mapboxMap
             let images = ["locationIndicatorLayerTopImage", "locationIndicatorLayerBearingImage"]
                 .map { map.imageExists(withId: $0) ? "da" : "fehlt" }.joined(separator: "/")
@@ -725,6 +728,17 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
             nav.puckType = nil
             nav.puckType = .puck2D(.navigationCarPlayDefault)
         }
+    }
+
+    /// Pfeil weg mit Flyover (29.12.): Das Dashboard ist dann eine Apple-Karte, deren Standortpfeil nach dem Wechsel
+    /// in den Hintergrund nicht zurückkam – die Mapbox-Korrektur oben griff dort nicht. Zustand ins Log, dann den
+    /// Standort aus- und wieder einschalten: MapKit legt die Standortansicht neu an (viewFor setzt den Pfeil).
+    private func reviveMapKitArrow(_ map: MKMapView, why: String) {
+        let me = map.userLocation
+        let view = map.view(for: me)
+        Diag.log("\(name) \(why) (MapKit): Standort sichtbar=\(map.isUserLocationVisible), Ansicht=\(view != nil), Bild=\(view?.image != nil), versteckt=\(view?.isHidden ?? true), Deckkraft \(String(format: "%.1f", view?.alpha ?? 0)), Standort \(me.location != nil ? "da" : "fehlt") – Pfeil neu angelegt")
+        map.showsUserLocation = false
+        map.showsUserLocation = true
     }
 
     /// Vor dem Losfahren wie die große Karte: mich und Freunde in der Nähe (bis 200 km) im Bild. Ab > 10 km/h folgt die

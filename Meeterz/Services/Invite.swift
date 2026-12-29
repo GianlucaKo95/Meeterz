@@ -37,8 +37,8 @@ enum Invite {
             return
         }
         // Ersatz: Link aus der Zwischenablage – nur lesen (iOS fragt dann um Erlaubnis), wenn dort wirklich ein Link liegt
-        guard let found = try? await UIPasteboard.general.detectPatterns(for: [.probableWebURL]),
-              found.contains(.probableWebURL),
+        guard let found = try? await UIPasteboard.general.detectedPatterns(for: [\.probableWebURL]),
+              found.contains(\UIPasteboard.DetectedValues.probableWebURL),
               let text = UIPasteboard.general.string, let url = URL(string: text), let handle = handle(in: url) else {
             Diag.log("Keine Einladung gefunden")
             return

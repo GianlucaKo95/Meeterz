@@ -131,6 +131,7 @@ class AuthRepository(private val scope: CoroutineScope) {
         runCatching {
             client.from("profiles").insert(NewProfile(userId, handle.trim().lowercase(), displayName.trim()))
             load(userId)
+            de.koeven.meeterz.data.Invite.claimAfterSignUp()   // eingeladen worden? Dann geht die Anfrage jetzt raus
         }.onFailure { error.value = it.message }
     }
 

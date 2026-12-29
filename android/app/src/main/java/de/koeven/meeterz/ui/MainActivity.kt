@@ -60,6 +60,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: android.content.Intent?) {
+        // Einladung, App schon installiert: meeterz://invite?von=…
+        de.koeven.meeterz.data.Invite.handle(intent?.data)?.let { h ->
+            intent?.data = null
+            AppState.scope.launch { de.koeven.meeterz.data.Invite.accept(h) }
+            return
+        }
         intent?.getStringExtra("action")?.let { action ->
             intent.removeExtra("action")
             AppState.scope.launch {

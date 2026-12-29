@@ -165,6 +165,7 @@ final class AuthStore {
                         sharingUntil: nil)
         if await run({ try await self.client.from("profiles").insert(p).execute() }) {
             state = .ready(p)
+            Task { await Invite.claimAfterSignUp() }   // eingeladen worden? Dann geht die Anfrage jetzt raus
         }
     }
 

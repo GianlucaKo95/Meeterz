@@ -136,7 +136,8 @@ fun FriendsScreen(onClose: () -> Unit, onSettings: () -> Unit = {}, onMeetups: (
                     Text(p.displayName, style = MaterialTheme.typography.titleLarge)
                     Text("@${p.handle}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     androidx.compose.material3.FilledTonalButton(onClick = {
-                        val text = tr("Lass uns bei Meeterz sehen, wo wir gerade sind – füge mich hinzu: @%@", p.handle) + "\nhttps://gianlucako95.github.io/Meeterz/"
+                        // Link statt Benutzername: Antippen → laden → anmelden → die Anfrage kommt von selbst (wie iOS)
+                        val text = tr("Lass uns bei Meeterz sehen, wo wir gerade sind:") + " " + de.koeven.meeterz.data.Invite.link(p.handle)
                         context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND)
                             .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), null))
                     }) {

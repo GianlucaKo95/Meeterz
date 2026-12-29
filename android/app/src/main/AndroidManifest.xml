@@ -38,6 +38,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Einladung (wie iOS): meeterz://invite?von=… von der Einladungsseite -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="meeterz" android:host="invite" />
+            </intent-filter>
         </activity>
 
         <!-- Standort im Hintergrund teilen -->

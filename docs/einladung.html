@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Einladung zu Meeterz</title>
+<meta name="apple-itunes-app" content="app-id=6824853051">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         background: #0b1220; color: #eef2f8; font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 380px; padding: 32px 24px; text-align: center; }
+  h1 { font-size: 26px; margin: 12px 0 8px; }
+  p { color: #a9b4c6; margin: 0 0 24px; }
+  .logo { width: 72px; height: 72px; border-radius: 18px; background: linear-gradient(135deg, #2fd38a, #1f8fff); margin: 0 auto; }
+  a.button { display: block; margin: 12px 0; padding: 15px 18px; border-radius: 14px; text-decoration: none;
+             font-weight: 600; background: #2fd38a; color: #04130b; }
+  a.secondary { background: #1b2638; color: #eef2f8; }
+  small { display: block; color: #74819a; margin-top: 20px; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo" aria-hidden="true"></div>
+  <h1 id="title">Du bist zu Meeterz eingeladen</h1>
+  <p id="lead">Seht, wo ihr gerade unterwegs seid, und trefft euch auf dem Weg – auf dem Handy und im Auto.</p>
+  <a class="button" id="store" href="https://apps.apple.com/de/app/meeterz/id6824853051">Meeterz laden</a>
+  <a class="button secondary" id="open" href="#">Schon installiert? In Meeterz öffnen</a>
+  <small id="hint">Nach dem Laden einfach anmelden – die Freundschaftsanfrage geht dann von selbst raus.</small>
+</main>
+<script>
+  // Einladen per Link (29.12.): Klick an Supabase melden (für das Einlösen nach der Anmeldung, gleiche IP) und den
+  // Link in die Zwischenablage legen (Ersatz, falls die IP abweicht – z. B. iCloud Private Relay in Safari).
+  const params = new URLSearchParams(location.search);
+  const handle = (params.get("von") || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20);
+  const ua = navigator.userAgent;
+  const platform = /android/i.test(ua) ? "android" : /iphone|ipad|ipod|macintosh/i.test(ua) ? "ios" : "other";
+  const en = !(navigator.language || "de").toLowerCase().startsWith("de");
+  const SUPABASE = "https://jgtkyxlzroajtxboqgcn.supabase.co";
+  const KEY = "sb_publishable_bu1IUxkOOW05d0BOif2Fog_9_GFfvbY";
+
+  if (handle) {
+    document.getElementById("title").textContent = en ? "@" + handle + " invited you to Meeterz" : "@" + handle + " lädt dich zu Meeterz ein";
+    fetch(SUPABASE + "/rest/v1/rpc/register_invite_click", {
+      method: "POST", keepalive: true,
+      headers: { "apikey": KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ inviter_handle: handle, platform: platform })
+    }).catch(() => {});
+  }
+  if (en) {
+    document.getElementById("lead").textContent = "See where you are right now and meet up on the way – on your phone and in the car.";
+    document.getElementById("store").textContent = "Get Meeterz";
+    document.getElementById("open").textContent = "Already installed? Open in Meeterz";
+    document.getElementById("hint").textContent = "After installing, just sign in – the friend request is sent automatically.";
+  }
+  if (platform === "android") {
+    document.getElementById("store").href = "https://github.com/GianlucaKo95/Meeterz/releases/download/android-latest/Meeterz.apk";
+  }
+  document.getElementById("open").href = "meeterz://invite?von=" + encodeURIComponent(handle);
+  // Beim Laden den Link merken – die App liest ihn nach der Anmeldung (nur wenn nichts anderes gepasst hat)
+  document.getElementById("store").addEventListener("click", () => {
+    if (handle && navigator.clipboard) navigator.clipboard.writeText(location.origin + location.pathname + "?von=" + handle).catch(() => {});
+  });
+</script>
+</body>
+</html>

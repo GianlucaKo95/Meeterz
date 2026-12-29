@@ -46435,6 +46435,52 @@
           }
         }
       }
+    },
+    "Lass uns bei Meeterz sehen, wo wir gerade sind:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lass uns bei Meeterz sehen, wo wir gerade sind:"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let’s see where we are on Meeterz:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voyons où nous sommes sur Meeterz :"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veamos dónde estamos en Meeterz:"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vamos ver onde estamos no Meeterz:"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeterz’de nerede olduğumuzu görelim:"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vediamo dove siamo su Meeterz:"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -259,6 +259,7 @@ extension EmptyStateView where Action == EmptyView {
 enum InviteText {
     @MainActor static var current: String {
         let handle = AppModel.shared.profile?.handle ?? ""
-        return String(localized: "Lass uns bei Meeterz sehen, wo wir gerade sind – füge mich hinzu: @\(handle)") + "\n" + Legal.appStoreURL.absoluteString
+        // Link statt Benutzername: Antippen → laden → anmelden → die Anfrage kommt von selbst (Invite, 29.12.)
+        return String(localized: "Lass uns bei Meeterz sehen, wo wir gerade sind:") + " " + Invite.link(handle).absoluteString
     }
 }

@@ -24,6 +24,11 @@ struct RootView: View {
         .foregroundStyle(Theme.text)
         // Widget „Nächstes Ziel“: meeterz://route?lat=…&lng=…&name=… – Route berechnen und zeigen
         .onOpenURL { url in
+            // Einladung, App schon installiert: meeterz://invite?von=…
+            if let handle = Invite.handle(in: url) {
+                Task { @MainActor in await Invite.accept(handle) }
+                return
+            }
             guard url.host == "route",
                   let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
                   let lat = items.first(where: { $0.name == "lat" })?.value.flatMap(Double.init),

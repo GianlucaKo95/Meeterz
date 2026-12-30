@@ -23,6 +23,16 @@ object WalkOn {
     /** Neue Navigation: altes Ziel (abgebrochene Fahrt) vergessen */
     fun forget() { prefs()?.edit()?.clear()?.apply() }
 
+    /** Neue Autofahrt: Endet die Route ein Stück vor dem Ziel (nur zu Fuß erreichbar), Ziel merken – wie iOS (30.12.) */
+    fun planned(name: String, lat: Double, lng: Double, endLat: Double?, endLng: Double?) {
+        forget()
+        if (endLat == null || endLng == null) return
+        val d = ChargePlanner.distance(endLat, endLng, lat, lng)
+        if (d < 100) return
+        Diag.log("Fußweg vorgemerkt: Route endet ${d.toInt()} m vor $name")
+        driving(name, lat, lng)
+    }
+
     /** Parkplatz statt Ziel angesteuert (parkInstead): eigentliches Ziel merken – sonst kein Fußweg (30.12.) */
     fun driving(name: String, lat: Double, lng: Double) {
         prefs()?.edit()?.putString("name", name)?.putFloat("lat", lat.toFloat())?.putFloat("lng", lng.toFloat())

@@ -203,7 +203,11 @@ object NavigationController : MapboxNavigationObserver {
         AppState.meetups.announceDeparture(destination.lat, destination.lng)
         de.koeven.meeterz.suggest.Recents.record(destination.name, destination.address, destination.lat, destination.lng)
         de.koeven.meeterz.suggest.RouteSuggestions.clearCurrent()
-        WalkOn.forget()   // Fußweg nur nach angenommenem Parkplatz-Vorschlag (parkInstead), wie iOS (30.12.)
+        // Fußweg danach nur nach Parkplatz-Vorschlag (parkInstead) oder wenn die Route vor dem Ziel endet, wie iOS (30.12.)
+        val end = main.directionsRoute.geometry()?.let { com.mapbox.geojson.LineString.fromPolyline(it, 6).coordinates().lastOrNull() }
+        if (main.directionsRoute.routeOptions()?.profile()?.contains("driving") != false) {
+            WalkOn.planned(destination.name, destination.lat, destination.lng, end?.latitude(), end?.longitude())
+        } else WalkOn.forget()
         if (main.directionsRoute.routeOptions()?.profile()?.contains("driving") != false) {
             // Kacheln entlang der Route aufs Gerät (ohne Netz weiter navigieren, wie iOS)
             main.directionsRoute.geometry()?.let { OfflineMaps.route(com.mapbox.geojson.LineString.fromPolyline(it, 6)) }

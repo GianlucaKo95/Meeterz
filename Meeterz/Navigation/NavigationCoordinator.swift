@@ -206,10 +206,12 @@ final class NavigationCoordinator: NSObject {
 
     func start(_ preview: Preview) {
         self.preview = nil
-        WalkOn.forget()   // Fußweg nur nach angenommenem Parkplatz-Vorschlag (parkInstead), 30.12.
         activeMode = preview.mode
         destination = preview.destination
         AppModel.shared.recents.record(preview.destination)
+        // Fußweg danach nur nach Parkplatz-Vorschlag (parkInstead) oder wenn die Route vor dem Ziel endet (30.12.)
+        if preview.mode == .car { WalkOn.planned(to: preview.destination, routeEnd: preview.routes.mainRoute.route.shape?.coordinates.last) }
+        else { WalkOn.forget() }
         remaining = (preview.distance, preview.routes.mainRoute.route.expectedTravelTime)
 
         navigationProvider.apply(coreConfig: meeterzCoreConfig(
@@ -459,6 +461,16 @@ final class NavigationCoordinator: NSObject {
         WalkOn.forget()
         activeMode = .car
         beginTracking()
+        if let place {
+            Task { @MainActor [weak self] in
+                for _ in 0..<20 {
+                    if let end = self?.core.tripSession().currentNavigationRoutes?.mainRoute.route.shape?.coordinates.last {
+                        WalkOn.planned(to: place, routeEnd: end); return
+                    }
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
+            }
+        }
         // Auch auf dem iPhone die laufende Fahrt zeigen (offene Sheets wie die Vorschau vorher schließen)
         guard phoneController == nil, phoneSteps == nil else { return }
         preview = nil

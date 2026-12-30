@@ -12,6 +12,15 @@ enum WalkOn {
     /// Neue Navigation: ein altes Ziel (abgebrochene Fahrt) darf keinen Fußweg mehr auslösen
     static func forget() { UserDefaults.standard.removeObject(forKey: key) }
 
+    /// Neue Autofahrt: Endet die Route ein Stück vor dem Ziel (nur zu Fuß erreichbar, z. B. Fußgängerzone, Park),
+    /// Ziel merken – dann kommt der Fußweg auch ohne Parkplatz-Vorschlag (30.12.)
+    static func planned(to place: Place, routeEnd: CLLocationCoordinate2D?) {
+        forget()
+        guard let routeEnd, routeEnd.distance(to: place.coordinate) >= 100 else { return }
+        Diag.log("Fußweg vorgemerkt: Route endet \(Int(routeEnd.distance(to: place.coordinate))) m vor \(place.name)")
+        driving(to: place)
+    }
+
     /// Parkplatz statt Ziel angesteuert (parkInstead): eigentliches Ziel für den Fußweg merken.
     /// Ohne Parkplatz-Vorschlag kein Fußweg – man parkt dort, wo man hin will (30.12.)
     static func driving(to place: Place) {

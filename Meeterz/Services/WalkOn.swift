@@ -9,7 +9,11 @@ enum WalkOn {
     private struct Target: Codable { let name: String; let lat: Double; let lng: Double; let at: Date }
     private static let key = "walkon.target"
 
-    /// Mit dem Auto losgefahren (iPhone oder CarPlay): Ziel merken
+    /// Neue Navigation: ein altes Ziel (abgebrochene Fahrt) darf keinen Fußweg mehr auslösen
+    static func forget() { UserDefaults.standard.removeObject(forKey: key) }
+
+    /// Parkplatz statt Ziel angesteuert (parkInstead): eigentliches Ziel für den Fußweg merken.
+    /// Ohne Parkplatz-Vorschlag kein Fußweg – man parkt dort, wo man hin will (30.12.)
     static func driving(to place: Place) {
         let t = Target(name: place.name, lat: place.coordinate.latitude, lng: place.coordinate.longitude, at: Date())
         UserDefaults.standard.set(try? JSONEncoder().encode(t), forKey: key)

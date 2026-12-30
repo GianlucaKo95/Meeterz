@@ -203,9 +203,8 @@ object NavigationController : MapboxNavigationObserver {
         AppState.meetups.announceDeparture(destination.lat, destination.lng)
         de.koeven.meeterz.suggest.Recents.record(destination.name, destination.address, destination.lat, destination.lng)
         de.koeven.meeterz.suggest.RouteSuggestions.clearCurrent()
-        // Fußweg nach dem Parken anbieten können (nur Autofahrten)
+        WalkOn.forget()   // Fußweg nur nach angenommenem Parkplatz-Vorschlag (parkInstead), wie iOS (30.12.)
         if (main.directionsRoute.routeOptions()?.profile()?.contains("driving") != false) {
-            WalkOn.driving(destination.name, destination.lat, destination.lng)
             // Kacheln entlang der Route aufs Gerät (ohne Netz weiter navigieren, wie iOS)
             main.directionsRoute.geometry()?.let { OfflineMaps.route(com.mapbox.geojson.LineString.fromPolyline(it, 6)) }
         }

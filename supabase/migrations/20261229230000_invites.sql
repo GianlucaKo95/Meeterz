@@ -33,18 +33,18 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   who uuid;
-  ip  text := public.request_ip();
+  v_ip text := public.request_ip();
 begin
-  if ip is null then return false; end if;
+  if v_ip is null then return false; end if;
   select id into who from public.profiles where handle = lower(trim(inviter_handle));
   if who is null then return false; end if;
   -- Mehrfaches Antippen nicht doppelt speichern; Altes aufräumen
   delete from public.invite_clicks where created_at < now() - interval '7 days';
   if exists (select 1 from public.invite_clicks c
-             where c.ip = register_invite_click.ip and c.inviter = who and c.created_at > now() - interval '10 minutes') then
+             where c.ip = v_ip and c.inviter = who and c.created_at > now() - interval '10 minutes') then
     return true;
   end if;
-  insert into public.invite_clicks (inviter, ip, platform) values (who, ip, left(platform, 20));
+  insert into public.invite_clicks (inviter, ip, platform) values (who, v_ip, left(platform, 20));
   return true;
 end;
 $$;
@@ -58,15 +58,15 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   me    uuid := auth.uid();
-  ip    text := public.request_ip();
+  v_ip  text := public.request_ip();
   click public.invite_clicks%rowtype;
 begin
-  if me is null or ip is null then return; end if;
+  if me is null or v_ip is null then return; end if;
   if not exists (select 1 from public.profiles p where p.id = me and p.created_at > now() - interval '2 hours') then
     return;
   end if;
   select * into click from public.invite_clicks c
-  where c.ip = claim_invite.ip and c.claimed_by is null and c.inviter <> me
+  where c.ip = v_ip and c.claimed_by is null and c.inviter <> me
     and c.created_at > now() - interval '2 hours'
   order by c.created_at desc limit 1;
   if click.id is null then return; end if;

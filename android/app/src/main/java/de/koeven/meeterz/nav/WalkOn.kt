@@ -14,13 +14,16 @@ import de.koeven.meeterz.tr
 import de.koeven.meeterz.ui.MainActivity
 
 /**
- * Fußweg nach dem Parken (wie iOS WalkOn): Steht das Auto noch 100 m bis 2 km vom Ziel entfernt, bietet eine
+ * Fußweg nach dem Parken (wie iOS WalkOn): Nach einem angenommenen Parkplatz-Vorschlag bietet eine
  * Mitteilung die Fußgänger-Führung für die letzten Meter an.
  */
 object WalkOn {
     private fun prefs() = AppState.appContextOrNull()?.getSharedPreferences("walkon", Context.MODE_PRIVATE)
 
-    /** Mit dem Auto losgefahren: Ziel merken */
+    /** Neue Navigation: altes Ziel (abgebrochene Fahrt) vergessen */
+    fun forget() { prefs()?.edit()?.clear()?.apply() }
+
+    /** Parkplatz statt Ziel angesteuert (parkInstead): eigentliches Ziel merken – sonst kein Fußweg (30.12.) */
     fun driving(name: String, lat: Double, lng: Double) {
         prefs()?.edit()?.putString("name", name)?.putFloat("lat", lat.toFloat())?.putFloat("lng", lng.toFloat())
             ?.putLong("at", System.currentTimeMillis())?.apply()

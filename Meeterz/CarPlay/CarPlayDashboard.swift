@@ -709,25 +709,23 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
             return "\(id) \(visible), Ebene \(ids.firstIndex(of: id) ?? -1)/\(ids.count)"
         } ?? "keine Puck-Ebene"
         Diag.log("\(name) aktiv: Kamera \(nav.navigationCamera.currentCameraState), Zoom \(String(format: "%.1f", before)) → \(String(format: "%.1f", map.cameraState.zoom)), Pfeil: \(puckInfo)")
+        // Pfeil fehlte beim Wechsel von der großen Karte aufs Dashboard, obwohl die Ebene „visible“ war (30.12.):
+        // jetzt, wo die Szene zeichnet, frisch anlegen
+        nav.puckType = nil
+        nav.puckType = .puck2D(.navigationCarPlayDefault)
     }
 
-    /// Pfeil weg nach einem Telefonat (26.12.): Die Dashboard-Szene wurde erst durch den Anruf aktiv und ging danach
-    /// in den Hintergrund. Dabei gibt Mapbox Speicher frei (`reduceMemoryUse`) – die Karte zeichnet weiter, der Pfeil
-    /// blieb weg. Darum den Pfeil danach neu anlegen (Mapbox legt Ebene und Bilder dann frisch an).
+    /// Pfeil weg nach einem Telefonat (26.12.): Mapbox gibt im Hintergrund Speicher frei, danach blieb der Pfeil weg.
+    /// Neu angelegt wird er jetzt beim Aktivwerden (sceneDidActivate), nicht mehr im Hintergrund: Dort waren Ebene und
+    /// Bilder jedes Mal noch da, der Pfeil fehlte trotzdem nach dem Zurückkehren, und kurz darauf stürzte Mapbox ab
+    /// (30.12., 15:13). Im Hintergrund wird nur noch protokolliert.
     func sceneDidEnterBackground() {
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))   // nach Mapbox' eigener Reaktion auf den Hintergrund
-            guard let self else { return }
-            if self.mapbox == nil, let map = self.mapView { self.reviveMapKitArrow(map, why: "im Hintergrund"); return }
-            guard let nav = self.mapbox else { return }
-            let map: MapboxMap = nav.mapView.mapboxMap
-            let images = ["locationIndicatorLayerTopImage", "locationIndicatorLayerBearingImage"]
-                .map { map.imageExists(withId: $0) ? "da" : "fehlt" }.joined(separator: "/")
-            let layer = map.allLayerIdentifiers.contains { $0.id == "puck" } ? "da" : "fehlt"
-            Diag.log("\(self.name) im Hintergrund: Pfeil-Ebene \(layer), Bilder \(images) – Pfeil neu angelegt")
-            nav.puckType = nil
-            nav.puckType = .puck2D(.navigationCarPlayDefault)
-        }
+        guard let nav = mapbox else { return }
+        let map: MapboxMap = nav.mapView.mapboxMap
+        let images = ["locationIndicatorLayerTopImage", "locationIndicatorLayerBearingImage"]
+            .map { map.imageExists(withId: $0) ? "da" : "fehlt" }.joined(separator: "/")
+        let layer = map.allLayerIdentifiers.contains { $0.id == "puck" } ? "da" : "fehlt"
+        Diag.log("\(name) im Hintergrund: Pfeil-Ebene \(layer), Bilder \(images)")
     }
 
     /// Pfeil weg mit Flyover (29.12.): Das Dashboard ist dann eine Apple-Karte, deren Standortpfeil nach dem Wechsel

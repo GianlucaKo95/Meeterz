@@ -79,6 +79,7 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
                     parts.append("\(e.exceptionName): \(e.composedMessage)")
                 }
                 parts.append(Self.frames(crash.callStackTree))
+                parts.append("Build \(crash.metaData.applicationBuildVersion)")
                 Diag.log(parts.joined(separator: " · "))
             }
             for hang in payload.hangDiagnostics ?? [] {
@@ -93,15 +94,17 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
         guard let json = try? JSONSerialization.jsonObject(with: tree.jsonRepresentation()) as? [String: Any],
               let stacks = json["callStacks"] as? [[String: Any]] else { return "" }
         let stack = stacks.first { ($0["threadAttributed"] as? Bool) == true } ?? stacks.first
-        var result: [String] = []
+        var all: [(name: String, text: String)] = []
         var frame = (stack?["callStackRootFrames"] as? [[String: Any]])?.first
-        while let f = frame, result.count < 8 {
+        while let f = frame, all.count < 200 {
             let name = f["binaryName"] as? String ?? "?"
             let offset = f["offsetIntoBinaryTextSegment"] as? Int ?? 0
-            result.append("\(name)+0x\(String(offset, radix: 16))")
+            all.append((name, "\(name)+0x\(String(offset, radix: 16))"))
             frame = (f["subFrames"] as? [[String: Any]])?.first
         }
-        return result.joined(separator: " / ")
+        // Oben stehen nur Systemteile (01.01.: malloc/SwiftUI) – dazu die ersten Stellen aus Meeterz/Mapbox, die zeigen, wer es war
+        let own = all.dropFirst(8).filter { $0.name.hasPrefix("Meeterz") || $0.name.hasPrefix("Mapbox") }.prefix(6)
+        return (all.prefix(8).map(\.text) + (own.isEmpty ? [] : ["…"] + own.map(\.text))).joined(separator: " / ")
     }
 }
 

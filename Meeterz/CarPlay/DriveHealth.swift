@@ -1,4 +1,5 @@
 import Foundation
+import os
 import UIKit
 import Combine
 import CoreLocation
@@ -9,6 +10,7 @@ import MapboxNavigationCore
 @MainActor
 final class DriveHealth {
     static let shared = DriveHealth()
+    private var memoryWarning: NSObjectProtocol?
 
     private var running = false
     private var generation = 0
@@ -27,6 +29,12 @@ final class DriveHealth {
     func start() {
         guard !running else { return }
         running = true
+        if memoryWarning == nil {
+            memoryWarning = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
+                                                                   object: nil, queue: .main) { _ in
+                Diag.log("Speicherwarnung von iOS: \(DriveHealth.memory)")
+            }
+        }
         generation += 1
         lastProgress = nil
         progressSub = navigationProvider.mapboxNavigation.navigation().routeProgress
@@ -97,13 +105,24 @@ final class DriveHealth {
                         max(matched.speed, 0) * 3.6, rawText, AppModel.shared.navigation.isNavigating ? "mit Route" : "ohne Route"))
     }
 
+    /// Speicher der App und wie viel iOS ihr noch lässt – Abstürze am 30.12./01.01. kamen aus malloc (Speicher knapp?)
+    nonisolated static var memory: String {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        let used = kr == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : -1
+        return "Speicher \(used) MB, frei \(Int(os_proc_available_memory() / 1_048_576)) MB"
+    }
+
     /// Von der Flyover-Karte pro Bild gemeldet
     func frame() { flyoverFrames += 1 }
 
     private func summary() {
         guard running else { return }
-        Diag.log(String(format: "Fahrt (5 Min.): Hauptthread max. %.2f s verzögert, %d Hänger > 0,3 s, Fortschritt max. %.1f s Abstand, Flyover %.0f fps",
-                        maxMainDelay, stalls, maxProgressGap, Double(flyoverFrames) / 300))
+        Diag.log(String(format: "Fahrt (5 Min.): Hauptthread max. %.2f s verzögert, %d Hänger > 0,3 s, Fortschritt max. %.1f s Abstand, Flyover %.0f fps, %@",
+                        maxMainDelay, stalls, maxProgressGap, Double(flyoverFrames) / 300, Self.memory))
         maxMainDelay = 0
         stalls = 0
         maxProgressGap = 0

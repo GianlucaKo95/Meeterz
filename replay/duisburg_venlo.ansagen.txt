@@ -1,0 +1,45 @@
+# duisburg_venlo – 45,6 km, 25 Abschnitte
+#0    19 m  „Richtung Nordosten fahren. Dann Rechts auf Springwall abbiegen.“
+#1    77 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Stapeltor, K 38 abbiegen.“
+#1    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Stapeltor, K 38 abbiegen.“
+#2   403 m  „In 400 Metern Links halten auf Poststraße.“
+#2    88 m  „Links halten.“  ⟵ „Links halten auf Poststraße, L 78.“
+#3   632 m  „In 650 Metern rechts abbiegen Richtung A 40.“  ⟵ „In 600 Metern In Richtung A 40 nach Rechts abbiegen.“
+#3   105 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „In Richtung A 40 nach Rechts abbiegen. Dann Auf Plessingstraße links halten.“
+#3    65 m  „Jetzt rechts abbiegen.“  ⟵ „In Richtung A 40 nach Rechts abbiegen. Dann Auf Plessingstraße links halten.“
+#4    43 m  „Links auf die Auffahrt A 40 fahren.“  ⟵ „Auf Plessingstraße links halten. Dann Auf A 40 geradeaus auf die Auffahrt fahren.“
+#5    47 m  „Auf die Auffahrt A 40 Richtung Venlo fahren.“  ⟵ „Auf A 40 geradeaus auf die Auffahrt fahren in Richtung Venlo.“
+#6   613 m  „In 600 Metern rechts auf die Auffahrt A 40 Richtung Venlo fahren.“  ⟵ „In 600 Metern Auf die Auffahrt A 40 abbiegen.“
+#6   126 m  „Rechts auf die Auffahrt A 40 Richtung Venlo fahren.“  ⟵ „Auf die Auffahrt A 40 abbiegen in Richtung Venlo.“
+#7   369 m  „In 350 Metern Links halten auf A 40.“  ⟵ „In 400 Metern Links halten auf A 40.“
+#7   166 m  „Links halten auf A 40.“
+#8  4349 m  „Ungefähr 4 Kilometer weiter auf der A 40 fahren.“  ⟵ „4 Kilometer weiter der Route folgen.“
+#8  1500 m  „In 1,5 Kilometern Auf A 40 links halten, Richtung Venlo.“  ⟵ „In 1,5 Kilometern Auf A 40 links halten.“
+#8   800 m  –  (Autobahn, schon bei 2 km angesagt)  ⟵ „In 800 Metern Auf A 40, E 34 links halten in Richtung Venlo.“
+#8   133 m  „Auf A 40 links halten.“
+#9 26406 m  –  (bleibt auf der Autobahn)  ⟵ „26 Kilometer weiter der Route folgen.“
+#9  3000 m  –  (bleibt auf der Autobahn)  ⟵ „In 3 Kilometern Weiter auf E 34.“
+#9   800 m  –  (bleibt auf der Autobahn)  ⟵ „In 800 Metern Weiter auf E 34.“
+#9   186 m  –  (bleibt auf der Autobahn)  ⟵ „9 Kilometer weiter auf E 34.“
+#10  1500 m  „In 1,5 Kilometern An der Ausfahrt 41 abfahren, Richtung Venlo.“  ⟵ „In 1,5 Kilometern An der Ausfahrt 41 abfahren.“
+#10   800 m  –  (Autobahn, schon bei 2 km angesagt)  ⟵ „In 800 Metern An der Ausfahrt 41 abfahren in Richtung Venlo.“
+#10   166 m  „An der Ausfahrt 41 abfahren.“
+#11   389 m  „Direkt nach der Ampel links abbiegen auf Weselseweg“  ⟵ „In 400 Metern In Richtung Venlo 0-1000 nach Links abbiegen.“
+#11   186 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „In Richtung Venlo 0-1000, Venlo nach Links abbiegen.“
+#11    65 m  „Jetzt links abbiegen.“  ⟵ „In Richtung Venlo 0-1000, Venlo nach Links abbiegen.“
+#12  1400 m  „In 1,4 Kilometern auf Europaplein fahren und die zweite Ausfahrt in Richtung N271 nehmen.“  ⟵ „1,5 Kilometer weiter der Route folgen.“
+#12   400 m  „In 400 Metern Auf Europaplein fahren und die zweite Ausfahrt in Richtung N271 nehmen.“
+#12   127 m  „Auf Europaplein fahren und die zweite Ausfahrt in Richtung N271 nehmen.“  ⟵ „Auf Europaplein fahren und die zweite Ausfahrt in Richtung N271, Venlo-Centrum nehmen.“
+#13    87 m  „Aus dem Kreisverkehr in Richtung N271 ausfahren.“  ⟵ „Aus dem Kreisverkehr in Richtung N271, Venlo-Centrum ausfahren.“
+#14  1182 m  „In 1,2 Kilometern rechts abbiegen Richtung Centrum-Noord.“  ⟵ „einen Kilometer weiter der Route folgen.“
+#14   400 m  „An der nächsten Ampel rechts abbiegen“  ⟵ „In 400 Metern In Richtung Centrum-Noord nach Rechts abbiegen.“
+#14   126 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „In Richtung Centrum-Noord nach Rechts abbiegen. Dann Im Kreisverkehr die dritte Ausfahrt nehmen.“
+#14    65 m  „Jetzt rechts abbiegen.“  ⟵ „In Richtung Centrum-Noord nach Rechts abbiegen. Dann Im Kreisverkehr die dritte Ausfahrt nehmen.“
+#15    93 m  „Auf De Beerendonck fahren und die dritte Ausfahrt auf Deken van Oppensingel nehmen.“  ⟵ „Auf De Beerendonck fahren und die dritte Ausfahrt auf Deken van Oppensingel nehmen. Dann Rechts abbiegen.“
+#17    52 m  „Jetzt rechts abbiegen, dann links abbiegen.“  ⟵ „Rechts auf Monseigneur Boermansstraat abbiegen. Dann Links abbiegen.“
+#18    56 m  „Jetzt links abbiegen, dann rechts abbiegen.“  ⟵ „Links auf Van Cleefstraat, van Cleefstraat abbiegen. Dann Rechts abbiegen.“
+#19    49 m  „Jetzt rechts abbiegen, dann links abbiegen.“  ⟵ „Rechts auf Ruijs de Beerenbrouckstraat abbiegen. Dann Links abbiegen.“
+#20    52 m  „Jetzt links abbiegen, dann rechts abbiegen.“  ⟵ „Links auf Prinses Beatrixstraat abbiegen. Dann Rechts abbiegen.“
+#21    44 m  „Jetzt rechts abbiegen, dann links abbiegen.“  ⟵ „Rechts abbiegen. Dann Links abbiegen.“
+#22    27 m  „Jetzt links abbiegen, dann wird das Ziel erreicht.“  ⟵ „Links abbiegen. Dann wird das Ziel erreicht.“
+#23     9 m  „Sie haben Ihr Ziel erreicht.“

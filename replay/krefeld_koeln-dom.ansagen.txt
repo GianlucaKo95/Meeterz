@@ -1,0 +1,53 @@
+# krefeld_koeln-dom – 60,0 km, 23 Abschnitte
+#0    19 m  „Richtung Südosten fahren. Dann Links auf Königstraße abbiegen.“
+#1    49 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Sankt-Anton-Straße abbiegen.“
+#2   375 m  „An der dritten Ampel rechts abbiegen auf Dampfmühlenweg“  ⟵ „In 400 Metern Rechts auf Dampfmühlenweg abbiegen.“
+#2    84 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Dampfmühlenweg abbiegen. Dann Links abbiegen.“
+#2    65 m  „Jetzt rechts abbiegen, dann links abbiegen.“  ⟵ „Rechts auf Dampfmühlenweg abbiegen. Dann Links abbiegen.“
+#3    77 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Rheinstraße abbiegen.“
+#3    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Rheinstraße abbiegen.“
+#4   850 m  „In 850 Metern rechts auf Sprödentalstraße abbiegen.“  ⟵ „900 Meter weiter der Route folgen.“
+#4   400 m  –  (schon angekündigt)  ⟵ „In 400 Metern Rechts auf Sprödentalstraße abbiegen.“
+#4    77 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Sprödentalstraße abbiegen.“
+#4    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Sprödentalstraße abbiegen.“
+#5  1878 m  „In 1,9 Kilometern links auf Untergath abbiegen.“  ⟵ „2 Kilometer weiter der Route folgen.“
+#5   400 m  „Direkt nach der Ampel links abbiegen“  ⟵ „In 400 Metern Links auf Untergath abbiegen.“
+#5    90 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Untergath abbiegen.“
+#5    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Untergath abbiegen.“
+#6  1560 m  „In 1,6 Kilometern auf die Auffahrt A 57 fahren.“  ⟵ „1,5 Kilometer weiter der Route folgen.“
+#6   400 m  „In 400 Metern auf die Auffahrt A 57 fahren.“  ⟵ „In 400 Metern Auf A 57 geradeaus auf die Auffahrt fahren.“
+#6   100 m  „Auf die Auffahrt A 57 fahren.“  ⟵ „Auf A 57 geradeaus auf die Auffahrt fahren.“
+#7   724 m  „In 700 Metern Rechts halten auf A 57.“
+#7   160 m  „Rechts halten auf A 57 in Richtung Köln.“
+#8  3449 m  –  (auf 2 km verschoben)  ⟵ „In 3 Kilometern Auf A 57 links halten.“
+#8  2030 m  „In 2 Kilometern Auf A 57 links halten.“
+#8   800 m  „In 800 Metern Auf A 57 links halten.“  ⟵ „In 800 Metern Auf A 57, E 31 links halten.“
+#8   175 m  „Auf A 57 links halten.“
+#9 40782 m  „41 Kilometer weiter auf der A 57 fahren.“  ⟵ „41 Kilometer weiter der Route folgen.“
+#9  1500 m  „In 1,5 Kilometern Auf A 57 links halten, Richtung Köln-Zentrum.“  ⟵ „In 1,5 Kilometern Auf A 57 links halten.“
+#9   800 m  –  (Autobahn, schon bei 2 km angesagt)  ⟵ „In 800 Metern Auf A 57 links halten in Richtung Köln-Zentrum, Bickendorf.“
+#9   133 m  „Auf A 57 links halten.“
+#10  6582 m  „Ungefähr 7 Kilometer weiter auf der A 57 fahren.“  ⟵ „7 Kilometer weiter der Route folgen.“
+#10   400 m  „In 400 Metern An der Ausfahrt abfahren in Richtung Zentrum.“
+#10   100 m  „An der Ausfahrt abfahren.“  ⟵ „An der Ausfahrt abfahren in Richtung Zentrum, Dom.“
+#11   324 m  „Direkt nach der Ampel links abbiegen auf Erftstraße“  ⟵ „In 300 Metern Links auf Erftstraße abbiegen.“
+#11    96 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Erftstraße abbiegen.“
+#11    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Erftstraße abbiegen.“
+#12  1643 m  „In 1,6 Kilometern rechts halten auf Maximinenstraße.“  ⟵ „1,5 Kilometer weiter der Route folgen.“
+#12   400 m  „In 400 Metern Rechts halten.“  ⟵ „In 400 Metern Rechts halten auf Maximinenstraße.“
+#12    77 m  „Rechts halten.“  ⟵ „Rechts halten auf Maximinenstraße.“
+#13   325 m  „In 350 Metern Im Kreisverkehr die zweite Ausfahrt nehmen auf Goldgasse.“  ⟵ „In 300 Metern Im Kreisverkehr die zweite Ausfahrt nehmen auf Goldgasse.“
+#13   101 m  „Im Kreisverkehr die zweite Ausfahrt nehmen.“  ⟵ „Im Kreisverkehr die zweite Ausfahrt nehmen auf Goldgasse. Dann Rechts abbiegen.“
+#15   101 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Konrad-Adenauer-Ufer, B 51 abbiegen. Dann Rechts abbiegen.“
+#15    65 m  „Jetzt rechts abbiegen, dann rechts abbiegen.“  ⟵ „Rechts auf Konrad-Adenauer-Ufer, B 51 abbiegen. Dann Rechts abbiegen.“
+#16    72 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts auf Trankgasse abbiegen.“
+#16    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Trankgasse abbiegen.“
+#17   213 m  „An der nächsten Ampel links abbiegen auf Am Domhof“  ⟵ „In 200 Metern Links auf Am Domhof abbiegen.“
+#17    97 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Am Domhof abbiegen. Dann Leicht nach rechts abbiegen.“
+#17    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Am Domhof abbiegen. Dann Leicht nach rechts abbiegen.“
+#18    25 m  „Leicht nach rechts abbiegen, um auf Am Domhof zu bleiben.“
+#19   126 m  „In 125 Metern Rechts abbiegen.“  ⟵ „In 100 Metern Rechts abbiegen.“
+#19    39 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts abbiegen.“
+#20   356 m  „Am Ende der Straße rechts abbiegen auf Trankgasse“  ⟵ „In 400 Metern Rechts auf Trankgasse abbiegen.“
+#20    36 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts auf Trankgasse abbiegen. Dann, in 100 Metern, befindet sich das Ziel auf der rechten Seite.“
+#21    60 m  „Das Ziel befindet sich auf der rechten Seite.“

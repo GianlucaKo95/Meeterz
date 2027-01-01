@@ -1,0 +1,50 @@
+# duesseldorf-altstadt_flughafen – 11,2 km, 22 Abschnitte
+#0    28 m  „Auf Liefergasse Richtung Süden fahren. Dann Links auf Mühlenstraße abbiegen.“
+#1   245 m  „Direkt nach der Ampel links abbiegen auf Heinrich-Heine-Allee“  ⟵ „In 300 Metern Links auf Heinrich-Heine-Allee abbiegen.“
+#1    77 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Links auf Heinrich-Heine-Allee abbiegen.“
+#1    65 m  „Jetzt links abbiegen.“  ⟵ „Links auf Heinrich-Heine-Allee abbiegen.“
+#2   410 m  „In 400 Metern Rechts halten in Richtung Rheinterrasse.“
+#2    94 m  „Rechts halten in Richtung Rheinterrasse.“  ⟵ „Rechts halten in Richtung Rheinterrasse, Kulturzentrum-Ehrenhof.“
+#3   304 m  „In 300 Metern rechts abbiegen Richtung A 52.“  ⟵ „In 300 Metern In Richtung A 52 nach Rechts abbiegen.“
+#3    94 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „In Richtung A 52 nach Rechts abbiegen.“
+#3    65 m  „Jetzt rechts abbiegen.“  ⟵ „In Richtung A 52 nach Rechts abbiegen.“
+#4  1008 m  „In einem Kilometer leicht nach rechts in Richtung A 52 abbiegen.“  ⟵ „einen Kilometer weiter auf B 1.“
+#4   400 m  „An der dritten Ampel leicht rechts abbiegen“  ⟵ „In 400 Metern Leicht nach rechts in Richtung A 52 abbiegen.“
+#4   100 m  „An der nächsten Ampel leicht rechts abbiegen“  ⟵ „Leicht nach rechts in Richtung A 52 abbiegen.“
+#5   321 m  „In 300 Metern Links halten auf Kennedydamm.“
+#5    88 m  „Links halten.“  ⟵ „Links halten auf Kennedydamm, B 1.“
+#6   476 m  „In 500 Metern Auf Kennedydamm links halten.“
+#6   177 m  „Auf Kennedydamm links halten in Richtung A 44.“  ⟵ „Auf Kennedydamm links halten in Richtung A 44,  A 52.“
+#7  2750 m  „In ungefähr 3 Kilometern an der Ausfahrt abfahren in Richtung A 44.“  ⟵ „3 Kilometer weiter der Route folgen.“
+#7  1500 m  „In 1,5 Kilometern An der Ausfahrt abfahren in Richtung A 44.“
+#7   800 m  „In 800 Metern An der Ausfahrt abfahren in Richtung A 44.“
+#7   177 m  „An der Ausfahrt abfahren in Richtung A 44, dann rechts halten Richtung Essen.“  ⟵ „An der Ausfahrt abfahren in Richtung A 44, A 52.“
+#8   218 m  „In 225 Metern Rechts halten auf A 52.“  ⟵ „In 200 Metern Rechts halten auf A 52.“
+#8   116 m  „Rechts halten auf A 52, A 44 in Richtung Essen.“  ⟵ „Rechts halten auf A 52, A 44 in Richtung Essen, Velbert.“
+#9   164 m  –  (gleich danach die nächste)  ⟵ „In 200 Metern Auf die Auffahrt leicht links auf A 44 abbiegen.“
+#9   153 m  „Links auf die Auffahrt A 44 Richtung Velbert fahren.“  ⟵ „Auf die Auffahrt leicht links auf A 44 abbiegen in Richtung Velbert, Essen.“
+#10  1271 m  „1,3 Kilometer weiter auf der A 44 fahren, Richtung Düsseldorf Flughafen.“  ⟵ „1,5 Kilometer weiter der Route folgen.“
+#10   400 m  „In 400 Metern An der Ausfahrt 31 abfahren.“  ⟵ „In 400 Metern An der Ausfahrt 31 abfahren in Richtung Düsseldorf Flughafen, Düsseldorf-Lichtenbroich.“
+#10   100 m  „An der Ausfahrt 31 abfahren, dann links halten Richtung Ankunft.“  ⟵ „An der Ausfahrt 31 abfahren.“
+#11   515 m  „In 500 Metern Links halten in Richtung Ankunft.“
+#11   166 m  „Links halten in Richtung Ankunft.“
+#12   360 m  „In 350 Metern Leicht nach rechts auf Terminal Ring abbiegen.“  ⟵ „In 400 Metern Leicht nach rechts auf Terminal Ring abbiegen.“
+#12    94 m  „Leicht nach rechts abbiegen.“  ⟵ „Leicht nach rechts auf Terminal Ring abbiegen.“
+#13   147 m  „In 150 Metern Rechts abbiegen, um auf Terminal Ring zu bleiben.“  ⟵ „In 200 Metern Rechts abbiegen, um auf Terminal Ring zu bleiben.“
+#13   100 m  –  (bis kurz vor die Abbiegung verschoben)  ⟵ „Rechts abbiegen, um auf Terminal Ring zu bleiben.“
+#13    65 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts abbiegen, um auf Terminal Ring zu bleiben.“
+#14   656 m  „In 650 Metern links abbiegen.“  ⟵ „700 Meter weiter der Route folgen.“
+#14   400 m  –  (schon angekündigt)  ⟵ „In 400 Metern Links abbiegen.“
+#14    49 m  „Jetzt links abbiegen.“  ⟵ „Links abbiegen.“
+#15    98 m  „Am Ende der Straße rechts abbiegen“  ⟵ „In 100 Metern Rechts abbiegen.“
+#15    39 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts abbiegen.“
+#16   532 m  „In 550 Metern Links abbiegen.“  ⟵ „In 500 Metern Links abbiegen.“
+#16    33 m  „Jetzt links abbiegen.“  ⟵ „Links abbiegen.“
+#17   338 m  „Am Ende der Straße links abbiegen auf innere Ringstraße“  ⟵ „In 300 Metern Links auf innere Ringstraße abbiegen.“
+#17    41 m  „Jetzt links abbiegen.“  ⟵ „Links auf innere Ringstraße abbiegen.“
+#18   458 m  „In 450 Metern Rechts abbiegen.“  ⟵ „In 500 Metern Rechts abbiegen.“
+#18    33 m  „Jetzt rechts abbiegen.“  ⟵ „Rechts abbiegen.“
+#19   409 m  „In 400 Metern Links abbiegen.“
+#19    33 m  „Jetzt links abbiegen.“  ⟵ „Links abbiegen.“
+#20   121 m  „In 125 Metern befindet sich das Ziel auf der linken Seite.“  ⟵ „In 100 Metern befindet sich das Ziel auf der linken Seite.“
+#20    34 m  „Das Ziel befindet sich auf der linken Seite.“

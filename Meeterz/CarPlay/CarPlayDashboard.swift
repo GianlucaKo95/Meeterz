@@ -563,8 +563,7 @@ final class CarPlayDashboard: NSObject, MKMapViewDelegate {
         timer = nil
         pins = [:]
         routeOverlays = []
-        mapView?.delegate = nil
-        mapView?.removeFromSuperview()
+        if let mapView { CarPlayFlyoverMirror.release(mapView) }   // 3D-Karte wirklich freigeben (01.01.)
         mapView = nil
     }
 

@@ -1239,7 +1239,7 @@ final class CarPlayController: NSObject {
         }
         CarPlayDashboard.shared.applyMapType()
         CarPlayDashboard.cluster.applyMapType()
-        Diag.log("CarPlay: Kartenstil gewechselt (Flyover=\(CarPlayFlyoverMirror.isEnabled), Satellit=\(satellite))")
+        Diag.log("CarPlay: Kartenstil gewechselt (Flyover=\(CarPlayFlyoverMirror.isEnabled), Satellit=\(satellite)), \(DriveHealth.memory)")
     }
 
     // MARK: Einladungen empfangen

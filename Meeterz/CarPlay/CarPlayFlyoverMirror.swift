@@ -284,8 +284,24 @@ final class CarPlayFlyoverMirror: NSObject, MKMapViewDelegate {
         subscriptions.removeAll()
         for entry in suppressed { if let map = entry.map { HiddenMapboxRendering.restore(map) } }
         suppressed = []
-        mapView.removeFromSuperview()
+        Self.release(mapView)
         routeView.removeFromSuperview()
+    }
+
+    /// 3D-Apple-Karte wirklich freigeben, nicht nur ausblenden (01.01.): Seit „Flyover nur freie Fahrt“ wird sie bei
+    /// jedem Start und Ende einer Navigation abgebaut und neu angelegt – und seitdem häuften sich Abstürze aus malloc.
+    /// Versteckt oder nur aus dem Fenster genommen hält MapKit Kacheln und Höhenmodell weiter im Speicher.
+    static func release(_ map: MKMapView) {
+        map.delegate = nil
+        map.showsUserLocation = false
+        map.removeAnnotations(map.annotations)
+        map.removeOverlays(map.overlays)
+        map.preferredConfiguration = MKStandardMapConfiguration(elevationStyle: .flat)
+        map.removeFromSuperview()
+    }
+
+    nonisolated deinit {
+        Task { @MainActor in Diag.log("Flyover-Karte freigegeben: \(DriveHealth.memory)") }
     }
 
     // MARK: Kamera

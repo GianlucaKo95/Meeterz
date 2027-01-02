@@ -1,0 +1,205 @@
+Commit: e5af696f6b58a70459f5583c2347b87c592c7a1e
+Zeit:   2027-01-02T09:30:52Z
+Ergebnis: failure
+
+== Umgebung ==
+ProductName:		macOS
+ProductVersion:		27.0.1
+BuildVersion:		26A434
+Installierte Xcode-Versionen:
+/Applications/Xcode_27.0.0.app
+/Applications/Xcode_27.0.app
+/Applications/Xcode_27.1.0.app
+/Applications/Xcode_27.1.app
+/Applications/Xcode_27.2.0.app
+/Applications/Xcode_27.2.app
+/Applications/Xcode_27.3_Release_Candidate.app
+/Applications/Xcode_27.3.0.app
+/Applications/Xcode_27.3.app
+/Applications/Xcode_27.app
+/Applications/Xcode.app
+Xcode 27.3
+Build version 27C47
+iOS-Simulator-SDK: 27.3
+
+== Mapbox-Zugang ==
+ok
+
+== Projekt erzeugen ==
+✔︎ Bottle xcodegen (2.49.1)
+[34m==>[0m [1mPouring xcodegen--2.49.1.arm64_golden_gate.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/xcodegen/2.49.1: 38 files, 10MB
+MEETERZ_FLAGS = DEV_LOGIN
+Konfiguration: Supabase=jgtkyxlzroajtxboqgcn, Schlüssel gesetzt=ja, Mapbox-Token gesetzt=ja
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/runner/work/Meeterz/Meeterz/Meeterz.xcodeproj
+
+== Pakete laden ==
+Resolve Package Graph
+
+
+Resolved source packages:
+  MapboxNavigation: https://github.com/mapbox/mapbox-navigation-ios.git @ 3.32.1
+  swift-custom-dump: https://github.com/pointfreeco/swift-custom-dump @ 1.7.3
+  MapboxCoreMaps: https://github.com/mapbox/mapbox-core-maps-ios.git @ 11.32.1
+  MapboxNavigationNative: https://github.com/mapbox/mapbox-navigation-native-ios.git @ 324.32.1
+  MapboxCommon: https://github.com/mapbox/mapbox-common-ios.git @ 24.32.1
+  Supabase: https://github.com/supabase/supabase-swift @ 2.55.4
+  Turf: https://github.com/mapbox/turf-swift.git @ 4.0.0
+  swift-argument-parser: https://github.com/apple/swift-argument-parser @ 1.8.2
+  swift-concurrency-extras: https://github.com/pointfreeco/swift-concurrency-extras @ 1.4.3
+  swift-issue-reporting: https://github.com/pointfreeco/swift-issue-reporting @ 2.1.2
+  swift-snapshot-testing: https://github.com/pointfreeco/swift-snapshot-testing.git @ 1.19.7
+  MapboxMaps: https://github.com/mapbox/mapbox-maps-ios @ 11.32.1
+  swift-asn1: https://github.com/apple/swift-asn1.git @ 1.7.3
+  swift-syntax: https://github.com/swiftlang/swift-syntax @ 604.0.0
+  swift-crypto: https://github.com/apple/swift-crypto.git @ 4.5.2
+  MapboxNavigationCpp: https://github.com/mapbox/mapbox-navigation-cpp-ios.git @ 0.32.1
+  xctest-dynamic-overlay: https://github.com/pointfreeco/xctest-dynamic-overlay @ 1.13.1
+  swift-http-types: https://github.com/apple/swift-http-types.git @ 1.8.0
+  swift-clocks: https://github.com/pointfreeco/swift-clocks @ 1.1.1
+
+resolved source packages: MapboxNavigation, swift-custom-dump, MapboxCoreMaps, MapboxNavigationNative, MapboxCommon, Supabase, Turf, swift-argument-parser, swift-concurrency-extras, swift-issue-reporting, swift-snapshot-testing, MapboxMaps, swift-asn1, swift-syntax, swift-crypto, MapboxNavigationCpp, xctest-dynamic-overlay, swift-http-types, swift-clocks
+
+== Bauen ==
+xcodebuild Rückgabewert: 0
+
+== Warnungen (Auswahl) ==
+Meeterz/Services/FairMeetupFinder.swift:100:60: warning: 'data(from:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+    |                                                            `- warning: 'data(from:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+Meeterz/Services/RouteConditions.swift:130:71: warning: 'data(from:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+    |                                                                       `- warning: 'data(from:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+Meeterz/Services/RouteConditions.swift:153:67: warning: 'data(from:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+    |                                                                   `- warning: 'data(from:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+Meeterz/Services/SearchService.swift:383:60: warning: 'data(from:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+Meeterz/Services/SearchService.swift:265:60: warning: 'data(from:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+Meeterz/Services/SearchService.swift:312:60: warning: 'data(for:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+    |                                                            `- warning: 'data(for:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+Meeterz/Services/SearchService.swift:452:57: warning: 'data(for:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+    |                                                         `- warning: 'data(for:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+Meeterz/CarPlay/CarPlayController.swift:740:62: warning: passing non-Sendable parameter 'completion' to function expecting a '@Sendable' closure
+     |                                                              `- warning: passing non-Sendable parameter 'completion' to function expecting a '@Sendable' closure
+Meeterz/CarPlay/CarPlayController.swift:1270:19: warning: value 'controller' was defined but never used; consider replacing with boolean test [#NoUsage]
+     |                   `- warning: value 'controller' was defined but never used; consider replacing with boolean test [#NoUsage]
+Meeterz/CarPlay/CarPlayController.swift:1281:93: warning: variable 'self' was written to, but never read
+     |                                                                                             `- warning: variable 'self' was written to, but never read
+Meeterz/CarPlay/CarPlayController.swift:1395:65: warning: variable 'self' was written to, but never read
+     |                                                                 `- warning: variable 'self' was written to, but never read
+Meeterz/CarPlay/CarPlayController.swift:1672:16: warning: call to main actor-isolated initializer 'init(titleVariants:subtitleVariants:image:primaryAction:secondaryAction:duration:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+     |                `- warning: call to main actor-isolated initializer 'init(titleVariants:subtitleVariants:image:primaryAction:secondaryAction:duration:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+Meeterz/CarPlay/CarPlayEstimates.swift:39:59: warning: left side of nil coalescing operator '??' has non-optional type '[CPRouteDetail]', so the right side is never used
+   |                                                           `- warning: left side of nil coalescing operator '??' has non-optional type '[CPRouteDetail]', so the right side is never used
+Meeterz/CarPlay/CarPlayExtras.swift:83:22: warning: consider using asynchronous alternative function
+    |                      `- warning: consider using asynchronous alternative function
+Meeterz/Services/ChargeStatusService.swift:135:64: warning: 'data(from:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+    |                                                                `- warning: 'data(from:)' was deprecated in iOS 15.0: Use iOS 15 API instead. [#DeprecatedDeclaration]
+Meeterz/CarPlay/FriendsMenu.swift:104:13: warning: initialization of immutable value 'controller' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+    |             `- warning: initialization of immutable value 'controller' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+
+== Unit-Tests ==
+xcodebuild test Rückgabewert: 0
+Test Case '-[MeeterzTests.ChargePlannerTests testAlternativesForStop]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testAlternativesForStop]' passed (0.945 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testAvoidedNetworkIsNeverUsed]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testAvoidedNetworkIsNeverUsed]' passed (0.032 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testBearing]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testBearing]' passed (0.001 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testBundledData]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testBundledData]' passed (1.839 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testChargeTimeFollowsCurve]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testChargeTimeFollowsCurve]' passed (0.009 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testClimbCostsAndDescentPartlyReturns]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testClimbCostsAndDescentPartlyReturns]' passed (0.005 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testDirectWhenEnoughCharge]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testDirectWhenEnoughCharge]' passed (0.002 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testFixedChargerStopIsUsed]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testFixedChargerStopIsUsed]' passed (0.002 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testFixedChargerWithoutNeedChargesNothing]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testFixedChargerWithoutNeedChargesNothing]' passed (3.021 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testFixedStopWithoutChargerGetsStopBefore]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testFixedStopWithoutChargerGetsStopBefore]' passed (0.002 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testForecastColdAndRainRaiseConsumption]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testForecastColdAndRainRaiseConsumption]' passed (0.002 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testHeadwindCostsTailwindSaves]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testHeadwindCostsTailwindSaves]' passed (0.001 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testLearnedFactorRaisesConsumption]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testLearnedFactorRaisesConsumption]' passed (0.284 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testLongTripNeedsStopsAndArrivesWithTarget]' started.
+Plan 600 km: 4 charging stops · 77 min charging · arrive with 20 % ["150 km 25→53 %", "250 km 10→53 %", "350 km 10→74 %", "500 km 10→63 %"]
+Test Case '-[MeeterzTests.ChargePlannerTests testLongTripNeedsStopsAndArrivesWithTarget]' passed (0.014 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testPreferredNetworkWinsOverSlightlyFaster]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testPreferredNetworkWinsOverSlightlyFaster]' passed (0.017 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testReplanFromMidRoute]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testReplanFromMidRoute]' passed (0.003 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testSteepDescentRecuperatesOnlyPart]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testSteepDescentRecuperatesOnlyPart]' passed (0.200 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testUnreachableWithoutChargers]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testUnreachableWithoutChargers]' passed (0.001 seconds).
+Test Case '-[MeeterzTests.ChargePlannerTests testWithoutConditionsMatchesFlatModel]' started.
+Test Case '-[MeeterzTests.ChargePlannerTests testWithoutConditionsMatchesFlatModel]' passed (0.000 seconds).
+	 Executed 19 tests, with 0 failures (0 unexpected) in 6.382 (6.401) seconds
+
+== Rauchtest ==
+Simulator:     iPhone 18 Pro (F852F897-E237-4900-A00E-504F5C61EED1) (Shutdown) 
+Starte App …
+de.koeven.meeterz: 14238
+Detected file type from extension: PNG
+Note: No display specified. Defaulting to display: B02570F1-226A-435A-AA0B-7D935424283B (screenID: 1, name: LCD)
+Wrote screenshot to: /Users/runner/work/Meeterz/Meeterz/screenshots/01-start.png
+App läuft nach 10 s: ja
+
+== UI-Test ==
+xcodebuild test Rückgabewert: 65
+Test Case '-[MeeterzUITests.MeeterzStoreShots testStoreScreenshots]' started.
+Test Case '-[MeeterzUITests.MeeterzStoreShots testStoreScreenshots]' skipped (3.269 seconds).
+Test Suite 'MeeterzStoreShots' passed at 2027-01-02 09:22:39.651.
+	 Executed 1 test, with 1 test skipped and 0 failures (0 unexpected) in 3.269 (3.279) seconds
+Test Case '-[MeeterzUITests.MeeterzTwoAccountTests testZweiKonten]' started.
+2027-01-02 09:22:42.067 xcodebuild[16779:59469] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+Test Case '-[MeeterzUITests.MeeterzTwoAccountTests testZweiKonten]' passed (258.836 seconds).
+Test Suite 'MeeterzTwoAccountTests' passed at 2027-01-02 09:26:58.489.
+	 Executed 1 test, with 0 failures (0 unexpected) in 258.836 (258.837) seconds
+Test Case '-[MeeterzUITests.MeeterzUITests testGesamtablauf]' started.
+2027-01-02 09:26:59.891 xcodebuild[16779:59469] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+MeeterzUITests/MeeterzUITests.swift:58: error: -[MeeterzUITests.MeeterzUITests testGesamtablauf] : Failed to tap "Don’t Allow" Button: Find single matching element. Multiple matching elements found for <XCUIElementQuery: 0x10ba9d090>.
+Test Case '-[MeeterzUITests.MeeterzUITests testGesamtablauf]' failed (194.967 seconds).
+Test Suite 'MeeterzUITests' failed at 2027-01-02 09:30:13.464.
+	 Executed 1 test, with 1 failure (0 unexpected) in 194.967 (194.970) seconds
+Test Case '-[MeeterzUITests.MeeterzZLiveNavTests testLiveUndNavigation]' started.
+2027-01-02 09:30:14.625 xcodebuild[16779:59469] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+MeeterzUITests/MeeterzUITests.swift:58: error: -[MeeterzUITests.MeeterzZLiveNavTests testLiveUndNavigation] : Failed to tap "Don’t Allow" Button: Find single matching element. Multiple matching elements found for <XCUIElementQuery: 0x10ba9c9b0>.
+Test Case '-[MeeterzUITests.MeeterzZLiveNavTests testLiveUndNavigation]' failed (23.118 seconds).
+Test Suite 'MeeterzZLiveNavTests' failed at 2027-01-02 09:30:36.584.
+	 Executed 1 test, with 1 failure (0 unexpected) in 23.118 (23.119) seconds
+Test Suite 'MeeterzUITests.xctest' failed at 2027-01-02 09:30:36.584.
+	 Executed 4 tests, with 1 test skipped and 2 failures (0 unexpected) in 480.190 (480.212) seconds
+Test Suite 'All tests' failed at 2027-01-02 09:30:36.585.
+	 Executed 4 tests, with 1 test skipped and 2 failures (0 unexpected) in 480.190 (480.214) seconds
+== Letzte Zeilen ==
+                  ↳Other
+                    ↳Button, identifier: 'kTCCServiceAddressBook-deny-button', label: 'Don’t Allow'
+                      ↳Button, identifier: 'kTCCServiceAddressBook-deny-button', label: 'Don’t Allow'
+    t =    22.83s Tear Down
+Test Case '-[MeeterzUITests.MeeterzZLiveNavTests testLiveUndNavigation]' failed (23.118 seconds).
+Test Suite 'MeeterzZLiveNavTests' failed at 2027-01-02 09:30:36.584.
+	 Executed 1 test, with 1 failure (0 unexpected) in 23.118 (23.119) seconds
+Test Suite 'MeeterzUITests.xctest' failed at 2027-01-02 09:30:36.584.
+	 Executed 4 tests, with 1 test skipped and 2 failures (0 unexpected) in 480.190 (480.212) seconds
+Test Suite 'All tests' failed at 2027-01-02 09:30:36.585.
+	 Executed 4 tests, with 1 test skipped and 2 failures (0 unexpected) in 480.190 (480.214) seconds
+2027-01-02 09:30:37.992 xcodebuild[16779:59469] [MT] IDETestOperationsObserverDebug: 552.503 elapsed -- Testing started completed.
+2027-01-02 09:30:37.992 xcodebuild[16779:59469] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-02 09:30:37.993 xcodebuild[16779:59469] [MT] IDETestOperationsObserverDebug: 552.503 sec, +552.503 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/Meeterz/Meeterz/build/ui.xcresult
+
+Failing tests:
+	MeeterzUITests.testGesamtablauf()
+	MeeterzZLiveNavTests.testLiveUndNavigation()
+
+** TEST FAILED **
+
+Testing started
